@@ -178,6 +178,9 @@ private val BAR_CHOICES = listOf("where" to "Where it plays (Spotify) / what the
 
 private fun pages(): List<Page> = listOf(
     Page("look", "Look", Icons.Rounded.Palette, listOf(
+        Item.Sub("Winter"),
+        Item.Ch("winterMode", "Christmas mode", listOf("december" to "December", "always" to "Always", "off" to "Off"), "Soft background snow, inspired by Spicy Lyrics. Pauses with playback; off in Low performance and reduced motion."),
+        Item.Sw("winterReact", "Music-reactive snow", "A subtle brightness response to local audio."),
         Item.Sub("Colours"),
         Item.Ch("theme", "Theme", listOf("cover" to "Cover colors", "aurora" to "Aurora", "sunset" to "Sunset", "neon" to "Neon", "ice" to "Ice", "mono" to "Mono", "custom" to "Custom"), "Cover colors: from the Canvas while one plays."),
         Item.Custom("Custom colors") { CustomColors() },
@@ -606,6 +609,7 @@ private fun needs(k: String): String? = when (k) {
     "lcredLast" -> if (!S.b("xRefCred") || S.credPos != "lyrics") "Needs Refined credits under the lyrics" else null
     "aMotionCover" -> if (S.low) "Off in Low performance mode" else null
     "ljoinPace" -> if (S.joinMode == "off") "Turn on Join split words first" else null
+    "winterReact" -> if (S.str("winterMode") == "off") "Turn on Christmas mode first" else if (S.low || E.reduceMotion()) "Off with reduced motion or Low performance mode" else null
     "xDanceBeat" -> if (!S.b("xDance")) "Turn on Dancing visualizer first" else null
     "xDance" -> if (S.low) "Off in Low performance mode" else if (E.reduceMotion()) "Off with reduced motion" else null
     "xLiquid" -> if (android.os.Build.VERSION.SDK_INT < 33) "Needs Android 13 or newer" else if (S.low) "Off in Low performance mode" else if (S.calm) "Off with Motion sickness" else null

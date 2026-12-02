@@ -206,6 +206,7 @@ fun PlayerScreen() {
         ScreenGrade(wide, stage != null)
         if (CanvasVideo.active) CanvasBackdrop(wide, centred = wide && maxHeight >= 560.dp && soloWide(), stage = stage, stageStart = insL)
         AmbientBlack()
+        WinterSnow()
         val pad = Modifier.fillMaxSize().windowInsetsPadding(ins.only(WindowInsetsSides.Vertical + WindowInsetsSides.Horizontal))
         // Ambient mode: its own screen, as a phone's always-on display
         if (E.ambient) { Box(pad) { AmbientScreen() }; return@BoxWithConstraints }

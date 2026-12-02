@@ -267,7 +267,10 @@ object E {
     fun onMediaState() {
         mediaVer.intValue++
         if (src == "media") { updPlay(); CanvasVideo.syncPlay(); if (MediaApps.connected.value.not()) { title = "Nothing playing"; artist = "Play something in a music app"; resetCover(); Lyr.clear("") }; return }
-        if (!S.b("aOtherApps") || !MediaApps.playing || MediaApps.title.isEmpty()) return
+        if (!S.b("aOtherApps") || MediaApps.title.isEmpty()) return
+        // A paused Android session is still a valid song/controller on a fresh launch.
+        // Do not steal an already selected source merely because another app has paused metadata.
+        if (!MediaApps.playing && src != "none") return
         val busy = (src == "file" && Local.playing()) || (src == "spotify" && Spotify.spPlaying())
         if (!busy) setSource("media")
     }

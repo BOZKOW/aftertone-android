@@ -1,0 +1,93 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {grant,authenticate,b64,hash,bytes} from '../src/security.mjs';
+import {trackQuery,exactMatch,spicy,boundedJson} from '../src/providers.mjs';
+import {createOrigin} from '../src/origin.mjs';
+import worker from '../src/worker.mjs';
+import {Guard} from '../src/guard.mjs';
+const secret='test-only-credential-signing-key-0000000000';
+const time=Date.now();
+const keys=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+const jwk=await crypto.subtle.exportKey('jwk',keys.publicKey);
+const credential=await grant(secret,jwk,time);
+async function request(path='/api/lyrics?id=0123456789012345678901') {
+  const t=String(Math.floor(time/1000)),nonce=b64(crypto.getRandomValues(new Uint8Array(24)));
+  const canonical=['GET',path,await hash(''),t,nonce].join('\n');
+  const sig=b64(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},keys.privateKey,bytes(canonical)));
+  return new Request('https://vibe.bozkow.cz'+path,{headers:{Authorization:'Bearer '+credential,'X-VV-Time':t,'X-VV-Nonce':nonce,'X-VV-Signature':sig}});
+}
+test('credentials are bound to an installation signing key and exact query',async()=>{
+  const req=await request();assert.ok((await authenticate(req,secret,time)).sub);
+  const changed=new Request('https://vibe.bozkow.cz/api/lyrics?id=DIFFERENT',{headers:req.headers});
+  await assert.rejects(authenticate(changed,secret,time));
+  await assert.rejects(authenticate(req,secret+'x',time));
+  await assert.rejects(authenticate(req,secret,time+60000));
+});
+test('expired credentials cannot be reused with a fresh request timestamp',async()=>{
+  const old=await grant(secret,jwk,time-86401000);
+  const req=await request();const headers=new Headers(req.headers);headers.set('Authorization','Bearer '+old);
+  await assert.rejects(authenticate(new Request(req,{headers}),secret,time));
+});
+test('strict track queries reject arbitrary URLs and incomplete local metadata',()=>{
+  assert.throws(()=>trackQuery(new URLSearchParams({id:'https://example.com'})));
+  assert.throws(()=>trackQuery(new URLSearchParams({title:'Example'})));
+  assert.throws(()=>trackQuery(new URLSearchParams({title:'Example',artist:'Artist',duration:'NaN'})));
+});
+test('matching never selects a fuzzy or wrong-duration recording',()=>{
+  const id='0123456789012345678901';
+  assert.equal(exactMatch({Body:{results:[{id,tier:'exact',duration:100}]}},120),null);
+  assert.equal(exactMatch({Body:{results:[{id,tier:'fuzzy',duration:120}]}},120),null);
+  assert.equal(exactMatch({Body:{results:[{id,tier:'exact',duration:120}]}},120),id);
+});
+test('missing provider key never causes an anonymous upstream request',async()=>{
+  let called=false;await assert.rejects(spicy(new URLSearchParams({id:'0123456789012345678901'}),'',()=>{called=true;}));assert.equal(called,false);
+});
+test('upstream attribution is returned without alteration',async()=>{
+  const body={source:'spicy_lyrics',uploader:{url:'https://example.com/u'},Body:{lyrics:[]}};
+  assert.deepEqual(await spicy(new URLSearchParams({id:'0123456789012345678901'}),'secret',async()=>Response.json(body)),body);
+});
+test('oversized provider responses are rejected',async()=>{await assert.rejects(boundedJson(new Response('x'.repeat(100)),32));});
+test('worker refuses HTTP and remains disabled until configured',async()=>{
+  assert.equal((await worker.fetch(new Request('http://vibe.bozkow.cz/api/lyrics'),{PUBLIC_HOST:'vibe.bozkow.cz'})).status,400);
+  assert.equal((await worker.fetch(new Request('https://vibe.bozkow.cz/api/lyrics'),{PUBLIC_HOST:'vibe.bozkow.cz',ENABLED:'false'})).status,503);
+});
+test('guard rejects replay and enforces a quota without extending it on denial',async()=>{
+  const state=new Map();const tx={get:async k=>structuredClone(state.get(k)),put:async(k,v)=>state.set(k,structuredClone(v)),setAlarm:async()=>{}};
+  const storage={...tx,transaction:async f=>f(tx)};const guard=new Guard({storage});
+  const call=nonce=>guard.fetch(new Request('https://internal/check',{method:'POST',body:JSON.stringify({capacity:2,windowMs:60000,nonce})}));
+  assert.equal((await call('a')).status,200);assert.equal((await call('a')).status,409);
+  assert.equal((await call('b')).status,200);assert.equal((await call('c')).status,429);
+});
+test('origin rejects direct requests and excludes the legacy web app',async()=>{
+  const server=createOrigin({ORIGIN_SECRET:secret},async()=>({ok:true}));
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  try {
+    const base='http://127.0.0.1:'+server.address().port;
+    assert.equal((await fetch(base+'/api/lyrics')).status,403);
+    assert.equal((await fetch(base+'/',{headers:{'X-VV-Origin-Secret':secret}})).status,404);
+    assert.equal((await fetch(base+'/api/lyrics?id=x',{headers:{'X-VV-Origin-Secret':secret}})).status,200);
+  }finally{await new Promise(resolve=>server.close(resolve));}
+});
+test('edge forwards only origin credentials and never client authorization',async()=>{
+  const original=globalThis.fetch;let forwarded;
+  globalThis.fetch=async(url,options)=>{forwarded={url:String(url),headers:options.headers};return Response.json({source:'spicy_lyrics'});};
+  const env={PUBLIC_HOST:'vibe.bozkow.cz',ENABLED:'true',INSTALL_SIGNING_SECRET:secret,
+    ORIGIN_URL:'https://origin-vibe.bozkow.cz',ORIGIN_SECRET:'origin-only-secret',CF_ACCESS_CLIENT_ID:'access-id',CF_ACCESS_CLIENT_SECRET:'access-secret',
+    GUARDS:{idFromName:x=>x,get:()=>({fetch:async()=>Response.json({status:200})})}};
+  try{
+    const req=await request();const headers=new Headers(req.headers);headers.set('CF-Connecting-IP','192.0.2.10');
+    const result=await worker.fetch(new Request(req,{headers}),env);
+    assert.equal(result.status,200);assert.equal(forwarded.headers.Authorization,undefined);
+    assert.equal(forwarded.headers['X-VV-Origin-Secret'],'origin-only-secret');
+    assert.equal(new URL(forwarded.url).hostname,'origin-vibe.bozkow.cz');
+  }finally{globalThis.fetch=original;}
+});
+test('unsigned requests never reach the origin',async()=>{
+  const original=globalThis.fetch;let calls=0;globalThis.fetch=async()=>{calls++;return Response.json({});};
+  try{
+    const env={PUBLIC_HOST:'vibe.bozkow.cz',ENABLED:'true',INSTALL_SIGNING_SECRET:secret,
+      GUARDS:{idFromName:x=>x,get:()=>({fetch:async()=>Response.json({status:200})})}};
+    const r=await worker.fetch(new Request('https://vibe.bozkow.cz/api/lyrics?id=0123456789012345678901',{headers:{'CF-Connecting-IP':'192.0.2.10'}}),env);
+    assert.equal(r.status,401);assert.equal(calls,0);
+  }finally{globalThis.fetch=original;}
+});

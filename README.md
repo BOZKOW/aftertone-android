@@ -18,7 +18,9 @@ The web app, the server helper, and the macOS app live in the main repository,
 
 ## Current development
 
-The shared backend migration targets **vibe.bozkow.cz on Cloudflare**, with no login required for normal lyrics use and no secret API keys in the Android app. This service is **not deployed yet**; the server instructions below describe the current released setup. See [the hosted-service design and rollout requirements](docs/HOSTED_BACKEND.md).
+The shared backend migration targets **https://vibe.bozkow.cz through Cloudflare Tunnel**, with no login required for normal lyrics use and no secret API keys in the Android app. The dedicated origin is staged, but the public service is **not deployed yet**; the server instructions below describe the current released setup. The [dedicated backend](backend/README.md) is separate from the old web app/helper. See [the hosted-service design and rollout requirements](docs/HOSTED_BACKEND.md).
+
+Christmas mode adds subtle background snowfall, with December/Always/Off settings and reduced-motion/Low-mode safeguards.
 
 Current fixes under verification preserve catalog dance tempo instead of automatically doubling slower songs, stop visualizer calculations during remote playback, and use physical camera-cutout bounds when status-bar insets are hidden. Provider requests have global and per-host pacing, and rapid uncached lyric lookups pause with a cooldown message before retrying. These changes still need real-device checks before a release.
 

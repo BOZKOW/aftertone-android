@@ -1,0 +1,10 @@
+{
+  "name": "vibe-visualizer-backend",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-12-02",
+  "workers_dev": false,
+  "routes": [{ "pattern": "vibe.bozkow.cz", "custom_domain": true }],
+  "vars": { "PUBLIC_HOST": "vibe.bozkow.cz", "ENABLED": "false" },
+  "durable_objects": { "bindings": [{ "name": "GUARDS", "class_name": "Guard" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Guard"] }]
+}
