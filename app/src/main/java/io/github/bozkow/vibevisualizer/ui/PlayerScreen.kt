@@ -1545,6 +1545,7 @@ fun CoverArt(modifier: Modifier, corner: Dp, small: Boolean = false, tall: Boole
         .then(if (S.b("aCoverLine")) Modifier.border(1.dp, Color.White.copy(alpha = .22f), shape) else Modifier)) {   // Settings → Player screen → Cover outline
         Cover(Modifier.fillMaxSize())
         if (motion) MotionCoverLayer(tall)   // ([motion]: Apple Music's animated cover over it, also in the song at the top of the Lyrics screen)
+        if (!small) WinterCoverFrost()
     }
 }
 

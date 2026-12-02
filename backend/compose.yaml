@@ -1,0 +1,31 @@
+services:
+  backend:
+    build: .
+    image: vibe-backend:0.65.0
+    restart: unless-stopped
+    network_mode: host
+    user: "${VV_UID:-1000}:${VV_GID:-1000}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    pids_limit: 64
+    environment:
+      NODE_ENV: production
+      PORT: "8788"
+      ORIGIN_SECRET_FILE: /run/secrets/origin_secret
+      SPICY_API_KEY_FILE: /run/secrets/spicy_key
+    volumes:
+      - ${VV_SECRET_DIR:?Set a private server-side secret directory}/origin_secret:/run/secrets/origin_secret:ro
+      - ${VV_SECRET_DIR:?Set a private server-side secret directory}/spicy_key:/run/secrets/spicy_key:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    healthcheck:
+      test: [CMD, node, src/health.mjs]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

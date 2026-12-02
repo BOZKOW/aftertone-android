@@ -74,6 +74,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="vibevisualizer" android:host="callback" />
+                <data android:scheme="vibevisualizer" android:host="backend" />
             </intent-filter>
             <!-- "Open with" and "Share" for audio files and lyrics files -->
             <intent-filter>

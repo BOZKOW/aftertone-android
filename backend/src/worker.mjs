@@ -1,3 +1,4 @@
+import {activationPage} from './activation.mjs';
 import {authenticate,grant,hash} from './security.mjs';
 import {boundedJson} from './providers.mjs';
 export {Guard} from './guard.mjs';
@@ -14,6 +15,7 @@ export default {async fetch(request,env) {
     if(env.ENABLED!=='true')return json(503,{error:'Service not enabled'});
     const ip=request.headers.get('CF-Connecting-IP');if(!ip)return json(403,{error:'Cloudflare connection required'});
     await guard(env,'ip/'+await hash(ip),120,60000);
+    if(url.pathname==='/activate'&&request.method==='GET')return activationPage(env.TURNSTILE_SITE_KEY);
     if(url.pathname==='/v1/install'&&request.method==='POST') {
       await guard(env,'register/'+await hash(ip),5,3600000);
       await guard(env,'global-register',1000,3600000);
@@ -27,16 +29,18 @@ export default {async fetch(request,env) {
       if(!verified.success||verified.hostname!==env.PUBLIC_HOST||verified.action!=='install')return json(403,{error:'Installation verification failed'});
       return json(200,{credential:await grant(env.INSTALL_SIGNING_SECRET,body.publicKey),expiresIn:86400});
     }
-    if(url.pathname!=='/api/lyrics'||request.method!=='GET')return json(404,{error:'Not found'});
+    if(!['/api/lyrics','/v1/renew'].includes(url.pathname)||request.method!=='GET')return json(404,{error:'Not found'});
     let identity;try {identity=await authenticate(request,env.INSTALL_SIGNING_SECRET);}catch{return json(401,{code:'credential_required',error:'Installation credential required'});}
     await guard(env,'installation/'+identity.sub,60,60000,identity.nonce);
+    if(url.pathname==='/v1/renew')return json(200,{credential:await grant(env.INSTALL_SIGNING_SECRET,identity.key),expiresIn:86400});
     await guard(env,'global-upstream',1000,60000);
     const origin=new URL(env.ORIGIN_URL);
     if(origin.protocol!=='https:'||origin.host===env.PUBLIC_HOST||origin.username||origin.password)throw new Error('Invalid origin');
     origin.pathname='/api/lyrics';origin.search=url.search;
     if(!env.ORIGIN_SECRET)throw new Error('Origin unavailable');
-    const upstream=await fetch(origin,{headers:{'X-VV-Origin-Secret':env.ORIGIN_SECRET,...(env.CF_ACCESS_CLIENT_ID&&env.CF_ACCESS_CLIENT_SECRET?{'CF-Access-Client-Id':env.CF_ACCESS_CLIENT_ID,'CF-Access-Client-Secret':env.CF_ACCESS_CLIENT_SECRET}:{})},redirect:'error',signal:AbortSignal.timeout(25000)});
+    const upstream=await fetch(origin,{headers:{'X-VV-Origin-Secret':env.ORIGIN_SECRET,...(env.CF_ACCESS_CLIENT_ID&&env.CF_ACCESS_CLIENT_SECRET?{'CF-Access-Client-Id':env.CF_ACCESS_CLIENT_ID,'CF-Access-Client-Secret':env.CF_ACCESS_CLIENT_SECRET}:{})},redirect:'manual',signal:AbortSignal.timeout(25000)});
+    if(upstream.status>=300&&upstream.status<400)return json(502,{error:'Origin redirect refused'});
     const body=await boundedJson(upstream);
-    return json([200,400,404,429,503].includes(upstream.status)?upstream.status:502,body,upstream.status===429?{'Retry-After':'10'}:{});
-  }catch(e){if(e.status===429)return json(429,{code:'rate_limited',error:'Whoa, slow down! Please try again shortly.'},{'Retry-After':e.wait});if(e.status===409)return json(409,{error:'Request already used'});return json(503,{error:'Service temporarily unavailable'});}
+    return json([200,400,404,429,503].includes(upstream.status)?upstream.status:502,body,upstream.status===429?{'Retry-After':upstream.headers.get('Retry-After')||'60'}:{});
+  }catch(e){console.error('backend_failure',e?.name||'Error',String(e?.message||e?.code||'unknown').slice(0,160));if(e.status===429)return json(429,{code:'rate_limited',error:'Whoa, slow down! Please try again shortly.'},{'Retry-After':e.wait});if(e.status===409)return json(409,{error:'Request already used'});return json(503,{error:'Service temporarily unavailable'});}
 }};

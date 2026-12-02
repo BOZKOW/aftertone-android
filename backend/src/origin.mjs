@@ -11,7 +11,7 @@ export function createOrigin(env=process.env,provider=spicy) {
   if(!key||key.length<32)throw new Error('ORIGIN_SECRET must be at least 32 characters');
   let tokens=120,at=Date.now(),inflight=0;
   return createServer(async(req,res)=>{
-    const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...(status===429?{'Retry-After':'10'}:{})});res.end(JSON.stringify(data));};
+    const reply=(status,data,retryAfter=10)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...(status===429?{'Retry-After':String(retryAfter)}:{})});res.end(JSON.stringify(data));};
     const supplied=Buffer.from(req.headers['x-vv-origin-secret']||'');const expected=Buffer.from(key);
     if(supplied.length!==expected.length||!timingSafeEqual(supplied,expected))return reply(403,{error:'Forbidden'});
     const now=Date.now();tokens=Math.min(120,tokens+(now-at)/500);at=now;
@@ -24,7 +24,7 @@ export function createOrigin(env=process.env,provider=spicy) {
     const controller=new AbortController();
     res.on('close',()=>{if(!res.writableEnded)controller.abort();});
     try {reply(200,await provider(url.searchParams,spicyKey,undefined,controller.signal));}
-    catch(e){reply(e instanceof ServiceError?e.status:502,{code:e instanceof ServiceError?e.code:'provider_unavailable',error:e instanceof ServiceError?e.message:'Lyrics provider unavailable'});}
+    catch(e){reply(e instanceof ServiceError?e.status:502,{code:e instanceof ServiceError?e.code:'provider_unavailable',error:e instanceof ServiceError?e.message:'Lyrics provider unavailable'},e.retryAfter||10);}
     finally{inflight--;}
   });
 }

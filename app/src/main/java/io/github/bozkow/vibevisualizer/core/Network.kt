@@ -119,22 +119,29 @@ object Net {
         url: String, name: String? = null, method: String = "GET", headers: Map<String, String> = emptyMap(),
         body: ByteArray? = null, contentType: String? = null, noCache: Boolean = false,
     ): Resp {
+        val hostedTrace = io.github.bozkow.vibevisualizer.BuildConfig.BUILD_TYPE == "debug" && url.startsWith(HostedBackend.BASE + "/")
+        if (hostedTrace) android.util.Log.d("VV-hosted", "request: pacing")
         pace(url) // applies to provider lookups, artwork/tempo discovery and control HTTP calls
+        if (hostedTrace) android.util.Log.d("VV-hosted", "request: signing")
         val t0 = SystemClock.elapsedRealtime()
         val rb = when {
             body != null -> body.toRequestBody((contentType ?: "application/octet-stream").toMediaType())
             method == "PUT" || method == "POST" -> ByteArray(0).toRequestBody(null)
             else -> null
         }
+        val installationHeaders = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { HostedBackend.headers(url, method) }
         val req = Request.Builder().url(url).method(method, rb).apply {
             headers.forEach { (k, v) -> header(k, v) }
+            installationHeaders.forEach { (k, v) -> header(k, v) }
             header("User-Agent", "VibeVisualizer-Android")
             if (noCache) header("Cache-Control", "no-cache")
         }.build()
+        if (hostedTrace) android.util.Log.d("VV-hosted", "request: sending")
         try {
             // the answer read (and closed) off the main thread, wherever it was asked from: reading an https answer is network work
             return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 http.newCall(req).await().use { r ->
+                    if (hostedTrace) android.util.Log.d("VV-hosted", "request: HTTP ${r.code}")
                     val bytes = r.body.bytes()
                     val ms = SystemClock.elapsedRealtime() - t0
                     if (name != null) mark(name, ms, r.code)

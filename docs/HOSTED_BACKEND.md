@@ -1,6 +1,6 @@
 # Hosted Vibe Visualizer service
 
-Status: dedicated implementation is in [backend/](../backend/README.md), tested locally but deployed in disabled mode and not yet the Android default. Target: https://vibe.bozkow.cz through a Cloudflare Worker and service-authenticated Cloudflare Tunnel to the dedicated PC. No existing self-hosted installation is silently redirected before the service is ready.
+Status: [backend/](../backend/README.md) is deployed and enabled at https://vibe.bozkow.cz, with a service-authenticated Cloudflare Tunnel to the dedicated PC. The Android preview has completed anonymous registration and a live Spicy lyrics lookup on the S21 FE. Remaining rollout and compatibility work is listed in the backend README.
 
 ## Access without accounts
 

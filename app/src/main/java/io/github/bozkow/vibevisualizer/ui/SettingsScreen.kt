@@ -180,7 +180,12 @@ private fun pages(): List<Page> = listOf(
     Page("look", "Look", Icons.Rounded.Palette, listOf(
         Item.Sub("Winter"),
         Item.Ch("winterMode", "Christmas mode", listOf("december" to "December", "always" to "Always", "off" to "Off"), "Soft background snow, inspired by Spicy Lyrics. Pauses with playback; off in Low performance and reduced motion."),
-        Item.Sw("winterReact", "Music-reactive snow", "A subtle brightness response to local audio."),
+        Item.Ch("winterWhen", "When to snow", listOf("winter" to "Winter songs only", "all" to "All songs", "none" to "No songs")),
+        Item.Sl("winterAmount", "Snow amount", 25, 200, 25),
+        Item.Sw("winterReact", "Music-reactive snow", "Falls faster and blows harder in loud sections; steadier when quiet."),
+        Item.Sw("winterFrost", "Cover frost", "Ice around the cover’s edges while it snows. The rest of the screen stays clear."),
+        Item.Sw("winterLyrics", "Frosted lyrics", "An icy glow on winter songs."),
+        Item.Sw("winterAlways", "Always show snow", "Allow snow with other background styles and reduced motion. Low performance mode still disables it."),
         Item.Sub("Colours"),
         Item.Ch("theme", "Theme", listOf("cover" to "Cover colors", "aurora" to "Aurora", "sunset" to "Sunset", "neon" to "Neon", "ice" to "Ice", "mono" to "Mono", "custom" to "Custom"), "Cover colors: from the Canvas while one plays."),
         Item.Custom("Custom colors") { CustomColors() },
@@ -339,17 +344,9 @@ private fun pages(): List<Page> = listOf(
         Item.Custom("other music apps YouTube Music SoundCloud notification access status") { OtherAppsStatus() },
     ), sub = "Spotify account, other music apps (YouTube Music, SoundCloud…), songs from your phone", group = 2),
     Page("server", "Server & connection", Icons.Rounded.Dns, listOf(
-        Item.Sub("With a server, or without one"),
-        Item.Custom("with or without a server local no server mode") { ServerChoice() },
-        Item.Custom("without a server what works", shown = { Vibe.cfg.local }) { if (Vibe.cfg.local) WithoutServer() },
-        Item.Sub("Your server"),
-        Item.Custom("Your server address Tailscale") { if (!Vibe.cfg.local) ServerField() else Hint("Not used without a server. Pick With my server above to set or change it.") },
-        Item.Custom("Connection check your server ping", shown = { Server.set }) { if (Server.set) Buttons("Check the connection" to { E.settingsPage = null; Ping.open = true; Ping.kick(); E.sheet = "net" }) },
-        Item.Sub("Spicy Lyrics"),
-        Item.Custom("Spicy Lyrics status test connection API key") { SpicyStatus() },
-        Item.Sub("Your server’s web app"),
-        Item.Custom("server web app update") { ServerUpdates() },
-    ), sub = "With or without a server, your server, the connection check, Spicy Lyrics", group = 2),
+        Item.Custom("community lyrics shared service verification HTTPS") { HostedSettings() },
+        Item.Txt("The service is https://vibe.bozkow.cz. Source attribution remains visible wherever lyrics appear. Local TTML files are never uploaded."),
+    ), sub = "Community lyrics and installation verification", group = 2),
     Page("small", "Small window & widget", Icons.Rounded.PictureInPictureAlt, listOf(
         Item.Sub("Picture-in-picture"),
         Item.Sw("aPip", "Picture-in-picture", "Leaving the app while music plays keeps the lyrics in a small window over your other apps."),
@@ -609,7 +606,12 @@ private fun needs(k: String): String? = when (k) {
     "lcredLast" -> if (!S.b("xRefCred") || S.credPos != "lyrics") "Needs Refined credits under the lyrics" else null
     "aMotionCover" -> if (S.low) "Off in Low performance mode" else null
     "ljoinPace" -> if (S.joinMode == "off") "Turn on Join split words first" else null
-    "winterReact" -> if (S.str("winterMode") == "off") "Turn on Christmas mode first" else if (S.low || E.reduceMotion()) "Off with reduced motion or Low performance mode" else null
+    "winterWhen", "winterAmount", "winterReact", "winterFrost", "winterAlways", "winterLyrics" -> when {
+        S.str("winterMode") == "off" -> "Turn on Christmas mode first"
+        k != "winterWhen" && S.str("winterWhen") == "none" -> "Choose winter songs or all songs first"
+        S.low -> "Off in Low performance mode"
+        else -> null
+    }
     "xDanceBeat" -> if (!S.b("xDance")) "Turn on Dancing visualizer first" else null
     "xDance" -> if (S.low) "Off in Low performance mode" else if (E.reduceMotion()) "Off with reduced motion" else null
     "xLiquid" -> if (android.os.Build.VERSION.SDK_INT < 33) "Needs Android 13 or newer" else if (S.low) "Off in Low performance mode" else if (S.calm) "Off with Motion sickness" else null

@@ -1,4 +1,5 @@
 const SPICY = 'https://api.spicylyrics.org/v1/';
+let spicyBackoffUntil=0;
 export class ServiceError extends Error { constructor(status,code,message) {super(message);this.status=status;this.code=code;} }
 export async function boundedJson(response, max = 2*1024*1024) {
   const reader=response.body?.getReader(); if (!reader) throw new ServiceError(502,'empty','Provider returned no data');
@@ -27,10 +28,18 @@ export function exactMatch(body,duration) {
 }
 export async function spicy(params,key,fetcher=fetch,signal) {
   if(!key)throw new ServiceError(503,'no_key','Lyrics provider is not configured');
+  if(spicyBackoffUntil>Date.now()){const e=new ServiceError(429,'rate_limited','Whoa, slow down! Please try again shortly.');e.retryAfter=Math.ceil((spicyBackoffUntil-Date.now())/1000);throw e;}
   const query=trackQuery(params);
   async function get(url) {
     const response=await fetcher(url,{headers:{Authorization:'Bearer '+key,Accept:'application/json'},redirect:'error',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15000)]):AbortSignal.timeout(15000)});
-    if(!response.ok)throw new ServiceError(response.status===404?404:response.status===429?429:502,'provider_unavailable',response.status===429?'Whoa, slow down! Please try again shortly.':'Lyrics provider unavailable');
+    if(response.status===429){
+      const retry=response.headers.get('Retry-After');const seconds=Number(retry);
+      const delay=retry&&Number.isFinite(seconds)?seconds:retry?Math.ceil((Date.parse(retry)-Date.now())/1000):60;
+      const safe=Number.isFinite(delay)?Math.max(1,Math.min(86400,delay)):60;
+      spicyBackoffUntil=Date.now()+safe*1000;
+      const e=new ServiceError(429,'rate_limited','Whoa, slow down! Please try again shortly.');e.retryAfter=safe;throw e;
+    }
+    if(!response.ok)throw new ServiceError(response.status===404?404:502,'provider_unavailable','Lyrics provider unavailable');
     return boundedJson(response);
   }
   let id=query.id;

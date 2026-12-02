@@ -117,7 +117,7 @@ object Lyr {
     data class Prov(val name: String, val desc: String)
     val PROVS = linkedMapOf(
         "local" to Prov("Your lyrics files", "TTML or LRC files you added · kept on this phone"),
-        "spicy" to Prov("Spicy Lyrics", "community word-synced lyrics · needs your API key"),
+        "spicy" to Prov("Spicy Lyrics", "community word-synced lyrics · shared HTTPS service"),
         "amll" to Prov("AMLL TTML DB", "community word-synced TTML lyrics (CC0), found by the Spotify track"),
         "unison" to Prov("Unison", "community word-synced lyrics from Better Lyrics, credited to who synced them"),
         "spotify" to Prov("Spotify", "Spotify’s own lyrics · needs the sp_dc cookie · unofficial"),
@@ -162,7 +162,11 @@ object Lyr {
     private val verifiedSpicyTracks = LinkedHashMap<String, JSONObject>()
 
     private suspend fun fromSpicy(m: SongMeta): LyricsResult? {
-        val base = server("/api/lyrics")
+        val hosted = io.github.bozkow.vibevisualizer.core.HostedBackend
+        if (!hosted.ready()) throw SkipError("Enable community lyrics in Server & connection; no account needed")
+        if (io.github.bozkow.vibevisualizer.BuildConfig.BUILD_TYPE == "debug") android.util.Log.d("VV-hosted", "lookup: verified")
+        hosted.renewIfNeeded()
+        val base = hosted.BASE + "/api/lyrics"
         val ask = spicyQuery(m) ?: return null
         suspend fun get(q: String) = try { Net.fetch("$base?$q", "spicy") } catch (e: NetError) { Ping.kick(); throw Exception("your server could not be reached") }
         var r = get(ask)

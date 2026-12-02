@@ -139,6 +139,12 @@ class MainActivity : ComponentActivity() {
         i ?: return
         val data = i.data
         when {
+            i.action == Intent.ACTION_VIEW && data?.scheme == "vibevisualizer" && data.host == "backend" -> {
+                if (io.github.bozkow.vibevisualizer.core.HostedBackend.callback(data)) {
+                    E.toast("Community lyrics enabled", "ok")
+                    io.github.bozkow.vibevisualizer.engine.Lyr.reloadCurrent()
+                } else E.toast("Verification expired. Try again in Server & connection.")
+            }
             i.action == Intent.ACTION_VIEW && data?.scheme == "vibevisualizer" -> lifecycleScope.launch { if (Spotify.callback(data)) { E.wizard = false; Vibe.cfg.saveSetup(true); E.setSource("spotify") } }
             i.action == Intent.ACTION_VIEW && data != null -> E.openFiles(listOf(data))
             i.action == Intent.ACTION_SEND -> (if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else @Suppress("DEPRECATION") i.getParcelableExtra(Intent.EXTRA_STREAM))?.let { E.openFiles(listOf(it)) }

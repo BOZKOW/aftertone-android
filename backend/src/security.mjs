@@ -34,5 +34,5 @@ export async function authenticate(request, secret, now = Date.now()) {
   const canonical = [request.method, url.pathname+url.search, await hash(''), time, nonce].join('\n');
   const key = await crypto.subtle.importKey('jwk',payload.key,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
   if (!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,unb64(signature),bytes(canonical))) throw new Error('Invalid signature');
-  return {sub:payload.sub, nonce};
+  return {sub:payload.sub, nonce, key:payload.key};
 }

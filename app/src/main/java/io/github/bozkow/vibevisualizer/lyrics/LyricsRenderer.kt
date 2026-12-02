@@ -1200,6 +1200,7 @@ class LyricsRenderer {
 
     private fun white(a: Double) = ((a.coerceIn(0.0, 1.0) * 255).roundToInt() shl 24) or 0xFFFFFF
     private fun white(a: Float) = white(a.toDouble())
+    private fun winterGlow(a: Double) = if (io.github.bozkow.vibevisualizer.engine.Winter.icyLyrics()) (white(a) and -0x1000000) or 0xC6EDFF else white(a)
 
     private fun drawLine(c: Canvas, d: LV, t: Double) {
         val padT = F * linePad()
@@ -1291,7 +1292,7 @@ class LyricsRenderer {
                             val g = d.lineGrad; val y0 = -.35f * fs; val y1 = r.h + .35f * fs; val hh = y1 - y0
                             tpp.color = white(1f)
                             tpp.shader = LinearGradient(0f, y0 + (hh * g / 100).toFloat(), 0f, y0 + (hh * (g + 20) / 100).toFloat(), white(.85f), white(.35f), Shader.TileMode.CLAMP)
-                            val gl = d.lineGlowV; if (gl > .01 && !S.low) tpp.setShadowLayer(((4 + 8 * gl) / 40 * F * .87).toFloat(), 0f, 0f, white(gl * .5))
+                            val gl = d.lineGlowV; if (gl > .01 && !S.low) tpp.setShadowLayer(((4 + 8 * gl) / 40 * F * .87).toFloat(), 0f, 0f, winterGlow(gl * .5))
                         }
                         active && r.oneTs != null -> {   // a whole romanized line, or a translation, filled in time
                             val g = oneGrad[r] ?: -20.0; val (a1, a2) = when (r.kind) { 0 -> .85f to .5f; 2 -> 1f to .45f; 4 -> .6f to .3f; else -> .85f to .5f }
@@ -1331,7 +1332,7 @@ class LyricsRenderer {
             }
             else -> p.color = white(aFill * alpha)
         }
-        if (glowO > .5) p.setShadowLayer(max(.5f, (glowR / 40 * F * .87).toFloat()), 0f, 0f, white(min(1.0, glowO / 100) * alpha))
+        if (glowO > .5) p.setShadowLayer(max(.5f, (glowR / 40 * F * .87).toFloat()), 0f, 0f, winterGlow(min(1.0, glowO / 100) * alpha))
         c.drawText(text, x, base, p)
         c.restore()
     }
@@ -1350,7 +1351,7 @@ class LyricsRenderer {
             val x = x0 + k * (dw + gap)
             c.save(); c.translate(0f, (y * fs).toFloat()); c.scale(sc.toFloat(), sc.toFloat(), x + dw / 2, cy)
             p.color = white(.85 * o)
-            if (g > .01) p.setShadowLayer(((4 + 6 * g) / 40 * F * .87).toFloat(), 0f, 0f, white(min(1.0, g * .9) * o)) else p.clearShadowLayer()
+            if (g > .01) p.setShadowLayer(((4 + 6 * g) / 40 * F * .87).toFloat(), 0f, 0f, winterGlow(min(1.0, g * .9) * o)) else p.clearShadowLayer()
             c.drawText("•", x, cy - (p.ascent() + p.descent()) / 2, p)
             c.restore()
         }

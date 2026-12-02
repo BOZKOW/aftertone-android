@@ -201,16 +201,8 @@ fun Tag(t: String, ok: Boolean) {
 
 @Composable
 private fun ServerStep() {
-    H("With a server, or without one?")
-    P("Vibe Visualizer works both ways. Pick one; you can change it later in Settings → Server & connection.")
-    ServerChoice()
-    Spacer(Modifier.height(12.dp))
-    if (!Vibe.cfg.local) {
-        P("Spicy Lyrics, Spotify’s own lyrics and Canvas videos come from your server, over Tailscale. Keep Tailscale connected on this phone. Your keys stay on the server; the app never sees them.")
-        ServerField(importPrefs = Vibe.settings.fresh)
-        Spacer(Modifier.height(10.dp))
-        Hint("Settings you kept on the server for this phone (from the old app) come along when it’s found.")
-    } else WithoutServer()
+    H("Community lyrics")
+    HostedSettings()
 }
 
 /** The two ways to run it, as two cards: with your Vibe Visualizer server, or everything on the phone. */
@@ -265,11 +257,7 @@ private fun LyricsStep() {
     H("Lyrics sources")
     P("Vibe Visualizer tries these in order and uses the first that has the song. Change the order or switch sources off in Settings → Lyrics.")
     val h = Ping.health
-    if (Vibe.cfg.local) Step(1, "Without a server, Spicy Lyrics and Spotify’s own lyrics are left out; Canvas videos come from Spicy Lyrics’ Canvas service.", ok = true)
-    else {
-        Step(1, "Spicy Lyrics: the best ones, word by word, with background vocals and duets. Needs your key in the server’s config folder (spicy_key).", ok = h?.optBoolean("spicy_key") == true)
-        Step(2, "Spotify’s own lyrics and Canvas videos (optional, unofficial): the server’s sp_dc cookie.", ok = h?.optBoolean("logged_in") == true)
-    }
+    Step(1, "Spicy Lyrics: enable community lyrics in Server & connection. No account or personal server is needed.", ok = io.github.bozkow.vibevisualizer.core.HostedBackend.ready())
     Step(3, "LRCLIB and NetEase Cloud Music: no setup. AMLL TTML DB too. You can also add your own .lrc or .ttml files.", ok = true)
     Step(4, "Translation and romanization: the あa and translate buttons at the top of the lyrics (they appear when a song needs them). Pick the language in Settings → Translation.", ok = true)
     Step(5, "Timing: the lyrics follow Spotify closely (exactly, with the Spotify app on this phone). ⋮ → Lyrics timing moves them earlier or later.", ok = true)

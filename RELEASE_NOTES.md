@@ -1,5 +1,7 @@
-Vibe Visualizer for Android 0.64.4 (beta). Android 12 or newer; it installs over earlier versions.
+Vibe Visualizer for Android 0.65.0 (beta). Android 12 or newer; it installs over earlier versions.
 
-- Sharp Canvas in portrait now softly blurs behind a centred camera cutout, blending smoothly back into the video with a dark gradient toward the top.
-- Toggle the effect in Canvas settings with “Soften Canvas behind camera”. It stays off in landscape, with fully blurred lyrics backgrounds, and in Low performance mode.
-- The camera effect uses a tiny live GPU crop without video frame readback. Previewed and tuned on the Galaxy S21 FE using Spotify Canvas.
+- Community lyrics now use Vibe Visualizer’s shared HTTPS service. No personal server, Tailscale, account, or API key is needed; a browser check verifies the installation. Keys stay on the server.
+- Winter mode adds configurable, music-reactive snow, winter-song matching, icy lyric glow, and cover-only frost. Low performance mode disables the effects.
+- Credits have a compact writer/provider/contributor layout, with linked avatars and names, without loading-time or server-location text.
+- Paused Android sessions can be followed at startup. Remote playback completely disables the visualizer, and dance Auto preserves the catalog tempo instead of doubling slower tracks.
+- Improved camera-cutout inset handling, supported Spotify recovery, and request throttling. Secure request signing runs off the UI thread.

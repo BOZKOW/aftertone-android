@@ -91,3 +91,30 @@ test('unsigned requests never reach the origin',async()=>{
     assert.equal(r.status,401);assert.equal(calls,0);
   }finally{globalThis.fetch=original;}
 });
+test('activation page rejects unsafe site keys and sets a restrictive browser policy',async()=>{
+  const {activationPage}=await import('../src/activation.mjs');
+  assert.equal(activationPage("bad'key").status,503);
+  const page=activationPage('public-test-key');
+  assert.match(page.headers.get('Content-Security-Policy'),/frame-ancestors 'none'/);
+  assert.equal(page.headers.get('Referrer-Policy'),'no-referrer');
+  assert.match(await page.text(),/No account is needed/);
+});
+test('origin redirects are refused instead of forwarding credentials to a second host',async()=>{
+  const original=globalThis.fetch;let calls=0;
+  globalThis.fetch=async()=>{calls++;return new Response(null,{status:302,headers:{Location:'https://example.com'}});};
+  const env={PUBLIC_HOST:'vibe.bozkow.cz',ENABLED:'true',INSTALL_SIGNING_SECRET:secret,
+    ORIGIN_URL:'https://origin-vibe.bozkow.cz',ORIGIN_SECRET:'origin-only-secret',
+    GUARDS:{idFromName:x=>x,get:()=>({fetch:async()=>Response.json({status:200})})}};
+  try{
+    const req=await request();const headers=new Headers(req.headers);headers.set('CF-Connecting-IP','192.0.2.10');
+    assert.equal((await worker.fetch(new Request(req,{headers}),env)).status,502);assert.equal(calls,1);
+  }finally{globalThis.fetch=original;}
+});
+test('provider Retry-After blocks further upstream calls during shared cooldown',async()=>{
+  let calls=0;
+  const f=async()=>{calls++;return new Response(null,{status:429,headers:{'Retry-After':'120'}});};
+  const params=new URLSearchParams({id:'0123456789012345678901'});
+  await assert.rejects(spicy(params,'secret',f),e=>e.status===429&&e.retryAfter===120);
+  await assert.rejects(spicy(params,'secret',f),e=>e.status===429&&e.retryAfter>110);
+  assert.equal(calls,1);
+});

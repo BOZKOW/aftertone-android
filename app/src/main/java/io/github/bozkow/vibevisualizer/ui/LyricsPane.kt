@@ -343,8 +343,8 @@ private fun Who(x: Person, prefix: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(prefix, color = Color.White.copy(alpha = .6f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         Row(Modifier.then(if (u != null) Modifier.clickable { openUrl(u) } else Modifier), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("@" + x.username, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Avatar(x.avatar, 16)
+            Text("@" + x.username.removePrefix("@"), color = Color.White.copy(alpha = .85f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
@@ -352,43 +352,44 @@ private fun Who(x: Person, prefix: String) {
 /** The small credit (bottom-left corner, or under the lyrics): the provider, and who made and uploaded community lyrics. */
 @Composable
 fun CornerCredits(c: Credit, modifier: Modifier = Modifier, alignEnd: Boolean = false) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start) {
-        if (c.source == "file") { Text("From your file: " + c.name, color = Color.White.copy(alpha = .7f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold); return@Column }
-        // the songwriters first, as under the lyrics (when the source names them)
-        if (c.writers.isNotEmpty()) Text("Written by " + c.writers.joinToString(", "), color = Color.White.copy(alpha = .7f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-            maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = if (alignEnd) TextAlign.End else TextAlign.Start)
-        val name = c.source?.let { Lyr.PROVIDERS[it] ?: it } ?: "Unknown"
-        Row {
-            Text("Provided by: ", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Text(name + (c.via?.let { " ($it)" } ?: ""), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                modifier = when (c.source) { "lrclib" -> Modifier.clickable { openUrl("https://lrclib.net") }; "unison" -> Modifier.clickable { openUrl("https://unison.boidu.dev") }; else -> Modifier })
-        }
-        if (c.source == "spicy_lyrics") {
-            c.maker?.let { Who(it, "Made by ") }
-            c.uploader?.let { Who(it, "Uploaded by ") }   // the uploader as the uploader, the maker only when one is given (Spicy Lyrics terms s.6)
-        }
-        if (c.source == "unison") c.uploader?.let { Who(it, "Synced by ") }
-    }
+    CompactCredits(c, modifier, alignEnd)
 }
 
-/** The credit at the foot of the portrait screens, in two lines: who wrote the song, then where the lyrics are from and
- *  who made and uploaded community lyrics (linked, as Spicy Lyrics' terms ask). */
 @Composable
 fun CreditsLine(c: Credit, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        val soft = Color.White.copy(alpha = .6f)
-        if (c.source == "file") { Text("From your file: " + c.name, color = soft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis); return@Column }
-        if (c.writers.isNotEmpty()) Text("Written by " + c.writers.joinToString(", "), color = soft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-            val name = c.source?.let { Lyr.PROVIDERS[it] ?: it } ?: "Unknown"
-            Text("Provided by " + name + (c.via?.let { " ($it)" } ?: ""), color = Color.White.copy(alpha = .8f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                modifier = when (c.source) { "lrclib" -> Modifier.clickable { openUrl("https://lrclib.net") }; "unison" -> Modifier.clickable { openUrl("https://unison.boidu.dev") }; else -> Modifier })
+    CompactCredits(c, modifier)
+}
+
+/** A compact writer/provider/contributor block; timing and server diagnostics stay outside the player. */
+@Composable
+private fun CompactCredits(c: Credit, modifier: Modifier = Modifier, right: Boolean = false) {
+    val soft = Color.White.copy(alpha = .65f)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = if (right) Alignment.End else Alignment.Start) {
+        if (c.source == "file") {
+            Text("From your file: " + c.name, color = soft, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            return@Column
+        }
+        if (c.writers.isNotEmpty()) Text("Written by " + c.writers.joinToString(", "), color = Color.White.copy(alpha = .8f), fontSize = 13.sp,
+            fontWeight = FontWeight.Medium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            textAlign = if (right) TextAlign.End else TextAlign.Start)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            val name = c.source?.let { Lyr.PROVIDERS[it] ?: it } ?: "Unknown source"
+            Text(if (c.source == "spicy_lyrics") "Spicy Lyrics · Community lyrics" else name + (c.via?.let { " · $it" } ?: ""),
+                color = soft, fontSize = 12.sp, fontWeight = FontWeight.Normal,
+                modifier = when (c.source) {
+                    "spicy_lyrics" -> Modifier.clickable { openUrl("https://spicylyrics.org") }
+                    "lrclib" -> Modifier.clickable { openUrl("https://lrclib.net") }
+                    "unison" -> Modifier.clickable { openUrl("https://unison.boidu.dev") }
+                    else -> Modifier
+                })
             if (c.source == "spicy_lyrics") {
-                c.maker?.let { Text("·", color = soft, fontSize = 12.sp); Who(it, "Made by") }
-                c.uploader?.let { Text("·", color = soft, fontSize = 12.sp); Who(it, "Uploaded by") }
+                c.maker?.let { Text("·", color = soft); Who(it, "Made by") }
+                c.uploader?.let { person ->
+                    val same = c.maker?.let { maker -> maker.username == person.username && profileUrl(maker) == profileUrl(person) } == true
+                    if (!same) { Text("·", color = soft); Who(person, "Uploaded by") }
+                }
             }
-            if (c.source == "unison") c.uploader?.let { Text("·", color = soft, fontSize = 12.sp); Who(it, "Synced by") }
+            if (c.source == "unison") c.uploader?.let { Text("·", color = soft); Who(it, "Synced by") }
         }
     }
 }
@@ -420,24 +421,8 @@ private fun RefinedCreditsLayer(c: Credit, padStart: Float, padEnd: Float) {
 
 @Composable
 private fun RefinedCredits(c: Credit, right: Boolean) {
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = if (right) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (c.writers.isNotEmpty()) Text("Written by " + c.writers.joinToString(", "), color = Color.White.copy(alpha = .7f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = if (right) TextAlign.End else TextAlign.Start)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {   // room between wrapped lines, so an underline never meets the avatar below
-            val st = Modifier
-            when {
-                c.source == "file" -> Text("From your file: " + c.name, color = Color.White.copy(alpha = .55f), fontSize = 12.sp, modifier = st)
-                c.source == "unison" && c.uploader != null -> {
-                    Text("Unison community lyrics", color = Color.White.copy(alpha = .55f), fontSize = 12.sp)
-                    Text("·", color = Color.White.copy(alpha = .4f), fontSize = 12.sp); Who(c.uploader, "Synced by")
-                }
-                c.source == "spicy_lyrics" && (c.maker != null || c.uploader != null) -> {
-                    Text("Spicy Lyrics community lyrics", color = Color.White.copy(alpha = .55f), fontSize = 12.sp)
-                    c.maker?.let { Text("·", color = Color.White.copy(alpha = .4f), fontSize = 12.sp); Who(it, "Made by") }
-                    c.uploader?.let { Text("·", color = Color.White.copy(alpha = .4f), fontSize = 12.sp); Who(it, "Uploaded by") }
-                }
-                else -> Text("Provided by " + (c.source?.let { Lyr.PROVIDERS[it] ?: it } ?: "an unknown source") + (c.via?.let { " via $it" } ?: ""), color = Color.White.copy(alpha = .55f), fontSize = 12.sp)
-            }
-        }
+    Column(Modifier.fillMaxWidth()) {
+        CompactCredits(c, Modifier.fillMaxWidth(), right)
         Box(Modifier.height(24.dp))
     }
 }

@@ -2,29 +2,25 @@
 
 # Vibe Visualizer for Android
 
-The native Android app of [Vibe Visualizer](https://github.com/BOZKOW/vibe-visualizer): a music visualizer with
-word-by-word synced lyrics, animated the way [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics) animates them,
-with romanization and translation, the cover, a live background made from it, Spotify Canvas and audio-reactive bars.
+Vibe Visualizer is a native Android **music visualizer**, with audio-reactive bars, animated backgrounds, Spotify Canvas, and album artwork. Synced lyrics, romanization, and translation are additional features you can use alongside the visualizer.
 
-It follows whatever plays on the phone, straight from Android: the Spotify app, other music apps such as YouTube
-Music, SoundCloud, Apple Music or Deezer, and your own audio files. No Spotify account or login is needed.
+It follows music from Spotify and other Android music apps, or plays your own local files. Normal use requires no account. The visualizer reacts to audio available on this phone; when Spotify plays on another device, the bars switch off while available song information, timing, lyrics, and controls continue through Android’s media session.
 
-> **Unofficial.** Vibe Visualizer is not made by, endorsed by or affiliated with Spicy Lyrics. Its lyrics animation is
-> ported from the Spicy Lyrics source code, and it uses the [Spicy Lyrics API](https://developers.spicylyrics.org)
-> through your own server (see [Credits](#credits) and [License](#license)).
+> **Unofficial.** Vibe Visualizer is not made by, endorsed by, or affiliated with Spicy Lyrics. Its lyrics animation and seasonal features are adapted from [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics). Community lyrics use the [Spicy Lyrics API](https://developers.spicylyrics.org) through Vibe Visualizer’s shared service. See [Credits](#credits) and [License](#license).
 
-The web app, the server helper, and the macOS app live in the main repository,
-[BOZKOW/vibe-visualizer](https://github.com/BOZKOW/vibe-visualizer).
+The [dedicated backend](backend/README.md) runs on its own server through Cloudflare Tunnel at **https://vibe.bozkow.cz**. Provider secrets stay on the server. Users do not need to self-host, install Tailscale, or supply an API key. An anonymous browser verification protects community-lyrics access without creating an account; installation signing keys stay in Android Keystore.
 
-## Current development
+The older web and desktop projects live in [BOZKOW/vibe-visualizer](https://github.com/BOZKOW/vibe-visualizer). They are separate from this Android app and its dedicated backend.
 
-The shared backend migration targets **https://vibe.bozkow.cz through Cloudflare Tunnel**, with no login required for normal lyrics use and no secret API keys in the Android app. The dedicated origin is staged, but the public service is **not deployed yet**; the server instructions below describe the current released setup. The [dedicated backend](backend/README.md) is separate from the old web app/helper. See [the hosted-service design and rollout requirements](docs/HOSTED_BACKEND.md).
+## In this update
 
-Christmas mode adds subtle background snowfall, with December/Always/Off settings and reduced-motion/Low-mode safeguards.
+- Shared HTTPS service for Spicy community lyrics, with anonymous installation verification, signed requests, replay prevention, and rate limits. Rapid lyric lookups pause with a cooldown message.
+- Winter mode: seasonal snowfall, winter-song/all-song selection, snow amount, music-driven movement, optional icy lyric glow, and **cover-only frost**. Low performance mode disables these effects.
+- Catalog dance tempo is preserved instead of automatically doubling slower songs. Saved per-song speed corrections remain available.
+- Remote playback switches the visualizer off completely; paused Android sessions can be selected on a fresh launch.
+- Camera-cutout handling uses physical bounds when hidden or consumed insets report zero. Credits use a compact writer/provider/contributor layout, without loading-time or server-location text.
 
-Current fixes under verification preserve catalog dance tempo instead of automatically doubling slower songs, stop visualizer calculations during remote playback, and use physical camera-cutout bounds when status-bar insets are hidden. Provider requests have global and per-host pacing, and rapid uncached lyric lookups pause with a cooldown message before retrying. These changes still need real-device checks before a release.
-
-Following music from other Android apps remains account-free. Full Spotify cross-device control is a separate, optional authenticated Spotify integration; the current media-session follower cannot query an account's remote device after its Android session disappears.
+The shared service and the S21 FE preview have been tested together. Full Spotify control after its Android session disappears still needs a separate optional Spotify authorization integration; it is not supplied by anonymous lyrics access. Spicy’s desktop winter-catalog API is not currently exposed by this app: winter-song selection uses its published title-matching rules.
 
 ## Install
 
@@ -35,21 +31,18 @@ Android 12 or newer. The app is a beta.
    first, as it does with any app from outside the Play Store: that's fine to allow.
 2. Give Vibe Visualizer **notification access** when it asks. That's how it sees what the Spotify app and other music
    apps are playing and controls them; it never reads your notifications.
-3. The setup guide asks whether to use a server:
-   - **With your Vibe Visualizer server** (set up as in the [main repository](https://github.com/BOZKOW/vibe-visualizer#setup)):
-     enter its address (`NAME.your-tailnet.ts.net`) and keep Tailscale connected on the phone; if the server can't be
-     found, turn off Android's Private DNS (it hides Tailscale names). The server is only asked for what needs it:
-     Spicy Lyrics, Spotify's own lyrics, your Canvas source.
-   - **Without a server**: everything else runs on the phone (lyrics from LRCLIB, NetEase, AMLL, Unison, LRCMux,
-     lrc.red and the Chinese catalogues, Canvas from Spicy Lyrics' Canvas service, the bars, the widget…).
+3. To enable community lyrics, use **Settings → Server & connection → Enable community lyrics**. Complete the browser verification and return to the app. No login is required. Other supported sources and local TTML/LRC files remain available without this step.
 
-   You can switch later in *Settings → Server & connection*.
+Older releases used a personal helper server; the instructions above describe the new shared-service version.
 
 Updates install from inside the app: *Settings → Help & about → Update now*. After an update, a card shows what's new.
 
 ## What it does
 
-- **Lyrics**: Spicy Lyrics (through your server), Spotify's own, LRCLIB, AMLL, Unison, LRCMux, lrc.red, NetEase and,
+- **The bars** hear everything the phone plays (Android's Visualizer; it needs the microphone permission, and nothing
+  is recorded or sent), the microphone, or files playing inside the app. Bass (40–250 Hz), mids (250 Hz–4 kHz) and treble (4–16 kHz, limited by the recording’s sample rate)
+  have separate automatic sensitivity. Colours update five times per second while video plays and adjust for light or dark backgrounds.
+- **Optional synced lyrics**: Spicy Lyrics through the shared service, LRCLIB, AMLL, Unison, LRCMux, lrc.red, NetEase and,
   if you turn them on, KuGou, QQ Music and Kuwo, plus your own `.lrc` and `.ttml` files. Your order decides which
   source wins. Duets and background vocals get their own place, and a line too tall for the screen scrolls with the
   singing. Lyrics without timing scroll with the song and hold still through quiet parts.
@@ -68,9 +61,6 @@ Updates install from inside the app: *Settings → Help & about → Update now*.
   the background’s blur intensity while lyrics are shown.
 - **Buttons you pick**: choose what goes under the controls, including one tap to add a lyrics file or play songs from
   your phone.
-- **The bars** hear everything the phone plays (Android's Visualizer; it needs the microphone permission, and nothing
-  is recorded or sent), the microphone, or files playing inside the app. Bass (40–250 Hz), mids (250 Hz–4 kHz) and treble (4–16 kHz, limited by the recording’s sample rate)
-  have separate automatic sensitivity. Colours update five times per second while video plays and adjust for light or dark backgrounds.
 - **Ready before they play**: the next songs in the music app's queue (or your files') get their lyrics, Canvas and
   cover while the song before plays.
 - **Only errors interrupt**: something that's broken shows at the top of the player; tap it to see what it means and
@@ -149,4 +139,4 @@ The Dancing visualizer experiment also offers saved ½×, 1× and 2× speed corr
 
 The part selector appears directly below the enabled Dancing visualizer toggle. All plays the complete first and second parts in order. Native playback uses prebuilt blended joins and cached frames, including the return to the beginning. Preparing the full animations happens once in the background and is cached on the phone. Follow audio beats adds a small movement from actual captured audio hits, while catalog BPM controls animation speed.
 
-Dance speed Auto doubles low catalog tempos into a 160–320 BPM movement cadence. Explicit ½×, 1× and 2× choices use the original catalog tempo and bypass Auto. Auto replaces the earlier default 1× behavior; saved non-default corrections are retained.
+Dance speed Auto follows the catalog BPM without guessing a faster subdivision. Explicit ½×, 1× and 2× corrections are saved per song. Catalog values can still differ from the beat you perceive.
