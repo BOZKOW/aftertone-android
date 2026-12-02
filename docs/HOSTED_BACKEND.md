@@ -1,6 +1,6 @@
 # Hosted Vibe Visualizer service
 
-Status: dedicated implementation is in [backend/](../backend/README.md), tested locally but not deployed and not yet the Android default. Target: https://vibe.bozkow.cz through a Cloudflare Worker and Access-protected Cloudflare Tunnel to the dedicated PC. No existing self-hosted installation is silently redirected before the service is ready.
+Status: dedicated implementation is in [backend/](../backend/README.md), tested locally but deployed in disabled mode and not yet the Android default. Target: https://vibe.bozkow.cz through a Cloudflare Worker and service-authenticated Cloudflare Tunnel to the dedicated PC. No existing self-hosted installation is silently redirected before the service is ready.
 
 ## Access without accounts
 
@@ -14,7 +14,7 @@ This limits abuse; it does not prove that an open-source client is unmodified. E
 - Durable Objects: atomic challenge/nonce consumption, installation quotas and single-flight upstream lookups. A quota must not depend on eventually consistent KV reads.
 - Future D1: installation revocation state and migrations; the initial implementation uses short-lived signed grants bound to public keys. Retain minimal data; no plaintext IP history or song listening history.
 - Cache API/KV: lyrics cache with absolute expiry (default seven days, never over thirty), negative cache with short expiry. Preserve provider, uploader/maker URLs and all upstream attribution fields. Cache keys include validated recording identity and provider policy; never reuse an arbitrary successful response for a different title.
-- Origin environment: Spicy secret. Worker secrets: origin authentication/Access credentials, credential-signing key and Turnstile secret. No secrets in wrangler configuration, Git, crash reports, Android backups or application logs. Rotate signing keys with key IDs and bounded overlap.
+- Origin environment: Spicy secret. Worker secrets: origin authentication credentials (plus optional Access credentials), credential-signing key and Turnstile secret. No secrets in wrangler configuration, Git, crash reports, Android backups or application logs. Rotate signing keys with key IDs and bounded overlap.
 
 Use a custom domain vibe.bozkow.cz, disable public workers.dev routes, and apply WAF/rate limits to registration and lookup routes. Separate staging credentials/storage from production. Cloudflare account provisioning and DNS access are required before deployment can be verified.
 

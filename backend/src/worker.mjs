@@ -34,8 +34,8 @@ export default {async fetch(request,env) {
     const origin=new URL(env.ORIGIN_URL);
     if(origin.protocol!=='https:'||origin.host===env.PUBLIC_HOST||origin.username||origin.password)throw new Error('Invalid origin');
     origin.pathname='/api/lyrics';origin.search=url.search;
-    if(!env.ORIGIN_SECRET||!env.CF_ACCESS_CLIENT_ID||!env.CF_ACCESS_CLIENT_SECRET)throw new Error('Origin unavailable');
-    const upstream=await fetch(origin,{headers:{'X-VV-Origin-Secret':env.ORIGIN_SECRET,'CF-Access-Client-Id':env.CF_ACCESS_CLIENT_ID,'CF-Access-Client-Secret':env.CF_ACCESS_CLIENT_SECRET},redirect:'error',signal:AbortSignal.timeout(25000)});
+    if(!env.ORIGIN_SECRET)throw new Error('Origin unavailable');
+    const upstream=await fetch(origin,{headers:{'X-VV-Origin-Secret':env.ORIGIN_SECRET,...(env.CF_ACCESS_CLIENT_ID&&env.CF_ACCESS_CLIENT_SECRET?{'CF-Access-Client-Id':env.CF_ACCESS_CLIENT_ID,'CF-Access-Client-Secret':env.CF_ACCESS_CLIENT_SECRET}:{})},redirect:'error',signal:AbortSignal.timeout(25000)});
     const body=await boundedJson(upstream);
     return json([200,400,404,429,503].includes(upstream.status)?upstream.status:502,body,upstream.status===429?{'Retry-After':'10'}:{});
   }catch(e){if(e.status===429)return json(429,{code:'rate_limited',error:'Whoa, slow down! Please try again shortly.'},{'Retry-After':e.wait});if(e.status===409)return json(409,{error:'Request already used'});return json(503,{error:'Service temporarily unavailable'});}
