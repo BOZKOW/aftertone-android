@@ -97,7 +97,7 @@ class PhoneSound : Visualizer.OnDataCaptureListener {
             vis = Visualizer(0).apply {
                 enabled = false
                 captureSize = min(1024, Visualizer.getCaptureSizeRange()[1])
-                scalingMode = Visualizer.SCALING_MODE_NORMALIZED   // the same level at any volume
+                scalingMode = Visualizer.SCALING_MODE_AS_PLAYED   // preserve passage loudness; AutoGain provides bounded sensitivity
                 setDataCaptureListener(this@PhoneSound, Visualizer.getMaxCaptureRate(), false, true)
                 enabled = true
             }

@@ -8,19 +8,21 @@ It follows music from Spotify and other Android music apps, or plays your own lo
 
 > **Unofficial.** Vibe Visualizer is not made by, endorsed by, or affiliated with Spicy Lyrics. Its lyrics animation and seasonal features are adapted from [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics). Community lyrics use the [Spicy Lyrics API](https://developers.spicylyrics.org) through Vibe Visualizer’s shared service. See [Credits](#credits) and [License](#license).
 
-The [dedicated backend](backend/README.md) runs on its own server through Cloudflare Tunnel at **https://vibe.bozkow.cz**. Provider secrets stay on the server. Users do not need to self-host, install Tailscale, or supply an API key. An anonymous browser verification protects community-lyrics access without creating an account; installation signing keys stay in Android Keystore.
+The [dedicated backend](backend/README.md) runs on its own server through Cloudflare Tunnel at **https://vibe.bozkow.cz**. Service availability: [status.bozkow.cz](https://status.bozkow.cz). Provider secrets stay on the server. Users do not need to self-host or supply an API key. An anonymous browser verification protects community-lyrics access without creating an account; installation signing keys stay in Android Keystore.
 
 The older web and desktop projects live in [BOZKOW/vibe-visualizer](https://github.com/BOZKOW/vibe-visualizer). They are separate from this Android app and its dedicated backend.
 
 ## In this update
 
-- Shared HTTPS service for Spicy community lyrics, with anonymous installation verification, signed requests, replay prevention, and rate limits. Rapid lyric lookups pause with a cooldown message.
-- Winter mode: seasonal snowfall, winter-song/all-song selection, snow amount, music-driven movement, optional icy lyric glow, and **cover-only frost**. Low performance mode disables these effects.
-- Catalog dance tempo is preserved instead of automatically doubling slower songs. Saved per-song speed corrections remain available.
-- Remote playback switches the visualizer off completely; paused Android sessions can be selected on a fresh launch.
-- Camera-cutout handling uses physical bounds when hidden or consumed insets report zero. Credits use a compact writer/provider/contributor layout, without loading-time or server-location text.
+- Settings separates background colours, cover artwork, winter effects, player controls and screen behavior. Help & about can copy a troubleshooting snapshot with the current song, music app, lyrics provider and relevant settings; problem reports include the same reviewable snapshot.
+- Five quick-control island buttons include Settings and preserve your first four custom choices. Translation and romanization add buttons when needed.
+- Scrolling writers and contributor credits sit above the portrait timeline. Tap the whole credit line for full details and linked profiles. Avatar downloads retry transient failures and retain a placeholder.
+- Gentler winter frost covers header, enlarged, and upcoming artwork. Focus breaks clear the portrait Canvas, then bring back the blur when singing starts.
+- The connection checker uses the shared service’s health endpoint. Connection settings and service-error details link to [status.bozkow.cz](https://status.bozkow.cz).
+- Canvas bypasses the retired helper route; custom endpoints cannot hold up the public fallback. Successful backend lyrics are cached for one hour, within bounded memory.
+- Android audio capture preserves passage loudness before bounded automatic sensitivity, so quiet and loud sections are not flattened by capture normalization.
 
-The shared service and the S21 FE preview have been tested together. Full Spotify control after its Android session disappears still needs a separate optional Spotify authorization integration; it is not supplied by anonymous lyrics access. Spicy’s desktop winter-catalog API is not currently exposed by this app: winter-song selection uses its published title-matching rules.
+The shared HTTPS service uses anonymous installation verification; provider keys stay on the server. Full Spotify control after its Android session disappears is not supplied by anonymous lyrics access. Spicy’s desktop winter-catalog API is not exposed by this app: winter-song selection uses its published title-matching rules.
 
 ## Install
 

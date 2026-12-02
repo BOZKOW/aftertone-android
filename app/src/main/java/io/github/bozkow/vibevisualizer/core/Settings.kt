@@ -222,7 +222,7 @@ class Config(ctx: Context) {
         private set
     var spotId by mutableStateOf(sp.getString("spotId", "") ?: "")
         private set
-    var canvasUrl by mutableStateOf(sp.getString("canvasUrl", null) ?: "/api/canvas?id={id}")
+    var canvasUrl by mutableStateOf(sp.getString("canvasUrl", null)?.takeUnless { it == "/api/canvas?id={id}" } ?: "")
         private set
     var setupDone by mutableStateOf(sp.getBoolean("setup", false))
         private set
@@ -264,7 +264,7 @@ class Config(ctx: Context) {
 
     fun forgetAll() {
         sp.edit().clear().apply(); sec.edit().clear().apply(); tk.edit().clear().apply()
-        server = ""; local = false; spotId = ""; canvasUrl = "/api/canvas?id={id}"; setupDone = false; clearSpotify()
+        server = ""; local = false; spotId = ""; canvasUrl = ""; setupDone = false; clearSpotify()
     }
 
     companion object {

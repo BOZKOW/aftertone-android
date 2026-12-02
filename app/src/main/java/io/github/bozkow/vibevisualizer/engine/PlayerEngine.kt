@@ -194,15 +194,9 @@ object E {
         if (!Net.online.value) out.add(Prob(100, "err", "offline", "No internet", "Lyrics and Spotify come back when you’re online.",
             steps = listOf("Check that Wi-Fi or mobile data is on, and Airplane mode is off.", "Your own files keep playing, with the lyrics already found; the rest comes back by itself once you're online.")))
         else {
-            if (Server.set && Ping.serverDown) out.add(when {
-                Net.privateDns.value -> Prob(90, "err", "server", "Can’t reach your server", "Private DNS is on, and it hides Tailscale names.",
-                    Act("Turn it off") { runCatching { activity?.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) } },
-                    listOf("Open the network settings (Turn it off, below).", "Set Private DNS to Off or Automatic.", "Come back: the app finds your server by itself."))
-                !Net.vpn.value -> Prob(90, "err", "server", "Can’t reach your server", "Tailscale isn’t connected.", Act("Open Tailscale") { openTailscale() },
-                    listOf("Open Tailscale and connect it.", "Come back: the app finds your server by itself."))
-                else -> Prob(90, "err", "server", "Can’t reach your server", "Check that it’s on.", Act("Try again") { Ping.kick() },
-                    listOf("Check that the server is on and its Vibe Visualizer app runs.", "Check that Tailscale is connected on the phone and on the server.", "Try again (below), or Settings → Server & connection → Check the connection."))
-            })
+            if (Ping.serverDown) out.add(Prob(90, "err", "server", "Can’t reach the lyrics service", "Other lyrics sources still work.",
+                Act("Service status") { runCatching { activity?.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(io.github.bozkow.vibevisualizer.core.HostedBackend.STATUS))) } },
+                listOf("Check your Wi-Fi or mobile connection.", "Open Service status below to check for an outage.", "The app retries automatically; your own files and other lyrics sources remain available.")))
             if (src == "spotify" && !Spotify.connected) out.add(Prob(80, "err", "spotify", "Spotify isn’t connected", "Log in again to follow what you play.", Act("Connect") { spLogin() },
                 listOf("Connect (below) and log in to Spotify.", "Its Client ID is in Settings → Music apps & Spotify.")))
             else if (sp && Spotify.errMsg.isNotEmpty()) out.add(Prob(70, "err", "spotify", "Spotify isn’t answering", Spotify.errMsg.substringBefore(". ").take(90), Act("Try again") { Spotify.poll() },
@@ -220,12 +214,6 @@ object E {
                 steps = listOf("Spotify asked the app to wait: it asks again by itself when the time's up.", "The lyrics keep running meanwhile.")))
         }
         return out.sortedByDescending { it.pr }
-    }
-
-    private fun openTailscale() {
-        val a = activity ?: return
-        val i = a.packageManager.getLaunchIntentForPackage("com.tailscale.ipn")
-        runCatching { a.startActivity(i ?: Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.tailscale.ipn"))) }
     }
 
     /* ---- the clock ---- */
@@ -987,6 +975,7 @@ object E {
             // with the credits in the corner)
             "xRefCred" -> { if (S.b("xRefCred") && S.credPos != "lyrics") S.set("credPos", "lyrics"); Lyr.relayout() }
             "credPos" -> { if (S.credPos == "lyrics" && !S.b("xRefCred")) S.set("xRefCred", true); Lyr.relayout() }
+            "winterMode", "winterLyrics" -> Lyr.relayout()
             "uiHide" -> poke()
             "canvasOn", "cvNoArt" -> {
                 CanvasVideo.applyMode()

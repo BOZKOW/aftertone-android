@@ -70,4 +70,27 @@ class AutoGainTest {
         assertTrue(gain >= 3.5f && gain <= AutoGain.MAX)
     }
 
+    @Test fun capturedSpectrumKeepsQuietAndLoudPassagesDistinct() {
+        // Feed identical pitches at different amplitudes through the real PCM spectrum path.
+        val analyser = Analyser()
+        val spectrum = FloatArray(1024)
+        val gain = AutoGain()
+        fun passage(amplitude: Float): Float {
+            val pcm = FloatArray(2048) { i -> amplitude * kotlin.math.sin(2.0 * Math.PI * 375 * i / 48000).toFloat() }
+            var height = 0f
+            repeat(625) {
+                analyser.compute(pcm, .35f, spectrum)
+                val raw = FloatArray(4) { j -> Math.pow((spectrum[15 + j] / 255f).toDouble(), 1.5).toFloat() }
+                val g = gain.gain(raw, raw.size, 16.0)
+                height = raw.maxOf { AutoGain.output(it * g) }
+            }
+            return height
+        }
+        val quiet = passage(.004f)
+        val loud = passage(.1f)
+        val quietAgain = passage(.004f)
+        assertTrue("quiet=$quiet loud=$loud", loud > quiet * 1.25f)
+        assertTrue("loud=$loud quietAgain=$quietAgain", quietAgain < loud * .8f)
+    }
+
 }

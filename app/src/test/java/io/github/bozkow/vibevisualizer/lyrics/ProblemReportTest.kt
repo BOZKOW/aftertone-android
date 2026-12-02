@@ -39,4 +39,12 @@ class ProblemReportTest {
         assertNull(ProblemReport.draftUrl("Large report", body))
         assertTrue(ProblemReport.blankUrl("Large report").length < 7500)
     }
+    @Test fun currentRecordingAndAllowedSettingsAreIncludedWithoutPrivatePreferences() {
+        val report=ProblemReport.body("Issue",details.copy(song="A song",artist="An artist",musicApp="Spotify",provider="Spicy Lyrics",
+            settings=mapOf("auto" to "true","boost" to "120","server" to "https://private.example","token" to "secret","aCap" to "https://private.example")))
+        assertTrue(report.contains("Current song: A song"));assertTrue(report.contains("Lyrics provider: Spicy Lyrics"))
+        assertTrue(report.contains("auto: true"));assertTrue(report.contains("boost: 120"))
+        assertFalse(report.contains("private.example"));assertFalse(report.contains("secret"));assertFalse(report.contains("token"))
+    }
+
 }

@@ -23,5 +23,5 @@ internal object Winter {
         return matched
     }
     fun snow() = season() && S.str("winterWhen") != "none" && (S.str("winterWhen") == "all" || song())
-    fun icyLyrics() = snow() && song() && S.b("winterLyrics") && !S.low
+    fun icyLyrics() = season() && song() && S.b("winterLyrics") && !S.low
 }

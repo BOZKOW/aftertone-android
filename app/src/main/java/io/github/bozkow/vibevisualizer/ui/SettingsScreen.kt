@@ -177,15 +177,7 @@ private val BAR_CHOICES = listOf("where" to "Where it plays (Spotify) / what the
     "again" to "Look up the lyrics again", "rotate" to "Rotate the screen (hold: follow the phone)", "none" to "Nothing")
 
 private fun pages(): List<Page> = listOf(
-    Page("look", "Look", Icons.Rounded.Palette, listOf(
-        Item.Sub("Winter"),
-        Item.Ch("winterMode", "Christmas mode", listOf("december" to "December", "always" to "Always", "off" to "Off"), "Soft background snow, inspired by Spicy Lyrics. Pauses with playback; off in Low performance and reduced motion."),
-        Item.Ch("winterWhen", "When to snow", listOf("winter" to "Winter songs only", "all" to "All songs", "none" to "No songs")),
-        Item.Sl("winterAmount", "Snow amount", 25, 200, 25),
-        Item.Sw("winterReact", "Music-reactive snow", "Falls faster and blows harder in loud sections; steadier when quiet."),
-        Item.Sw("winterFrost", "Cover frost", "Ice around the cover’s edges while it snows. The rest of the screen stays clear."),
-        Item.Sw("winterLyrics", "Frosted lyrics", "An icy glow on winter songs."),
-        Item.Sw("winterAlways", "Always show snow", "Allow snow with other background styles and reduced motion. Low performance mode still disables it."),
+    Page("look", "Colours & background", Icons.Rounded.Palette, listOf(
         Item.Sub("Colours"),
         Item.Ch("theme", "Theme", listOf("cover" to "Cover colors", "aurora" to "Aurora", "sunset" to "Sunset", "neon" to "Neon", "ice" to "Ice", "mono" to "Mono", "custom" to "Custom"), "Cover colors: from the Canvas while one plays."),
         Item.Custom("Custom colors") { CustomColors() },
@@ -197,39 +189,52 @@ private fun pages(): List<Page> = listOf(
         Item.Sl("sat", "Saturation", 0, 300),
         Item.Sl("bgspeed", "Motion speed (0 = still)", 0, 300, fmt = { if (it == 0) "Still" else String.format(java.util.Locale.getDefault(), "%.2g×", it / 100.0) }),
     ), sub = "Colours, background", group = 0),
-    Page("player", "Player screen", Icons.Rounded.PlayCircle, listOf(
-        Item.Sub("Controls"),
+    Page("player", "Player controls", Icons.Rounded.PlayCircle, listOf(
+        Item.Sub("Playback"),
         Item.Ch("uiHide", "Controls while music plays", listOf("idle" to "Hide after a few seconds", "never" to "Always visible"), "While music plays untouched, the controls slide away after a few seconds (the song, the seek bar and the lyrics stay); a tap brings them back."),
         Item.Ch("aHideSec", "Hide them after", listOf("2" to "2 seconds", "3" to "3 seconds", "5" to "5 seconds", "10" to "10 seconds"), "How long untouched while music plays."),
         Item.Sw("volshow", "Volume slider"),
         Item.Sw("aLike", "Like button", "The heart beside a Spotify song’s name, to save it to your Liked Songs."),
-        Item.Sw("aLyrCover", "Cover at the top", "On the Lyrics screen with the phone upright, a big cover beside the song’s name at the top, as Spicy Lyrics Mobile has it. With the Focus style’s Cover in long breaks it grows into the lyrics’ place in a break and goes back as the next line comes. Off: the name and artist alone up there."),
         Item.Sub("Buttons under the controls"),
         Item.Txt("The round buttons under play and pause. Settings is always the last one."),
         Item.Ch("aBar1", "First button", BAR_CHOICES),
         Item.Ch("aBar2", "Second button", BAR_CHOICES),
         Item.Ch("aBar3", "Third button", BAR_CHOICES),
         Item.Ch("aBar4", "Fourth button", BAR_CHOICES),
-        Item.Ch("aBar5", "Fifth button", BAR_CHOICES),
-        Item.Sub("The line at the top"),
         Item.Sub("Song name and seek bar"),
         Item.Ch("aTitle", "Song name size", listOf("s" to "Small", "m" to "Medium", "l" to "Large")),
         Item.Sw("aYear", "Release year", "Beside the artist, when the song’s year is known. From Spicy Lyrics Mobile 0.18."),
         Item.Sw("aMarquee", "Scroll long names", "A song name too long for its row scrolls through, fading at the sides. Off, it ends in “…”."),
         Item.Ch("aSeek", "Seek bar", listOf("thin" to "Thin", "normal" to "Normal", "thick" to "Thick")),
+    ), sub = "Playback buttons, song text and timeline", group = 0),
+    Page("artwork", "Cover artwork", Icons.Rounded.Movie, listOf(
+        Item.Sw("aLyrCover", "Cover at the top", "On the Lyrics screen with the phone upright, a big cover beside the song’s name at the top, as Spicy Lyrics Mobile has it. With the Focus style’s Cover in long breaks it grows into the lyrics’ place in a break and goes back as the next line comes. Off: the name and artist alone up there."),
         Item.Sub("Cover"),
         Item.Sl("aCoverR", "Cover corners", 0, 40, 2, "How round the cover’s corners are (0: square).", fmt = { if (it == 0) "Square" else "$it" }),
         Item.Sw("aMotionCover", "Animated covers", "Where an album has one on Apple Music, its looping video plays over the still cover, including beside the song and in long breaks. A Canvas can play in the background at the same time. On its side, Canvas keeps its own layout without a cover. No account or key is needed: the artist and album go to Apple to find it, and a loop is a few MB, kept on the phone. From Spicy Lyrics Mobile."),
         Item.Sw("online", "Search cover online for your own files"),
         Item.Custom("Choose cover image", onTap = { FilePicker.image?.invoke() }) { Buttons("Choose cover image…" to { FilePicker.image?.invoke() }) },
+        Item.Sw("aCoverLine", "Cover outline", "A thin light line around the cover, so it stands out from the background."),
+    ), sub = "Still and animated covers", group = 0),
+    Page("display", "Screen & interaction", Icons.Rounded.PhoneAndroid, listOf(
         Item.Sub("Screen"),
         Item.Sw("aKeepOn", "Keep the screen on while music plays"),
         Item.Sw("aLock", "Show over the lock screen", "The player shows on the lock screen while it’s open (Keep the screen on, docked in a stand). Settings and the other menus ask you to unlock first."),
-        Item.Sw("aCoverLine", "Cover outline", "A thin light line around the cover, so it stands out from the background."),
         Item.Sw("aHideStatus", "Hide the status bar", "The bar with the time and notifications at the top. Swipe down from the top to see it for a moment."),
         Item.Sw("aHideNav", "Hide the navigation bar", "The gesture bar or buttons at the bottom. Swipe up from the bottom to see it for a moment."),
         Item.Sw("aHaptics", "Haptic feedback", "A light tick on taps and toggles."),
-    ), sub = "Controls and their buttons, song name, seek bar, cover, lock screen, status and navigation bars", group = 0),
+    ), sub = "Screen, system bars and touch feedback", group = 3),
+    Page("winter", "Winter effects", Icons.Rounded.Palette, listOf(
+        Item.Sub("Season and songs"),
+        Item.Ch("winterMode", "Christmas mode", listOf("december" to "December", "always" to "Always", "off" to "Off"), "Soft background snow, inspired by Spicy Lyrics. Pauses with playback; off in Low performance and reduced motion."),
+        Item.Ch("winterWhen", "When to snow", listOf("winter" to "Winter songs only", "all" to "All songs", "none" to "No songs")),
+        Item.Sub("Snowfall and frost"),
+        Item.Sl("winterAmount", "Snow amount", 25, 200, 25),
+        Item.Sw("winterReact", "Music-reactive snow", "Falls faster and blows harder in loud sections; steadier when quiet."),
+        Item.Sw("winterFrost", "Cover frost", "Ice around the cover’s edges while it snows. The rest of the screen stays clear."),
+        Item.Sw("winterLyrics", "Frosted lyrics", "An icy glow on winter songs."),
+        Item.Sw("winterAlways", "Always show snow", "Allow snow with other background styles and reduced motion. Low performance mode still disables it."),
+    ), sub = "Snow, cover frost and icy lyrics", group = 0),
     Page("ambient", "Ambient mode", Icons.Rounded.Bedtime, listOf(
         Item.Sw("aAmbient", "Ambient mode", "Left untouched while music plays, the screen dims to an always-on display: what you pick below on black. Any touch brings everything back."),
         Item.Ch("aAmbientSec", "Dim after", listOf("15" to "15 seconds", "30" to "30 seconds", "60" to "1 minute", "120" to "2 minutes", "300" to "5 minutes"), "How long untouched before Ambient mode dims the screen."),
@@ -244,10 +249,10 @@ private fun pages(): List<Page> = listOf(
         Item.Sw("aAmbShift", "Drift a little every minute", "Moves everything a few pixels now and then, so nothing stays lit on the same spot (protects OLED screens from burn-in)."),
     ), sub = "The dimmed always-on screen while music plays untouched", group = 0),
     Page("canvas", "Canvas", Icons.Rounded.Movie, listOf(
-        Item.Sw("canvasOn", "Canvas", "Spotify’s short looping video plays as the background behind the player (found by your server, or Spicy Lyrics’ Canvas service)."),
+        Item.Sw("canvasOn", "Canvas", "Spotify’s short looping video plays as the background behind the player (found by Spicy Lyrics’ Canvas service)."),
         Item.Sw("cvNoArt", "Hide the cover while a Canvas plays", "Only the Canvas, no cover in front of it."),
         Item.Sw("cvShrink", "Smaller cover while a Canvas plays", "The cover glides to a smaller size in the middle, so more of the Canvas shows around it."),
-        Item.Txt("Portrait: sharp without lyrics, blurred with lyrics (Look → Blur). Landscape keeps its sharp Canvas stage."),
+        Item.Txt("Portrait: sharp without lyrics, blurred with lyrics (Colours & background → Blur). Landscape keeps its sharp Canvas stage."),
         Item.Sw("cvCameraSoft", "Soften Canvas behind camera", "A soft blur behind a centred camera cutout in portrait, while Canvas is sharp."),
         Item.Sl("cvLyrA", "Canvas behind the lyrics", 0, 80, 5, "How much of the video shows behind the lyrics, dimmed so they stay readable. 0: only its soft glow. From Spicy Lyrics Mobile 0.17.", fmt = pct),
         Item.Sub("Where it comes from"),
@@ -369,17 +374,21 @@ private fun pages(): List<Page> = listOf(
     ), sub = "Low performance mode, Power saving, the heat warning, frame rate, animations", group = 3),
     Page("exp", "Experiments", Icons.Rounded.Science, listOf(
         Item.Txt("Ideas being tried out. They may change, or go away, in a later version. The lyrics ones (the Focus style, Refined credits, Background vocal pop-out, Keep overlapping lines) are in Lyrics, beside what they go with."),
+        Item.Sub("Player previews"),
         Item.Sw("xScrub", "Scrub preview", "While you drag the seek bar, a bubble above your finger shows the time it would jump to (and the volume slider, the level). Off, the times show where the song is until you let go. From Spicy Lyrics 6.4.50."),
         Item.Sw("xSkeleton", "Lyrics loading skeleton", "While lyrics load, faint placeholder lines and a small “Loading lyrics” label instead of the big message. From Spicy Lyrics 6.4.0."),
+        Item.Sub("Dancing visualizer"),
         Item.Sw("xDance", "Dancing visualizer", "Shigure Ui stays in the bottom-right landscape corner, including with lyrics. Looks up this recording’s BPM from ReccoBeats, without setup or audio capture. Slides out when BPM is unavailable and returns when a match arrives. Animation by ががめ; web version by Guyutongxue. Downloads and prepares the full animations on first use. Pauses with playback and under Settings."),
         Item.Custom("Dance animation parts sequence", shown = { S.b("xDance") }) { DancePartSettings() },
         Item.Sw("xDanceBeat", "Follow audio beats", "A small movement on detected audio hits. Uses the visualizer’s audio input."),
         Item.Custom("Dance speed for this song half normal double") { DanceSpeedSettings() },
         Item.Custom("Dance animation credits") { Buttons("Animation credits" to { openUrl("https://github.com/guyutongxue/shigure-ui-dance-css") }, "BPM: ReccoBeats" to { openUrl("https://reccobeats.com/docs/documentation/introduction") }) },
+        Item.Sub("Glass material"),
         Item.Sw("xLiquid", "Liquid glass", "A clear, slightly darkened material for controls, Settings cards, switches and sheets. Their edges gently bend the view behind them, with soft highlights. Experimental; needs Android 13 or newer."),
     ), sub = "Ideas being tried out", group = 3),
     Page("help", "Help & about", Icons.AutoMirrored.Rounded.Help, listOf(
         Item.Sub("Support"),
+        Item.Custom("Copy troubleshooting details app settings current song music app lyrics provider") { Buttons("Copy troubleshooting details" to { copyTroubleshootingDetails() }) },
         Item.Custom("Report a problem bugs feedback GitHub") { Buttons("Report a problem" to { E.openSheet("report") }) },
         Item.Sub("App updates"),
         Item.Custom("Updates check for updates update now release notes") { AppUpdates() },
@@ -608,7 +617,7 @@ private fun needs(k: String): String? = when (k) {
     "ljoinPace" -> if (S.joinMode == "off") "Turn on Join split words first" else null
     "winterWhen", "winterAmount", "winterReact", "winterFrost", "winterAlways", "winterLyrics" -> when {
         S.str("winterMode") == "off" -> "Turn on Christmas mode first"
-        k != "winterWhen" && S.str("winterWhen") == "none" -> "Choose winter songs or all songs first"
+        k != "winterWhen" && k != "winterLyrics" && S.str("winterWhen") == "none" -> "Choose winter songs or all songs first"
         S.low -> "Off in Low performance mode"
         else -> null
     }
@@ -1217,7 +1226,10 @@ private fun LazyListScope.cardItems(items: List<Item>) {
  *  on a soft tile, what's on it, and an arrow, as Android's own settings. */
 private fun pageSummary(page: Page): String = when (page.id) {
     "look" -> "Colour and background"
-    "player" -> "Controls and artwork"
+    "player" -> "Buttons, song text and timeline"
+    "artwork" -> "Still and animated covers"
+    "display" -> "Screen, system bars and feedback"
+    "winter" -> "Snow, cover frost and icy lyrics"
     "ambient" -> "Dimmed listening screen"
     "canvas" -> "Video background"
     "viz" -> "Audio and bar appearance"
@@ -1225,7 +1237,7 @@ private fun pageSummary(page: Page): String = when (page.id) {
     "timing" -> "Sync and delay"
     "tr" -> "Translation and romanization"
     "spotify" -> "Playback and connections"
-    "server" -> "Helper server and services"
+    "server" -> "Community lyrics and service status"
     "small" -> "PiP and home-screen widgets"
     "perf" -> "Smoothness and power"
     "exp" -> "Optional experiments"

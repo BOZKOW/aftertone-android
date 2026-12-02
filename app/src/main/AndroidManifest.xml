@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- to tell why your server can't be reached (no internet, Tailscale off, Private DNS on) -->
+    <!-- observe connectivity so network requests recover when internet returns -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- bars for the Spotify app: Android's Visualizer reads the spectrum of what the phone plays (or the microphone,
          if you pick it). Only the spectrum is read; nothing is recorded or sent anywhere. -->

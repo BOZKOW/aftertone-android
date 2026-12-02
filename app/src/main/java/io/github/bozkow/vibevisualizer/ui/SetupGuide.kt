@@ -174,12 +174,12 @@ fun ServerField(onDone: () -> Unit = {}, importPrefs: Boolean = false) {
                 // and saves the address (it used to replace all of this phone's settings with the server's)
                 if (r.ok) { if (importPrefs) Sync.importFromServer { Lyr.refreshCounts() } else Lyr.refreshCounts(); Ping.kick(); onDone() }
             } catch (e: Exception) {
-                stat = "Couldn’t reach it: " + (e.message ?: "") + when { Net.privateDns.value -> ". Private DNS is on: it hides Tailscale names (Settings → Connections → More connection settings → Private DNS → Off)."; !Net.vpn.value -> ". Is Tailscale connected on this phone?"; else -> "." }
+                stat = "Couldn’t reach the service. Check your connection or https://status.bozkow.cz."
             }
         }
     }
     // the field shows https:// itself: a pasted address loses its own, so it never reads https://https://
-    OutlinedTextField(t, { t = it.trim().replace(Regex("^https?://", RegexOption.IGNORE_CASE), "") }, Modifier.fillMaxWidth(), label = { Text("Your server") }, placeholder = { Text("name.your-tailnet.ts.net") }, singleLine = true, prefix = { Text("https://") },
+    OutlinedTextField(t, { t = it.trim().replace(Regex("^https?://", RegexOption.IGNORE_CASE), "") }, Modifier.fillMaxWidth(), label = { Text("Your server") }, placeholder = { Text("vibe.bozkow.cz") }, singleLine = true, prefix = { Text("https://") },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done), keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { test() }))
     VTonalButton(onClick = { test() }, Modifier.padding(top = 8.dp)) { Text("Test and save") }
     // the answer under the button, the whole width: an error with its advice is too long to sit beside it
@@ -216,7 +216,7 @@ fun ServerChoice() {
         }
     }
     card(!local, "With my server", "Your Vibe Visualizer server (the web app's helper) adds Spicy Lyrics, Spotify's own lyrics and Canvas videos, and keeps your settings and error log.") { Vibe.cfg.saveLocal(false); Ping.kick(); Lyr.refreshCounts() }
-    card(local, "Without a server", "Everything runs on this phone: no server, no Tailscale. A few things need a server and are left out (below).") { Vibe.cfg.saveLocal(true); Lyr.refreshCounts() }
+    card(local, "Without a server", "Everything runs on this phone: no personal server. A few things need a server and are left out (below).") { Vibe.cfg.saveLocal(true); Lyr.refreshCounts() }
 }
 
 /** What works without a server, and what doesn't. */

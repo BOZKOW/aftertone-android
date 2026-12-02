@@ -18,6 +18,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 /** Anonymous installation credentials; private signing keys never leave Android Keystore. */
 object HostedBackend {
     const val BASE = "https://vibe.bozkow.cz"
+    const val STATUS = "https://status.bozkow.cz"
     private val revision = androidx.compose.runtime.mutableIntStateOf(0)
     private const val ALIAS = "vibe-hosted-installation"
     private val prefs by lazy { Vibe.app.getSharedPreferences("hosted-credentials", Context.MODE_PRIVATE) }

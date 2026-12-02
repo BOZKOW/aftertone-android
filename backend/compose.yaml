@@ -1,7 +1,7 @@
 services:
   backend:
     build: .
-    image: vibe-backend:0.65.0
+    image: vibe-backend:0.65.1
     restart: unless-stopped
     network_mode: host
     user: "${VV_UID:-1000}:${VV_GID:-1000}"

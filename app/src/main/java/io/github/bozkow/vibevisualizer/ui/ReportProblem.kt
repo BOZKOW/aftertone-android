@@ -28,12 +28,7 @@ fun ReportProblemSheet() {
     var description by rememberSaveable { mutableStateOf("") }
     var include by rememberSaveable { mutableStateOf(true) }
     var preview by rememberSaveable { mutableStateOf(false) }
-    val config = LocalConfiguration.current
-    val details = ProblemReport.Details("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}, ${BuildConfig.BUILD_TYPE}, debuggable=${BuildConfig.DEBUG})",
-        "${Build.MANUFACTURER} ${Build.MODEL}", "${Build.VERSION.RELEASE} / API ${Build.VERSION.SDK_INT}",
-        if (config.orientation == Configuration.ORIENTATION_LANDSCAPE) "landscape" else "portrait",
-        if (liquidOn()) "Liquid" else "Frosted", S.str("fpscap"), S.low, S.bgStyle,
-        lyricsCanvasBlur(), "automatic", S.bgblur)
+    val details = remember { troubleshootingDetails() }
     val report = ProblemReport.body(description, details.takeIf { include })
     val url = ProblemReport.draftUrl(title, report)
     val ready = title.isNotBlank() && description.isNotBlank()
@@ -48,7 +43,7 @@ fun ReportProblemSheet() {
     Row(Modifier.fillMaxWidth().toggleable(include, role = Role.Switch) { include = it }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Include technical details", color = Color.White)
-            Hint("App version, phone model and display settings. No keys, server addresses, song history or logs.")
+            Hint("Current song, artist, music app, lyrics provider, phone details and relevant settings. No keys, private server addresses, history or logs.")
         }
         VSwitch(include, null)
     }
@@ -64,4 +59,26 @@ fun ReportProblemSheet() {
         VOutlinedButton({ Lyr.copy("# ${title.trim()}\n\n$report") }, enabled = description.isNotBlank()) { Text("Copy report") }
     }
     TextButton({ openUrl(ProblemReport.ISSUES) }) { Text("View existing reports") }
+}
+
+/** The same bounded snapshot is used for a report and a direct copy for troubleshooting. */
+internal fun troubleshootingDetails(): ProblemReport.Details {
+    val e = io.github.bozkow.vibevisualizer.engine.E
+    val net = io.github.bozkow.vibevisualizer.core.Net
+    val audio = io.github.bozkow.vibevisualizer.audio.Audio
+    val keys = listOf("auto","boost","resp","bars","aCap","xLiquid","canvasOn","cvNoArt","cvShrink","cvSpicy","cvCameraSoft","cvLyrA","aMotionCover","aRestCover","tr","lstyle","romMode","lmerge","loff","lsize","aSession","spRevive","bri","sat","bgblur","winterMode","winterLyrics","winterFrost","winterAmount","view")
+    return ProblemReport.Details("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}, ${BuildConfig.BUILD_TYPE}, debuggable=${BuildConfig.DEBUG})",
+        "${Build.MANUFACTURER} ${Build.MODEL}", "${Build.VERSION.RELEASE} / API ${Build.VERSION.SDK_INT}",
+        if (e.wide) "landscape" else "portrait", if (liquidOn()) "Liquid" else "Frosted", S.str("fpscap"), S.low, S.bgStyle,
+        lyricsCanvasBlur(), "automatic", S.bgblur,
+        song=e.title, artist=e.artist, source=e.src,
+        musicApp=when(e.src) { "media"->io.github.bozkow.vibevisualizer.media.MediaApps.appName(); "spotify"->"Spotify"; "file"->"Vibe Visualizer local player"; else->"none" },
+        provider=Lyr.credit?.let { c->c.source?.let { Lyr.PROVIDERS[it] ?: it } } ?: "none",
+        playing=e.playing(), remote=audio.away, online=net.online.value,
+        serviceReachable=io.github.bozkow.vibevisualizer.engine.Ping.health?.optBoolean("ready",false)==true,
+        settings=keys.associateWith { S[it].toString() })
+}
+internal fun copyTroubleshootingDetails() {
+    Lyr.copy(ProblemReport.body("Troubleshooting snapshot", troubleshootingDetails()))
+    io.github.bozkow.vibevisualizer.engine.E.copied("Troubleshooting details")
 }

@@ -138,14 +138,13 @@ object CanvasVideo {
     }
 
     /** The song's Canvas: (video, from Spicy Lyrics' service), ("", false) when there's none, null when it couldn't be
-     *  told (or [gone]: another song plays). Your server's lookup is tried once more after 1.5 s when it fails (as
-     *  Spicy Lyrics Mobile 0.14.4 does). */
+     *  told (or [gone]: another song plays). A custom endpoint gets a bounded head start before the public fallback. */
     private suspend fun find(m: SongMeta, gone: () -> Boolean = { false }): Pair<String, Boolean>? {
-        val tpl = Vibe.cfg.canvasUrl.trim()
+        val tpl = Vibe.cfg.canvasUrl.trim().takeUnless { it == "/api/canvas?id={id}" }.orEmpty()
         var failed = false
         if (tpl.isNotEmpty()) {
-            var r = askServer(m, tpl)
-            if (r == null) { delay(1500); if (gone()) return null; r = askServer(m, tpl) }
+            // A stale custom endpoint must not block the public Canvas fallback for two network timeouts.
+            val r = kotlinx.coroutines.withTimeoutOrNull(1200) { askServer(m, tpl) }
             if (gone()) return null
             if (!r.isNullOrEmpty()) return r to false
             failed = r == null

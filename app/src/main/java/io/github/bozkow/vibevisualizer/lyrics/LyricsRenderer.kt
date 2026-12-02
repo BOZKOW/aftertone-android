@@ -1211,6 +1211,7 @@ class LyricsRenderer {
         }
         val st = isStatic
         val active = d.a && !st
+        val icy = (active || st) && io.github.bozkow.vibevisualizer.engine.Winter.icyLyrics()
         val refreshedOn = S.lsimple && S.xRefSimple && !S.low && !reduceMotion()
         val far = d.p && d.dist > 5
         val bgK = if (S.xBgPop && !st) d.bgOpen.value(t) else 1f
@@ -1263,7 +1264,7 @@ class LyricsRenderer {
                         val grad = if (mode == 1) SL.fillAt(posNow, pc.ts) else pc.grad
                         drawPiece(c, p, pc.text, pc.x, base, pc.w, fs, sc.toFloat(), yo.toFloat(),
                             if (fillOn && mode != 2) grad else null, if (fillOn) aFill else restColor, if (fillOn) aEnd else restColor,
-                            if (glowOk && mode == 3) pc.gR else 0.0, if (glowOk && mode == 3) pc.gO else 0.0, subA, if (fillOn && mode == 2) pc.slm else null)
+                            if (glowOk && mode == 3) pc.gR else 0.0, if (glowOk && mode == 3) pc.gO else 0.0, subA, if (fillOn && mode == 2) pc.slm else null, icy = icy)
                     } else {
                         // a held word: each letter paints itself (the word's own fill and glow are off)
                         c.save(); c.translate(0f, (yo * fs).toFloat()); c.scale(sc.toFloat(), sc.toFloat(), pc.x + pc.w / 2, base - fs * .35f)
@@ -1277,7 +1278,7 @@ class LyricsRenderer {
                             drawPiece(c, p, x.ch, pc.x + x.dx + (lxo * fs).toFloat(), base, x.w, fs, lsc.toFloat(), ly.toFloat(),
                                 if (fillOn && mode != 2) grad else null, if (fillOn) aFill else restColor, if (fillOn) aEnd else restColor,
                                 if (glowOk && live) v!![3] else 0.0, if (glowOk && live) v!![4] else 0.0, subA,
-                                if (fillOn && mode == 2 && v != null && v.size > 5) v[5] else null)
+                                if (fillOn && mode == 2 && v != null && v.size > 5) v[5] else null, icy = icy)
                         }
                         c.restore()
                     }
@@ -1307,6 +1308,7 @@ class LyricsRenderer {
                             else -> .5f
                         } * subA)
                     }
+                    if (icy) tpp.setShadowLayer(fs * .14f, 0f, 0f, (white(.65f * subA) and -0x1000000) or 0xA6E5FF)
                     c.save(); c.translate(if (d.opp) W - padL - padR - sl.width else 0f, ry); sl.draw(c); c.restore()   // the other singer: at the right edge
                 }
             }
@@ -1316,7 +1318,7 @@ class LyricsRenderer {
     var posNow = 0.0
 
     private fun drawPiece(c: Canvas, p: TextPaint, text: String, x: Float, base: Float, w: Float, fs: Float, scale: Float, yEm: Float,
-                          grad: Double?, aFill: Float, aEnd: Float, glowR: Double, glowO: Double, alpha: Float, slm: Double?) {
+                          grad: Double?, aFill: Float, aEnd: Float, glowR: Double, glowO: Double, alpha: Float, slm: Double?, icy: Boolean = false) {
         c.save()
         if (scale != 1f || yEm != 0f) { c.translate(0f, yEm * fs); c.scale(scale, scale, x + w / 2, base - fs * .35f) }
         p.shader = null; p.clearShadowLayer()
@@ -1333,6 +1335,9 @@ class LyricsRenderer {
             else -> p.color = white(aFill * alpha)
         }
         if (glowO > .5) p.setShadowLayer(max(.5f, (glowR / 40 * F * .87).toFloat()), 0f, 0f, winterGlow(min(1.0, glowO / 100) * alpha))
+        // Winter is a material on the sung text, not just a tint on the optional held-word glow.
+        if (icy) p.setShadowLayer(max(fs * .14f, (glowR / 40 * F * .87).toFloat()), 0f, 0f,
+            (white(max(.65, min(1.0, glowO / 100)) * alpha) and -0x1000000) or 0xA6E5FF)
         c.drawText(text, x, base, p)
         c.restore()
     }

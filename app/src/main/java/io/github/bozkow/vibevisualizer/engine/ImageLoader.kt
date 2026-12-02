@@ -44,7 +44,8 @@ object Images {
             val r = Net.fetch(url, noCache = fresh)
             if (!r.ok) { lastError = "HTTP ${r.code}"; return null }
             r.body
-        } catch (e: Exception) { lastError = "not reached (" + (e.message ?: e.javaClass.simpleName) + ")"; return null }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) { lastError = "not reached (" + (e.message ?: e.javaClass.simpleName) + ")"; return null }
         val bm = decode(bytes, max) ?: run { lastError = "not a picture it can read (${bytes.size} bytes)"; return null }
         mem.put("$url@$max", bm)
         return bm

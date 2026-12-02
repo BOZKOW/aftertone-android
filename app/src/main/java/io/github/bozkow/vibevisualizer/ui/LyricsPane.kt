@@ -318,12 +318,21 @@ fun profileUrl(x: Person): String? = if (x.url?.startsWith("https://") == true) 
 
 @Composable
 fun Avatar(url: String?, size: Int) {
-    if (url == null || !url.startsWith("https://")) return
-    val bm by produceState<android.graphics.Bitmap?>(Images.cached("$url@96"), url) { value = Images.load(url, 96) }
+    val address = url?.takeIf { it.startsWith("https://") }
+    val online = io.github.bozkow.vibevisualizer.core.Net.online.value
+    val bm by produceState<android.graphics.Bitmap?>(address?.let { Images.cached("$it@96") }, address, online) {
+        value = address?.let { Images.cached("$it@96") }
+        if (value != null || address == null || !online) return@produceState
+        repeat(3) { attempt ->
+            value = Images.load(address, 96)
+            if (value != null) return@produceState
+            if (attempt < 2) kotlinx.coroutines.delay(1000L shl attempt)
+        }
+    }
     // a GIF moves, once the still is in (so the file is cached and isn't downloaded twice). Not in Low performance mode, and
     // not under Settings or in Ambient mode: there its first frame saves the frames it would keep asking for.
-    val moving by produceState(Images.cachedMoving(url, 96), url, S.low, bm != null) {
-        value = if (S.low || bm == null) null else Images.loadMoving(url, 96)
+    val moving by produceState(address?.let { Images.cachedMoving(it, 96) }, address, S.low, bm != null) {
+        value = if (S.low || bm == null) null else address?.let { Images.loadMoving(it, 96) }
     }
     val d = moving
     if (d != null && !S.low && !E.quiet && !E.ambient) Canvas(Modifier.size(size.dp).clip(CircleShape)) {
@@ -334,15 +343,20 @@ fun Avatar(url: String?, size: Int) {
         d.setBounds(((w - dw) / 2).toInt(), ((h - dh) / 2).toInt(), ((w + dw) / 2).toInt(), ((h + dh) / 2).toInt())
         d.draw(drawContext.canvas.nativeCanvas)
     }
-    else bm?.let { Image(it.asImageBitmap(), null, Modifier.size(size.dp).clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
+    else if (bm != null) Image(bm!!.asImageBitmap(), null, Modifier.size(size.dp).clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+    else Canvas(Modifier.size(size.dp).clip(CircleShape)) {
+        drawCircle(Color.White.copy(alpha = .12f))
+        drawCircle(Color.White.copy(alpha = .5f), this.size.width * .17f, androidx.compose.ui.geometry.Offset(this.size.width*.5f,this.size.height*.35f))
+        drawOval(Color.White.copy(alpha = .5f), androidx.compose.ui.geometry.Offset(this.size.width*.2f,this.size.height*.6f), androidx.compose.ui.geometry.Size(this.size.width*.6f,this.size.height*.55f))
+    }
 }
 
 @Composable
-private fun Who(x: Person, prefix: String) {
+private fun Who(x: Person, prefix: String, linked: Boolean = true) {
     val u = profileUrl(x)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(prefix, color = Color.White.copy(alpha = .6f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        Row(Modifier.then(if (u != null) Modifier.clickable { openUrl(u) } else Modifier), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.then(if (linked && u != null) Modifier.clickable { openUrl(u) } else Modifier), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Avatar(x.avatar, 16)
             Text("@" + x.username.removePrefix("@"), color = Color.White.copy(alpha = .85f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
         }
@@ -364,34 +378,42 @@ fun CreditsLine(c: Credit, modifier: Modifier = Modifier) {
 @Composable
 private fun CompactCredits(c: Credit, modifier: Modifier = Modifier, right: Boolean = false) {
     val soft = Color.White.copy(alpha = .65f)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = if (right) Alignment.End else Alignment.Start) {
+    Column(modifier.fillMaxWidth().clickable { CreditDetail.selected = c; E.openSheet("credits") }, verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = if (right) Alignment.End else Alignment.Start) {
         if (c.source == "file") {
             Text("From your file: " + c.name, color = soft, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             return@Column
         }
         if (c.writers.isNotEmpty()) Text("Written by " + c.writers.joinToString(", "), color = Color.White.copy(alpha = .8f), fontSize = 13.sp,
-            fontWeight = FontWeight.Medium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth().pingPong(Int.MAX_VALUE, fadeStart = 12.dp, fadeEnd = 18.dp), fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             textAlign = if (right) TextAlign.End else TextAlign.Start)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().pingPong(Int.MAX_VALUE, fadeStart = 12.dp, fadeEnd = 18.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             val name = c.source?.let { Lyr.PROVIDERS[it] ?: it } ?: "Unknown source"
             Text(if (c.source == "spicy_lyrics") "Spicy Lyrics · Community lyrics" else name + (c.via?.let { " · $it" } ?: ""),
                 color = soft, fontSize = 12.sp, fontWeight = FontWeight.Normal,
-                modifier = when (c.source) {
-                    "spicy_lyrics" -> Modifier.clickable { openUrl("https://spicylyrics.org") }
-                    "lrclib" -> Modifier.clickable { openUrl("https://lrclib.net") }
-                    "unison" -> Modifier.clickable { openUrl("https://unison.boidu.dev") }
-                    else -> Modifier
-                })
+                modifier = Modifier)
             if (c.source == "spicy_lyrics") {
-                c.maker?.let { Text("·", color = soft); Who(it, "Made by") }
+                c.maker?.let { Text("·", color = soft); Who(it, "Made by", linked = false) }
                 c.uploader?.let { person ->
                     val same = c.maker?.let { maker -> maker.username == person.username && profileUrl(maker) == profileUrl(person) } == true
-                    if (!same) { Text("·", color = soft); Who(person, "Uploaded by") }
+                    if (!same) { Text("·", color = soft); Who(person, "Uploaded by", linked = false) }
                 }
             }
-            if (c.source == "unison") c.uploader?.let { Text("·", color = soft); Who(it, "Synced by") }
+            if (c.source == "unison") c.uploader?.let { Text("·", color = soft); Who(it, "Synced by", linked = false) }
         }
     }
+}
+
+internal object CreditDetail { var selected: Credit? = null }
+
+@Composable
+internal fun CreditDetails() {
+    val c = CreditDetail.selected ?: return
+    Text("Credits", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+    if (c.writers.isNotEmpty()) Text("Written by " + c.writers.joinToString(", "), color = Color.White.copy(alpha = .8f))
+    Text(c.source?.let { Lyr.PROVIDERS[it] ?: it } ?: "Unknown source", color = Color.White)
+    c.maker?.let { Who(it, "Made by") }
+    c.uploader?.let { Who(it, "Uploaded by") }
+    c.via?.let { Text("Additional sources: $it", color = Color.White.copy(alpha = .7f)) }
 }
 
 /** Keep pinned attribution until this measured block is actually readable, rather than guessing from song state. */

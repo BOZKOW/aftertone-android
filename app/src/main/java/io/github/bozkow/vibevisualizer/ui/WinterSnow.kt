@@ -53,9 +53,9 @@ internal fun WinterCoverFrost() {
     if (!Winter.snow() || !S.b("winterFrost") || S.low || E.ambient) return
     val crystals = remember { val random=Random(2512); FloatArray(240) { random.nextFloat() } }
     Canvas(Modifier.fillMaxSize()) {
-        val ice = Color(0xBBD8F3FF)
+        val ice = Color(0x55D8F3FF)
         val clear = Color.Transparent
-        val edge = minOf(size.width,size.height)*.13f
+        val edge = minOf(size.width,size.height)*.075f
         drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(ice,clear),endY=edge))
         drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(clear,ice),startY=size.height-edge,endY=size.height))
         drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(ice,clear),endX=edge))
@@ -63,10 +63,10 @@ internal fun WinterCoverFrost() {
         for (i in 0 until 60) {
             val along=crystals[i*4];val depth=crystals[i*4+1]*edge*.7f
             val point=when(i%4) { 0->Offset(along*size.width,depth);1->Offset(size.width-depth,along*size.height);2->Offset(along*size.width,size.height-depth);else->Offset(depth,along*size.height) }
-            val radius=(1f+crystals[i*4+2]*2)*density
-            drawCircle(Color.White.copy(alpha=.2f+crystals[i*4+3]*.35f),radius,point)
-            drawLine(Color(0x88E8F8FF),point-Offset(radius*2,0f),point+Offset(radius*2,0f),density*.6f)
-            drawLine(Color(0x88E8F8FF),point-Offset(0f,radius*2),point+Offset(0f,radius*2),density*.6f)
+            val radius=(1f+crystals[i*4+2]*2)*density*(minOf(size.width,size.height)/(160f*density)).coerceIn(.18f,1f)
+            drawCircle(Color.White.copy(alpha=.1f+crystals[i*4+3]*.18f),radius,point)
+            drawLine(Color(0x44E8F8FF),point-Offset(radius*2,0f),point+Offset(radius*2,0f),density*.6f)
+            drawLine(Color(0x44E8F8FF),point-Offset(0f,radius*2),point+Offset(0f,radius*2),density*.6f)
         }
     }
 }

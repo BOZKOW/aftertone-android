@@ -96,6 +96,7 @@ fun Sheets() {
                 "audio" -> AudioSheet()
                 "net" -> NetSheet()
                 "devices" -> DevicesSheet(close)
+                "credits" -> CreditDetails()
                 "timing" -> TimingSheet()
                 "report" -> ReportProblemSheet()
             }

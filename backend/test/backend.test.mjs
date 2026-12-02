@@ -118,3 +118,27 @@ test('provider Retry-After blocks further upstream calls during shared cooldown'
   await assert.rejects(spicy(params,'secret',f),e=>e.status===429&&e.retryAfter>110);
   assert.equal(calls,1);
 });
+
+test('origin reuses successful recordings but keeps authentication and recording identities separate',async()=>{
+  let calls=0;const server=createOrigin({ORIGIN_SECRET:secret},async params=>({id:params.get('id'),call:++calls}));
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  try {
+    const base='http://127.0.0.1:'+server.address().port;
+    const headers={'X-VV-Origin-Secret':secret};
+    const first=await (await fetch(base+'/api/lyrics?id=one',{headers})).json();
+    const repeated=await (await fetch(base+'/api/lyrics?id=one',{headers})).json();
+    assert.deepEqual(repeated,first);assert.equal(calls,1);
+    assert.equal((await fetch(base+'/api/lyrics?id=one')).status,403);
+    assert.equal((await (await fetch(base+'/api/lyrics?id=two',{headers})).json()).id,'two');
+    assert.equal(calls,2);
+  }finally{await new Promise(resolve=>server.close(resolve));}
+});
+test('origin retries provider failures instead of caching an outage',async()=>{
+  let calls=0;const server=createOrigin({ORIGIN_SECRET:secret},async()=>{if(++calls===1)throw new Error('unavailable');return {ok:true};});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  try {
+    const url='http://127.0.0.1:'+server.address().port+'/api/lyrics?id=one';const headers={'X-VV-Origin-Secret':secret};
+    assert.equal((await fetch(url,{headers})).status,502);
+    assert.equal((await fetch(url,{headers})).status,200);assert.equal(calls,2);
+  }finally{await new Promise(resolve=>server.close(resolve));}
+});

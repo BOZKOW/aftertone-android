@@ -29,14 +29,14 @@ object Ping {
     fun lvl(ms: Long?) = when { ms == null -> ""; ms < 150 -> "good"; ms < 400 -> "ok"; else -> "bad" }
 
     private suspend fun ping() {
-        val base = Server.base
-        if (base == null) { label = "no server"; level = ""; serverDown = false; return }
-        val app = runCatching { Net.fetch("$base/manifest.webmanifest", "app", "HEAD", noCache = true) }.getOrNull()
-        health = runCatching { Net.fetch("$base/api/health", "helper", noCache = true).takeIf { it.ok }?.json() }.getOrNull()
-        val up = (app != null && app.code < 400) || health != null   // the server answered one of the two
+        // The shared service has no web-app manifest or legacy helper health route.
+        val response = runCatching { Net.fetch("${io.github.bozkow.vibevisualizer.core.HostedBackend.BASE}/health", "helper", noCache = true) }.getOrNull()
+        health = response?.takeIf { it.ok }?.json()
+        val up = health?.optBoolean("ready", false) == true
         fails = if (up) 0 else fails + 1
-        if (up) { if (app != null && app.code < 400) { label = "${app.ms} ms"; level = lvl(app.ms) } else { label = "–"; level = "ok" }; serverDown = false }
-        else if (fails >= 2 || !Net.online.value) { label = "offline"; level = "bad"; serverDown = true }   // one lost request isn't "offline"
+        if (up) { label = "${response!!.ms} ms"; level = lvl(response.ms); serverDown = false }
+        else if (fails >= 2 || !Net.online.value) { label = "offline"; level = "bad"; serverDown = true }
+
     }
 
     fun loop() {

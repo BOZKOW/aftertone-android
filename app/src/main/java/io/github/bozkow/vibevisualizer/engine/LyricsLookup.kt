@@ -168,7 +168,7 @@ object Lyr {
         hosted.renewIfNeeded()
         val base = hosted.BASE + "/api/lyrics"
         val ask = spicyQuery(m) ?: return null
-        suspend fun get(q: String) = try { Net.fetch("$base?$q", "spicy") } catch (e: NetError) { Ping.kick(); throw Exception("your server could not be reached") }
+        suspend fun get(q: String) = try { Net.fetch("$base?$q", "spicy") } catch (e: NetError) { Ping.kick(); throw Exception("the lyrics service could not be reached; check status.bozkow.cz") }
         var r = get(ask)
         // a server from before 2026-11-05 takes only Spotify's ids: then, as before, the song's Spotify id through your
         // Spotify connection
@@ -179,7 +179,7 @@ object Lyr {
         val j = r.json()
         if (r.code == 404) return null
         if (r.code == 503 && j?.optString("code") == "no_key") throw SkipError("no API key on your server yet")
-        if (r.code == 401 || r.code == 403) throw Exception("the API key was rejected (HTTP ${r.code})")
+        if (r.code == 401 || r.code == 403) throw Exception("installation verification expired; enable community lyrics again in Server & connection")
         if (r.code == 429) throw Exception("rate limited, try again in a bit")
         if (!r.ok) throw Exception(j?.optString("error")?.ifEmpty { null } ?: "HTTP ${r.code}")
         val json = j ?: throw Exception("not JSON")
@@ -215,7 +215,7 @@ object Lyr {
     private suspend fun fromSpotifyLyrics(m: SongMeta): LyricsResult? {
         val base = server("/api/spotify-lyrics")
         val id = Spotify.idFor(m) ?: return null
-        val r = try { Net.fetch("$base?id=" + URLEncoder.encode(id, "UTF-8"), "spotifylyr") } catch (e: NetError) { Ping.kick(); throw Exception("your server could not be reached") }
+        val r = try { Net.fetch("$base?id=" + URLEncoder.encode(id, "UTF-8"), "spotifylyr") } catch (e: NetError) { Ping.kick(); throw Exception("the lyrics service could not be reached; check status.bozkow.cz") }
         val j = r.json()
         if (r.code == 404) return null
         if (r.code == 503 && j?.optString("code") == "no_cookie") throw SkipError("no sp_dc cookie on your server")
@@ -258,7 +258,7 @@ object Lyr {
         if (!Server.set) return fromNeteaseHere(m)   // without a server: asked from the phone, as the server asks it
         val base = server("/api/netease")
         val q = "title=" + URLEncoder.encode(m.title, "UTF-8") + "&artist=" + URLEncoder.encode(m.artist.split(',')[0].trim(), "UTF-8") + "&duration=" + Math.round(m.duration)
-        val r = try { Net.fetch("$base?$q", "netease") } catch (e: NetError) { Ping.kick(); throw Exception("your server could not be reached") }
+        val r = try { Net.fetch("$base?$q", "netease") } catch (e: NetError) { Ping.kick(); throw Exception("the lyrics service could not be reached; check status.bozkow.cz") }
         val j = r.json()
         if (r.code == 404) return null
         if (!r.ok) throw Exception(j?.optString("error")?.ifEmpty { null } ?: "HTTP ${r.code}")

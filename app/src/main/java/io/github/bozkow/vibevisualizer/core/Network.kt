@@ -43,8 +43,6 @@ object Net {
     private lateinit var cm: ConnectivityManager
     val stats = mutableStateMapOf<String, NetStat>()     // ping meter: service -> its last request
     val online = mutableStateOf(true)
-    val vpn = mutableStateOf(false)                      // Tailscale (or another VPN) is on
-    val privateDns = mutableStateOf(false)               // Android's Private DNS is on (it hides MagicDNS names)
     val JSON_TYPE = "application/json".toMediaType()
 
     fun init(ctx: Context) {
@@ -59,9 +57,8 @@ object Net {
         // it opens, so "No internet" stayed on screen while the phone was online. (Android warns against reading it in
         // these callbacks anyway.) A new default network always comes with its capabilities and link right after.
         cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-            override fun onLost(network: Network) { online.value = false; vpn.value = false; privateDns.value = false }
+            override fun onLost(network: Network) { online.value = false }
             override fun onCapabilitiesChanged(network: Network, nc: NetworkCapabilities) = caps(nc)
-            override fun onLinkPropertiesChanged(network: Network, lp: android.net.LinkProperties) = link(lp)
         })
     }
 
@@ -69,17 +66,15 @@ object Net {
      *  internet counts then. (With none at all the callback says nothing, so this is what stays.) */
     private fun firstLook() {
         val n = cm.activeNetwork
-        if (n != null) { cm.getNetworkCapabilities(n)?.let(::caps); cm.getLinkProperties(n)?.let(::link); return }
+        if (n != null) { cm.getNetworkCapabilities(n)?.let(::caps); return }
         @Suppress("DEPRECATION")
         online.value = cm.allNetworks.any { cm.getNetworkCapabilities(it)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true }
     }
 
     private fun caps(nc: NetworkCapabilities) {
         online.value = nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-        vpn.value = nc.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
     }
 
-    private fun link(lp: android.net.LinkProperties) { privateDns.value = lp.isPrivateDnsActive && lp.privateDnsServerName != null }
 
     fun mark(name: String, ms: Long?, status: Int?) { stats[name] = NetStat(ms, status, System.currentTimeMillis()) }
 
@@ -163,7 +158,7 @@ object Net {
     }
 }
 
-/** Your Vibe Visualizer server (its Tailscale HTTPS address), or null when none is set or the app runs without one. */
+/** Legacy helper address for backwards-compatible integrations; community lyrics use HostedBackend. */
 object Server {
     val base: String? get() = if (Vibe.cfg.local) null else Vibe.cfg.server.takeIf { it.isNotEmpty() }
     fun url(path: String): String? = base?.let { it + path }

@@ -2,7 +2,7 @@
 # Dedicated origin deployment; all credentials stay in server-side files.
 set -eu
 : "${VV_SECRET_DIR:?Set VV_SECRET_DIR to the private server-side secret directory}"
-VV_IMAGE=${VV_IMAGE:-vibe-backend:0.65.0}
+VV_IMAGE=${VV_IMAGE:-vibe-backend:0.65.1}
 VV_UID=${VV_UID:-$(id -u)}
 VV_GID=${VV_GID:-$(id -g)}
 for file in origin_secret spicy_key; do

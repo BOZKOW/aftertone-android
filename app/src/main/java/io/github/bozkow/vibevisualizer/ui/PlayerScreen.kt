@@ -265,7 +265,7 @@ private fun LyricsScreen() {
 
 /** The Lyrics screen upright (0.53.0, after Spicy Lyrics Mobile, the owner's pick): the song at the top, right under the
  *  status bar, no top line (a big cover, its name and artist beside it, translate / romanize and the heart at its end), the
- *  lyrics under it, then the bars, the seek bar and the credits, and the controls when they're woken. Notices come first,
+ *  lyrics under it, then the bars, the credits and the seek bar, and the controls when they're woken. Notices come first,
  *  above the song, pushing it down while they show. With the
  *  Focus style's Cover in long breaks, the cover itself grows from its place into the lyrics' and goes back as the next
  *  line comes ([MovingCover]); the name stays. Without the cover (Settings → Player screen → Cover at the top): the name
@@ -960,7 +960,6 @@ private fun SongInfo(big: Boolean, note: Boolean = false, toggles: Boolean = fal
             if (Lyr.needRom) SmallToggle(null, "Romanize lyrics", S.romMode != "off", text = "あa") { toggleRom() }
         }
         if (note) NoLyricsNote(Modifier.fillMaxWidth())
-        if (seek) { Spacer(Modifier.height(if (big) 10.dp else 6.dp)); SeekRow() }
         val c = Lyr.credit
         // on the Lyrics screen, Refined credits under the last line say it already while they're on screen (a break's
         // cover over the lyrics hides them; with the Canvas and no cover, or on its side, the lyrics stay and so do they)
@@ -971,6 +970,7 @@ private fun SongInfo(big: Boolean, note: Boolean = false, toggles: Boolean = fal
         AnimatedVisibility(c != null && Lyr.lines > 0 && !refined, enter = fadeIn(tween(600)) + expandVertically(), exit = fadeOut() + shrinkVertically()) {
             if (c != null) CreditsLine(c, Modifier.fillMaxWidth().padding(bottom = 4.dp))
         }
+        if (seek) { Spacer(Modifier.height(if (big) 10.dp else 6.dp)); SeekRow() }
     }
 }
 
@@ -1154,7 +1154,12 @@ private fun UpNextLine(center: Boolean = false, centerProgress: Float = if (cent
 
 /** A song's cover as a notice's icon (Up next), rounded; a note while it loads or when the song has none. */
 @Composable
-fun NoticeCover(url: String?, size: Dp) = androidx.compose.runtime.key(url) { NoticeCoverImage(url, size) }
+fun NoticeCover(url: String?, size: Dp) = androidx.compose.runtime.key(url) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(size * .12f))) {
+        NoticeCoverImage(url, size)
+        WinterCoverFrost()
+    }
+}
 
 @Composable
 private fun NoticeCoverImage(url: String?, size: Dp) {
@@ -1244,27 +1249,22 @@ private fun MediaLikeButton() {
 
 private val LocalBarCapsule = androidx.compose.runtime.staticCompositionLocalOf { false }
 
-/** The music app's bottom row, in one capsule using the app's existing glass: five buttons you pick, then Settings,
+/** The music app's bottom row: four picked buttons and additional language toggles, with Settings
  *  always last (Settings → Player screen → Buttons under the controls). */
 @Composable
 private fun BottomBar(big: Boolean = true, mid: Boolean = false, lyricsToggles: Boolean = false) {
     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = if (big) 6.dp else 2.dp, bottom = 4.dp)) {
-    // six that fit with room between them (a narrow phone, or the largest display size), and round when the row gets less
-    // height than they'd like (on its side: the large song name, a notice of two lines and the controls together)
-    val inset = 4.dp
-    val d = minOf(50.dp, (maxWidth - 40.dp) / 6, (maxHeight - inset * 2).coerceAtLeast(0.dp))
+    val picks = (1..4).map { i -> S.str("aBar$i").let { k -> when (k) { "lyrics" -> "bars"; "viz" -> "timing"; else -> k } } }
+    val first = if (!lyricsToggles) emptyList() else listOfNotNull("tr".takeIf { Lyr.needTr && "tr" !in picks }, "rom".takeIf { Lyr.needRom && "rom" !in picks })
+    val count = picks.size + first.size + 1
+    val d = minOf(48.dp, (maxWidth - 4.dp * (count - 1)) / (count + .22f), (maxHeight / 1.22f).coerceAtLeast(0.dp))
+    val inset = d * .11f
+    val gap = ((maxWidth - d * count - inset * 2) / (count - 1)).coerceIn(4.dp, 10.dp)
     val shape = RoundedCornerShape(50)
     androidx.compose.runtime.CompositionLocalProvider(LocalBarCapsule provides true) {
-    Row(Modifier.fillMaxWidth().clip(shape).liquidFrost(radius = d / 2 + inset).drawBehind { glassBody(0f) }
-        .border(1.dp, GlassRim, shape).padding(inset), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        // (Lyrics and Visualizer were screens of their own until 0.38.0: a slot saved with Lyrics turns the bars on and
-        // off now, one with the Visualizer opens Lyrics timing, so the old default row has no button twice)
-        val picks = (1..5).map { i -> S.str("aBar$i").let { k -> when (k) { "lyrics" -> "bars"; "viz" -> "timing"; else -> k } } }
-        // [lyricsToggles]: the upright Lyrics screen, whose song at the top has no room for them (the owner's pick, as Spicy
-        // Lyrics Mobile has them): translate and romanize first when the lyrics need them, the last picked ones giving way,
-        // so the row keeps its six
-        val first = if (!lyricsToggles) emptyList() else listOfNotNull("tr".takeIf { Lyr.needTr && "tr" !in picks }, "rom".takeIf { Lyr.needRom && "rom" !in picks })
-        for (k in (first + picks).take(5)) BarButton(k, d)
+    Row(Modifier.align(Alignment.Center).clip(shape).liquidFrost(radius = d / 2 + inset).drawBehind { glassBody(0f) }
+        .border(1.dp, GlassRim, shape).padding(inset), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+        for (k in first + picks) BarButton(k, d)
         BarIcon(Icons.Rounded.Settings, "Settings", false, d) { E.openSettings() }
     }
     }
@@ -1333,7 +1333,7 @@ private fun BarIcon(icon: ImageVector?, desc: String, on: Boolean, d: Dp = 54.dp
         .then(if (grouped) Modifier else Modifier.border(1.dp, GlassRim, CircleShape))
         .quickClick(src, enabled, androidx.compose.material3.ripple(), onHold = onLongClick?.let { h -> { E.haptic(); h() } }) { E.haptic(); onClick() }
         .semantics { contentDescription = desc; selected = on }, contentAlignment = Alignment.Center) {
-        if (icon != null) Icon(icon, null, Modifier.size(d * .42f), tint = fg)
+        if (icon != null) Icon(icon, null, Modifier.size(d * (if (grouped) 23f / 48f else .42f)), tint = fg)
         else Text(text ?: "", fontSize = (d.value * .3f).sp, fontWeight = FontWeight.Bold, color = fg)
     }
 }
@@ -1545,7 +1545,7 @@ fun CoverArt(modifier: Modifier, corner: Dp, small: Boolean = false, tall: Boole
         .then(if (S.b("aCoverLine")) Modifier.border(1.dp, Color.White.copy(alpha = .22f), shape) else Modifier)) {   // Settings → Player screen → Cover outline
         Cover(Modifier.fillMaxSize())
         if (motion) MotionCoverLayer(tall)   // ([motion]: Apple Music's animated cover over it, also in the song at the top of the Lyrics screen)
-        if (!small) WinterCoverFrost()
+        WinterCoverFrost()
     }
 }
 
@@ -1614,7 +1614,7 @@ fun Cover(modifier: Modifier = Modifier) {
  *  phone on its side, as the stage's backdrop there: flat, brightness .65 at the default slider. A colour you picked stays as it is. */
 @Composable
 private fun ScreenGrade(wide: Boolean, stage: Boolean) {
-    val behindLyrics = !wide && E.screen == "lyrics" && Lyr.lines > 0
+    val behindLyrics = !wide && E.screen == "lyrics" && Lyr.lines > 0 && !lyricBreakCover()
     val dark = true
     // as much of the shade as the Canvas's, which is part of its video: faint behind the lyrics
     val shade = if (!dark || wide) 0f else if (behindLyrics) S.i("cvLyrA").coerceIn(0, 80) / 100f else 1f
@@ -1634,7 +1634,7 @@ private fun ScreenGrade(wide: Boolean, stage: Boolean) {
  *  the video's first frame (which reveals it) can only be drawn into one. */
 @Composable
 private fun CanvasBackdrop(wide: Boolean, centred: Boolean, stage: LandscapeStage? = null, stageStart: Dp = 0.dp) {
-    val behindLyrics = !wide && E.screen == "lyrics" && Lyr.lines > 0
+    val behindLyrics = !wide && E.screen == "lyrics" && Lyr.lines > 0 && !lyricBreakCover()
     val a by animateFloatAsState(if (!CanvasVideo.cvmode) 0f else if (behindLyrics) S.i("cvLyrA").coerceIn(0, 80) / 100f else 1f, if (stage != null) tween(900, easing = androidx.compose.animation.core.CubicBezierEasing(.23f, 1f, .32f, 1f)) else tween(800), label = "canvas")
     // Spicy Lyrics' stage: a veil that deepens while the controls show
     val ctl by animateFloatAsState(if (E.uiHidden) 0f else 1f, if (S.low) tween(0) else tween(300), label = "cvctl")
@@ -1796,7 +1796,8 @@ private fun CanvasView() {
 
 /** A long break on the upright Lyrics screen: the cover takes the lyrics' place (not while you scroll them, nor while a
  *  Canvas plays with the cover hidden). */
-private fun restCover() = Lyr.view.rest && !(Lyr.view.allsung && S.credPos == "lyrics" && S.b("xRefCred")) && !Lyr.view.lyFree && !(CanvasVideo.cvmode && S.b("cvNoArt"))
+private fun lyricBreakCover() = Lyr.view.rest && !(Lyr.view.allsung && S.credPos == "lyrics" && S.b("xRefCred")) && !Lyr.view.lyFree
+private fun restCover() = lyricBreakCover() && !(CanvasVideo.cvmode && S.b("cvNoArt"))
 
 /** The lookup is done and found no lyrics: the cover takes their place (what's wrong, if anything, is at the top). */
 private fun noLyrics() = Lyr.empty && Lyr.lines == 0
@@ -1851,4 +1852,4 @@ fun toggleRom() {
 @Suppress("unused") private val keep = listOf(Server, ColumnScope::class)
 
 /** Same condition for the displayed video and the shared glass/ambient sources. */
-internal fun lyricsCanvasBlur() = !E.wide && !S.low && Lyr.lines > 0 && (E.screen == "lyrics" || E.inPip)
+internal fun lyricsCanvasBlur() = !E.wide && !S.low && !lyricBreakCover() && Lyr.lines > 0 && (E.screen == "lyrics" || E.inPip)
