@@ -428,6 +428,7 @@ object Lyr {
 
     /** Every source in your order until one has the song. skip: sources not to ask (another source for this song);
      *  fresh: past the saved lyrics. */
+    private val lookupGate = io.github.bozkow.vibevisualizer.core.RequestGate(8, 10_000)
     fun load(m: SongMeta, tok: Int, skip: List<String> = emptyList(), fresh: Boolean = false) {
         loadJob?.cancel()
         loadJob = Vibe.scope.launch { doLoad(m, tok, skip, fresh) }
@@ -458,6 +459,16 @@ object Lyr {
                 saved is LyricsCache.Got.Miss -> { note("—", "saved: no lyrics"); clear("No lyrics for this song", "None of your sources had it lately.", "none", listOf(E.Act("Look again") { clearSong() })); return }
                 else -> {}
             }
+        }
+        if (cached == null && !ready) {
+            while (true) {
+                val wait = lookupGate.waitMs(android.os.SystemClock.elapsedRealtime())
+                if (wait == 0L) break
+                clear("Whoa, slow down!", "You're changing songs too fast. Lyrics will retry shortly.", "wait", always = true)
+                delay(wait)
+                if (tok != E.coverTok) return
+            }
+            loading()
         }
         val errs = ArrayList<String>()
         var cacheMiss = true

@@ -18,10 +18,10 @@ class DanceTimingTest {
     private fun duration(data: ByteArray) = durationOffsets.sumOf { at ->
         (data[at].toInt() and 255) + ((data[at+1].toInt() and 255) shl 8) + ((data[at+2].toInt() and 255) shl 16)
     }
-    @Test fun automaticCadenceFollowsFasterSubdivisionsForLowCatalogTempos() {
-        assertEquals(230,io.github.bozkow.vibevisualizer.engine.dancePlaybackBpm(115,0f))
-        assertEquals(256,io.github.bozkow.vibevisualizer.engine.dancePlaybackBpm(128,0f))
-        assertEquals(296,io.github.bozkow.vibevisualizer.engine.dancePlaybackBpm(148,0f))
+    @Test fun automaticCadencePreservesCatalogTempo() {
+        assertEquals(115,io.github.bozkow.vibevisualizer.engine.dancePlaybackBpm(115,0f))
+        assertEquals(128,io.github.bozkow.vibevisualizer.engine.dancePlaybackBpm(128,0f))
+        assertEquals(148,io.github.bozkow.vibevisualizer.engine.dancePlaybackBpm(148,0f))
         assertEquals(168,io.github.bozkow.vibevisualizer.engine.dancePlaybackBpm(168,0f))
         assertEquals(115,io.github.bozkow.vibevisualizer.engine.dancePlaybackBpm(115,1f))
         assertEquals(230,io.github.bozkow.vibevisualizer.engine.dancePlaybackBpm(115,2f))

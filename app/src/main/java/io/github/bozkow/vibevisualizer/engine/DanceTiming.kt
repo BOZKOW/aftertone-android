@@ -56,10 +56,6 @@ internal fun danceDurationMs(source: ByteArray): Long {
     return total
 }
 
-/** Choose a quicker subdivision for low catalog tempos; explicit per-song multipliers bypass Auto. */
-internal fun dancePlaybackBpm(catalogBpm: Int, correction: Float): Int {
-    if (correction > 0f) return (catalogBpm*correction).roundToInt().coerceIn(15,600)
-    var cadence = catalogBpm.coerceIn(30,300)
-    while (cadence < 160) cadence *= 2
-    return cadence
-}
+/** Catalog tempo is authoritative. Subdivisions are explicit per-song choices, never guessed from tempo alone. */
+internal fun dancePlaybackBpm(catalogBpm: Int, correction: Float): Int =
+    (catalogBpm * (if (correction > 0f) correction else 1f)).roundToInt().coerceIn(15,600)

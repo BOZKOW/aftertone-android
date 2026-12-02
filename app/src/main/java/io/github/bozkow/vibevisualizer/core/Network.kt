@@ -97,10 +97,29 @@ object Net {
     }
 
     /** A request, timed for the ping meter under [name] (when given). Throws [NetError] when nothing came back. */
+    private val gateLock = Any()
+    private val requestGate = RequestGate(120, 60_000)
+    private val hostGates = java.util.concurrent.ConcurrentHashMap<String, RequestGate>()
+    private suspend fun pace(url: String) {
+        val host = java.net.URI(url).host ?: throw NetError("Invalid request address")
+        val gate = hostGates.getOrPut(host) { RequestGate(30, 10_000) }
+        while (true) {
+            val wait = synchronized(gateLock) {
+                val now = SystemClock.elapsedRealtime()
+                val remaining = maxOf(requestGate.waitMs(now, false), gate.waitMs(now, false))
+                if (remaining == 0L) { requestGate.waitMs(now); gate.waitMs(now) }
+                remaining
+            }
+            if (wait == 0L) return
+            kotlinx.coroutines.delay(wait)
+        }
+    }
+
     suspend fun fetch(
         url: String, name: String? = null, method: String = "GET", headers: Map<String, String> = emptyMap(),
         body: ByteArray? = null, contentType: String? = null, noCache: Boolean = false,
     ): Resp {
+        pace(url) // applies to provider lookups, artwork/tempo discovery and control HTTP calls
         val t0 = SystemClock.elapsedRealtime()
         val rb = when {
             body != null -> body.toRequestBody((contentType ?: "application/octet-stream").toMediaType())

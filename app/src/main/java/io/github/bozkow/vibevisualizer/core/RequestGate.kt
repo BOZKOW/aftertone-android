@@ -1,0 +1,13 @@
+package io.github.bozkow.vibevisualizer.core
+
+/** A bounded monotonic sliding window; rejected calls do not extend the cooldown. */
+internal class RequestGate(private val capacity: Int, private val windowMs: Long) {
+    init { require(capacity > 0 && windowMs > 0) }
+    private val accepted = java.util.ArrayDeque<Long>()
+    @Synchronized fun waitMs(now: Long, record: Boolean = true): Long {
+        while (accepted.isNotEmpty() && now - accepted.first >= windowMs) accepted.removeFirst()
+        if (accepted.size >= capacity) return (windowMs - (now - accepted.first)).coerceAtLeast(1)
+        if (record) accepted.addLast(now)
+        return 0
+    }
+}

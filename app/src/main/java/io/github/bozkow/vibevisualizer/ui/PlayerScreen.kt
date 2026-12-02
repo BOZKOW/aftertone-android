@@ -1646,10 +1646,13 @@ private fun CanvasBackdrop(wide: Boolean, centred: Boolean, stage: LandscapeStag
     val topPx = TopArea.bottom; val rampPx = with(d) { 28.dp.toPx() }
     val topK = 1f
     val view = androidx.compose.ui.platform.LocalView.current
-    val cutoutHeight = WindowInsets.displayCutout.getTop(d).toFloat()
-    val centredCutout = view.rootWindowInsets?.displayCutout?.boundingRects.orEmpty().any {
+    // Compose insets can be consumed or hidden with the status bar. Keep the physical cutout bounds.
+    val composeCutoutTop = WindowInsets.displayCutout.getTop(d)
+    val cameraBounds = view.rootWindowInsets?.displayCutout?.boundingRects.orEmpty().firstOrNull {
         it.top == 0 && kotlin.math.abs(it.exactCenterX()-view.width/2f) < view.width*.15f
     }
+    val cutoutHeight = maxOf(composeCutoutTop, cameraBounds?.bottom ?: 0).toFloat()
+    val centredCutout = cameraBounds != null
     val cameraFadeEnd = if (S.b("cvCameraSoft") && !wide && !lyricsCanvasBlur() && !S.low && centredCutout && cutoutHeight > 0f)
         cutoutHeight + with(d) { 32.dp.toPx() } else 0f
 

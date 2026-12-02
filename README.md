@@ -16,6 +16,14 @@ Music, SoundCloud, Apple Music or Deezer, and your own audio files. No Spotify a
 The web app, the server helper, and the macOS app live in the main repository,
 [BOZKOW/vibe-visualizer](https://github.com/BOZKOW/vibe-visualizer).
 
+## Current development
+
+The shared backend migration targets **vibe.bozkow.cz on Cloudflare**, with no login required for normal lyrics use and no secret API keys in the Android app. This service is **not deployed yet**; the server instructions below describe the current released setup. See [the hosted-service design and rollout requirements](docs/HOSTED_BACKEND.md).
+
+Current fixes under verification preserve catalog dance tempo instead of automatically doubling slower songs, stop visualizer calculations during remote playback, and use physical camera-cutout bounds when status-bar insets are hidden. Provider requests have global and per-host pacing, and rapid uncached lyric lookups pause with a cooldown message before retrying. These changes still need real-device checks before a release.
+
+Following music from other Android apps remains account-free. Full Spotify cross-device control is a separate, optional authenticated Spotify integration; the current media-session follower cannot query an account's remote device after its Android session disappears.
+
 ## Install
 
 Android 12 or newer. The app is a beta.

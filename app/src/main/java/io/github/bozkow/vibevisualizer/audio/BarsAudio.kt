@@ -131,6 +131,14 @@ object Audio {
 
     fun sample(dt: Double, t: Double) {
         val aw = elsewhere() && S.str("aCap") != "mic"; if (aw != away) away = aw
+        if (aw) {
+            // Remote playback has no local spectrum. Do not synthesize music or keep stale peaks alive.
+            vals.fill(0f); raw.fill(0f); data.fill(0f); glide.fill(0f)
+            realAudio = false; silentFor = 0.0; idleK = 0f
+            mxv = 0f; bass = 0f; bgEnergy = 0f; bgKick = 0f; bgTempo = 0f
+            updLabel()
+            return
+        }
         if (bandRate != curRate()) setupBands()
         val aA = 1 - exp(-dt / (6 + S.i("resp") * .5)); val aR = 1 - exp(-dt / (30 + S.i("resp") * 3.5)); val boost = S.i("boost") / 100f
         val fp = filePlaying(); val ml = !fp && micLive(); val pl = !fp && !ml && phoneLive()

@@ -32,6 +32,7 @@ import kotlin.math.pow
  *  optional glow, rounded bars that rest as small dots, the colors of the cover, and optional motion blur. */
 @Composable
 internal fun SpectrumBars(modifier: Modifier = Modifier) {
+    if (Audio.away) return
     val st = remember { BarsState() }
     // the music plays on another device that the bars can't hear: they fade away
     val k by androidx.compose.animation.core.animateFloatAsState(if (Audio.away) 0f else 1f, androidx.compose.animation.core.tween(600), label = "baraway")

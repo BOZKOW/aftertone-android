@@ -75,7 +75,13 @@ open class SessionFollower(private val accept: (String) -> Boolean) {
 
     /** The app followed is gone ([pkg]) while it played: its session ended without a pause first (Android closed it). */
     open fun onLost(pkg: String) {}
-    private fun lost() { val was = state?.state == PlaybackState.STATE_PLAYING; val p = pkg; attach(null); if (was && p.isNotEmpty()) onLost(p) }
+    private fun lost() {
+        // Losing a Connect controller must never start local playback or steal a remote device's session.
+        val wasLocalPlayback = state?.state == PlaybackState.STATE_PLAYING && local
+        val p = pkg
+        attach(null)
+        if (wasLocalPlayback && p.isNotEmpty()) onLost(p)
+    }
 
     fun refresh(ctx: Context, rebind: Boolean = true) {
         val app = ctx.applicationContext
@@ -359,7 +365,9 @@ object SpotifyApp : SessionFollower({ it == "com.spotify.music" }) {
         val ctx = io.github.bozkow.vibevisualizer.core.Vibe.app
         fun key(a: Int) = ctx.sendBroadcast(android.content.Intent(android.content.Intent.ACTION_MEDIA_BUTTON).setPackage(PKG)
             .putExtra(android.content.Intent.EXTRA_KEY_EVENT, android.view.KeyEvent(a, android.view.KeyEvent.KEYCODE_MEDIA_PLAY)))
-        runCatching { key(android.view.KeyEvent.ACTION_DOWN); key(android.view.KeyEvent.ACTION_UP) }
+        resumeBrowser(ctx) {
+            runCatching { key(android.view.KeyEvent.ACTION_DOWN); key(android.view.KeyEvent.ACTION_UP) }
+        }
         Handler(Looper.getMainLooper()).postDelayed({
             if (connected.value) return@postDelayed
             io.github.bozkow.vibevisualizer.engine.E.snack(io.github.bozkow.vibevisualizer.engine.E.Snack("Android closed the Spotify app", "wait",
@@ -367,6 +375,37 @@ object SpotifyApp : SessionFollower({ it == "com.spotify.music" }) {
                 steps = listOf("One UI closes apps it thinks you aren't using. To keep Spotify open: Android's Settings → Battery → Background usage limits → Never sleeping apps → add Spotify.",
                     "Settings → Music apps & Spotify → Bring Spotify back if Android closes it turns this off.")))
         }, 6000)
+    }
+
+    /** Ask the player's supported browser service for a token before attempting a legacy media key. */
+    private fun resumeBrowser(ctx: Context, fallback: () -> Unit) {
+        val service = runCatching {
+            ctx.packageManager.queryIntentServices(android.content.Intent("android.media.browse.MediaBrowserService").setPackage(PKG), 0)
+                .firstOrNull { it.serviceInfo.exported }?.serviceInfo
+        }.getOrNull()
+        if (service == null) { fallback(); return }
+        val handler = Handler(Looper.getMainLooper())
+        var browser: android.media.browse.MediaBrowser? = null
+        var finished = false
+        fun finish(failed: Boolean) {
+            if (finished) return
+            finished = true
+            runCatching { browser?.disconnect() }
+            if (failed && !connected.value) fallback()
+        }
+        browser = android.media.browse.MediaBrowser(ctx, ComponentName(service.packageName, service.name),
+            object : android.media.browse.MediaBrowser.ConnectionCallback() {
+                override fun onConnected() {
+                    if (finished || connected.value) { finish(false); return }
+                    val token = browser?.sessionToken ?: return finish(true)
+                    val sent = runCatching { MediaController(ctx, token).transportControls.play() }.isSuccess
+                    handler.postDelayed({ finish(!sent) }, 500)
+                }
+                override fun onConnectionFailed() = finish(true)
+                override fun onConnectionSuspended() = finish(true)
+            }, null)
+        handler.postDelayed({ finish(true) }, 3000)
+        runCatching { browser?.connect() }.onFailure { finish(true) }
     }
 
     fun open(ctx: Context) {
