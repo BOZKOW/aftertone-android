@@ -90,12 +90,21 @@ object Images {
         return task.await()
     }
 
+    private val avatarVersions = androidx.compose.runtime.mutableStateMapOf<String, Int>()
+    fun avatarRevision(url: String): Int = avatarVersions[avatarUrl(url, false)] ?: 0
+
     fun cachedAvatar(url: String, max: Int): Bitmap? = mem.get("${avatarUrl(url, false)}@$max")
     suspend fun loadAvatar(url: String, max: Int): Bitmap? {
         cachedAvatar(url, max)?.let { return it }
         val address = avatarUrl(url, false)
         val bytes = avatarBytes(address) ?: return null
-        return decode(bytes, max)?.also { mem.put("$address@$max", it) }
+        val bitmap = decode(bytes, max) ?: return null
+        mem.put("$address@$max", bitmap)
+        withContext(Dispatchers.Main.immediate) {
+            avatarVersions[address] = (avatarVersions[address] ?: 0) + 1
+            while (avatarVersions.size > 64) avatarVersions.remove(avatarVersions.keys.first())
+        }
+        return bitmap
     }
 
     private val moving = LruCache<String, AnimatedImageDrawable>(4)   // each keeps its file in memory: at most two show at once

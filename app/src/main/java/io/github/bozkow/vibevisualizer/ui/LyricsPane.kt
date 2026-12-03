@@ -320,9 +320,11 @@ fun profileUrl(x: Person): String? = if (x.url?.startsWith("https://") == true) 
 fun Avatar(url: String?, size: Int) {
     val address = url?.takeIf { it.startsWith("https://") }
     val online = io.github.bozkow.vibevisualizer.core.Net.online.value
-    val bm by produceState<android.graphics.Bitmap?>(address?.let { Images.cachedAvatar(it, 96) }, address, online) {
+    val revision = address?.let { Images.avatarRevision(it) } ?: 0
+    val visible = E.visible
+    val bm by produceState<android.graphics.Bitmap?>(address?.let { Images.cachedAvatar(it, 96) }, address, online, revision, visible) {
         value = address?.let { Images.cachedAvatar(it, 96) }
-        if (value != null || address == null || !online) return@produceState
+        if (value != null || address == null || !online || !visible) return@produceState
         repeat(3) { attempt ->
             value = Images.loadAvatar(address, 96)
             if (value != null) return@produceState

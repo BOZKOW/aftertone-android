@@ -1,5 +1,6 @@
-Vibe Visualizer for Android 0.66.6 (beta). Android 12 or newer; it installs over earlier versions.
+Vibe Visualizer for Android 0.66.7 (beta). Android 12 or newer; it installs over earlier versions.
 
-- Restore the update action when GitHub’s cached release metadata is missing an APK that is already uploaded.
-- Clearly show when a release’s download is still being prepared. Manual checks refresh release metadata, and reopening Help checks pending downloads again.
-- Add a soft dark shadow beneath sung lyrics only. Upcoming, finished and untimed lines stay shadow-free; held-word glow is preserved.
+- Give frosted lyrics a distinct white core and wider icy-blue glow on winter songs, preserving normal lyric contrast.
+- Keep long held Focus lines visible while shorter overlapping lines finish and leave independently. Following lines reuse the space underneath without pulling the held line down.
+- Include winter-song detection and icy-lyrics eligibility in troubleshooting details.
+- Refresh inline credit pictures when another view loads them, and retry unresolved pictures after reopening the app.

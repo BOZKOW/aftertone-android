@@ -27,6 +27,7 @@ class DebugReceiver : BroadcastReceiver() {
         Handler(Looper.getMainLooper()).post {
             i.getStringExtra("creditsPreview")?.let(CreditsPreview::show)
             if (i.hasExtra("spicyFileProbe")) SpicyFileProbe.run()
+            if (i.hasExtra("focusOverlapProbe")) FocusOverlapProbe.run()
             if (i.hasExtra("renderProbe")) RenderProbe.run()
             if (i.hasExtra("coverRecovery")) CoverRecoveryProbe.run()
             if (i.hasExtra("sessionRecovery")) SessionRecoveryProbe.run(c.applicationContext)
@@ -72,6 +73,14 @@ class DebugReceiver : BroadcastReceiver() {
                     E.onMediaMeta()
                     android.util.Log.i("VV-art-recovery", "missing artwork restored=" + (io.github.bozkow.vibevisualizer.engine.Visuals.cover === native))
                 } else android.util.Log.i("VV-art-recovery", "No native artwork available for probe")
+            }
+            if (i.hasExtra("creditProbe")) {
+                val c = Lyr.credit
+                val j = org.json.JSONObject().put("trackId", Lyr.curSong()?.id)
+                for ((role, person) in listOf("maker" to c?.maker, "uploader" to c?.uploader)) {
+                    j.put(role, person?.let { org.json.JSONObject().put("id", it.id).put("username", it.username).put("avatar", it.avatar) })
+                }
+                android.util.Log.i("VV-credit", j.toString())
             }
             if (i.hasExtra("polishPrefs")) android.util.Log.i("VV-polish", listOf("xLiquid", "winterMode", "winterWhen").joinToString { it + "=" + S[it] })
             i.getStringExtra("avatarProbe")?.let { url ->

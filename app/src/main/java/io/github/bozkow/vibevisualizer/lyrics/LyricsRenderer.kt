@@ -101,6 +101,7 @@ class LyricsRenderer {
         var a = false; var p = false; var dp = false; var sa = false; var dist = 0
         var fv = false; var fn = false; var fs = false; var fu = false
         val opacity = Tween(.51f); val blur = Tween(0f); val fy = Tween(0f); val fx = Tween(0f)
+        val focusSlot = Tween(0f); var focusSlotted = false
         val bgOpen = Tween(1f); val dotScale = Tween(0f); val dotOp = Tween(0f)
         val dotOff = Tween(0f)   // a break's dots: how far the lines after them still have to slide, their room having come or gone (tops)
         val pin = Tween(0f)      // held at the top while it's still sung and the lines after it scroll on (place: pinned)
@@ -120,6 +121,9 @@ class LyricsRenderer {
     class Sweep(val xs: FloatArray, val ws: FloatArray, val lx: Array<FloatArray?>, val lw: Array<FloatArray?>, val fade: Float, val edges: DoubleArray)
 
     private var lines: List<Line> = emptyList()
+    private var focusTimeline = FocusTimeline(emptyList())
+    private var focusHoldIndex = -1
+    private var focusHoldY = Float.POSITIVE_INFINITY
     var sync = false; private set
     private var lv: List<LV> = emptyList()
     private var duet = false
@@ -210,6 +214,7 @@ class LyricsRenderer {
         creditsVisible = false
         release()
         lines = ls; sync = isSync
+        focusTimeline = FocusTimeline(ls); focusHoldIndex = -1; focusHoldY = Float.POSITIVE_INFINITY
         duet = ls.any { it.opp }
         li = -2; lsi = -2; lfi = -2; lfo = false; lfn = ""; lfs = ""; lfnSet = emptySet(); lfsSet = emptySet(); lAct = emptySet(); lActKey = ""; lOut = false
         moving.clear(); lyTall = false; bandT.snap(-1f); bandB.snap(-1f); stPos = null
@@ -362,7 +367,7 @@ class LyricsRenderer {
         if (w == W && h == H && font == F && area == areaH && pl == padL && pr == padR && density == dens && scrW == screenW && scrH == screenH) return
         val textChanged = w != W || font != F || pl != padL || pr != padR || density != dens
         // A height animation changes placement, not word wrapping or the recorded pictures of every lyric line.
-        lActKey = "x"
+        lActKey = "x"; focusHoldIndex = -1
         W = w; H = h; areaH = area; screenW = scrW; screenH = scrH; dens = density; F = font; padL = pl; padR = pr
         if (textChanged) { laidOut = false; lv.forEach { it.dirty = true }; shadowCache.clear() }
         bump()
@@ -373,6 +378,7 @@ class LyricsRenderer {
 
     private fun layoutAll() {
         if (W <= 0 || F <= 0) return
+        focusHoldIndex = -1; lv.forEach { it.focusSlotted = false }
         if (!built) build()
         val avail = W - padL - padR
         for (d in lv) {
@@ -483,6 +489,7 @@ class LyricsRenderer {
     private var linePos = -1.0; private var linePosAt = 0.0
     fun frame(t: Double, rawPos: Double, viewOn: Boolean) {
         val pos = if (rawPos < linePos && linePos - rawPos < .4 && t - linePosAt < 2000) linePos else rawPos
+        if (pos < linePos - .4) { focusHoldIndex = -1; lv.forEach { it.focusSlotted = false } }
         linePos = pos; linePosAt = t
         posNow = pos
         if (lines.isEmpty() || W <= 0) { rest = false; return }
@@ -511,24 +518,25 @@ class LyricsRenderer {
             // a break (its dots) holds until the next line is due, as a line holds until it's sung (it went at once,
             // and the intro and short breaks were an empty screen)
             // a line sung to the end leaves at once and flies up, as on the desktop; the middle stays empty until the next is due
-            fun en(k: Int): Double {
-                val l = lines[k]; val nx = lines.getOrNull(k + 1)
-                if (l.dots) return nx?.t?.minus(.2) ?: (l.t ?: 0.0)
-                return lineEnd(l) ?: nx?.t ?: Double.POSITIVE_INFINITY
-            }
-            var f = findIdx(lines, pos + .2); while (f > 0 && en(f - 1) > pos) f--
-            fi = f; fo = f >= 0 && pos >= en(f); si = max(f, 0)
-            var k = max(f + 1, 0)
-            val sbn = StringBuilder(); val sbs = StringBuilder()
-            while (k < lines.size && lines[k].t != null && pos >= lines[k].t!! - .2) { if (!lines[k].dots) { sbn.append(k).append(','); if (pos >= lines[k].t!!) sbs.append(k).append(',') }; k++ }
-            fn = sbn.toString(); fs = sbs.toString()
+            val window = focusTimeline.at(pos)
+            fi = window.primary; fo = window.out; si = max(fi, 0)
+            fn = window.due.joinToString(",", postfix = if (window.due.isEmpty()) "" else ",")
+            fs = window.singing.joinToString(",", postfix = if (window.singing.isEmpty()) "" else ",")
             if (fn != lfn) lfnSet = fn.split(',').filter { it.isNotEmpty() }.map { it.toInt() }.toSet()
             if (fs != lfs) lfsSet = fs.split(',').filter { it.isNotEmpty() }.map { it.toInt() }.toSet()
         }
         // every line still being sung is active, not just the newest: a duet line can start while another is going
         val ak = StringBuilder(); if (i >= 0 && !out) ak.append(i).append(',')
         var k = i - 1
-        while (k >= 0 && k >= i - 6) { val l = lines[k]; if (!l.dots) { val ek = lineEnd(l); if (ek != null && pos >= l.t!! && pos < ek) ak.append(k).append(',') }; k-- }
+        while (k >= 0 && (S.xFocus || k >= i - 6)) {
+            val l = lines[k]
+            if (!l.dots) {
+                val singing = if (S.xFocus) pos >= (l.t ?: Double.POSITIVE_INFINITY) && !focusTimeline.ended(k, pos)
+                    else lineEnd(l)?.let { pos >= l.t!! && pos < it } == true
+                if (singing) ak.append(k).append(',')
+            }
+            k--
+        }
         val aks = ak.toString()
         run { var n = lines.size - 1; while (n >= 0 && lines[n].dots) n--; val all = i > n || (i == n && (out || (e == null && pos >= (lines[n].t ?: 0.0) + 4))); if (all != allsung) allsung = all }
         if (si != lsi) {   // one line on takes the words' time; a seek, a break and the rest the usual half second
@@ -558,13 +566,23 @@ class LyricsRenderer {
             val sa = j < i && lAct.isNotEmpty() && j > minAct
             val dist = abs(j - i)
             val fv = lfi != -2 && j == lfi && !lfo; val fn = lfi != -2 && lfnSet.contains(j); val fs = fn && lfsSet.contains(j)
-            val fu = lfi != -2 && (j < lfi || (j == lfi && lfo))
+            val fu = lfi != -2 && (j < lfi || (j == lfi && lfo) || (j > lfi && focusTimeline.ended(j, pos)))
             val key = "$a$p$dp$sa${if (a) 0 else min(dist, 6)}$fv$fn$fs$fu"
             if (a && !d.a) { d.activeAt = t; moving.add(j) }
             d.a = a; d.p = p; d.dp = dp; d.sa = sa; d.dist = dist; d.fv = fv; d.fn = fn; d.fs = fs; d.fu = fu
             // a new line in the Focus style starts where it belongs: from the default look they all showed at half strength and
             // flew off, whenever lyrics were set (a translation arriving, mid-song)
             if (key != d.key) { val fresh = d.key.isEmpty() && focus; d.key = key; d.dirty = true; targets(d, t, focus, fresh) }
+        }
+        if (focus && lfi >= 0) {
+            val gap = (lv.getOrNull(lfi + 1)?.top?.minus(lv[lfi].top + lv[lfi].h) ?: F * .3f).coerceAtLeast(0f)
+            val offsets = focusSlotOffsets(lfi, lfnSet.toList(), lv.map { it.top }, lv.map { it.h }, gap)
+            for ((j, offset) in offsets) {
+                val d = lv[j]
+                if (!d.focusSlotted || S.low || S.calm) d.focusSlot.snap(offset)
+                else d.focusSlot.set(offset, t, 550.0, Ease.eOut)
+                d.focusSlotted = true
+            }
         }
         place(t, pos)
     }
@@ -624,7 +642,7 @@ class LyricsRenderer {
         // the pair around the middle, or in the whole height when it's taller; taller than the view, the newer one whole
         // (in the Focus style the line in focus is the older one and the newer waits under it: only when it wouldn't fit there and
         // it's being sung too: for one just due, on a phone on its side, the line being sung slid up .2 s before its end, then again)
-        val under = if (S.xFocus) lfsSet.maxOrNull()?.takeIf { it > el.i }?.let { k -> lv.firstOrNull { it.i == k } }?.takeIf { it.top + it.h + y > hh * .8f } else null
+        val under = if (S.xFocus) lfsSet.maxOrNull()?.takeIf { it > el.i }?.let { k -> lv.firstOrNull { it.i == k } }?.takeIf { it.top + it.focusSlot.target + it.h + y > hh * .8f } else null
         // (not one just ending: a fast song's line often runs a moment past the next one's start, and the lyrics moved on
         // to the next, pulled back to show both, and moved on again as it ended: they jumped; it ends where it is)
         val older = lAct.minOrNull()?.takeIf { it < el.i && (pipScroll() || pos >= (el.l.t ?: 0.0)) }?.let { k -> lv.firstOrNull { it.i == k } }
@@ -634,7 +652,7 @@ class LyricsRenderer {
         if (older != null && !S.xFocus && pinned(older, lower, hh, t, pos)) return
         pins(-1, 0f, t)
         if (first != null) {
-            val top0 = first.top; val bot = lower.top + lower.h
+            val top0 = first.top; val bot = lower.top + (if (S.xFocus) lower.focusSlot.target else 0f) + lower.h
             val span = bot - top0
             y = when {
                 span <= hh * .64f -> hh * .46f - (top0 + bot) / 2   // around the middle
@@ -643,7 +661,7 @@ class LyricsRenderer {
                 // even they're too far apart, the earlier one's near the top and the newer one below as far as there's
                 // room; followed as the singing moves on
                 else -> {
-                    val a = top0 + sungRow(first, pos); val b = lower.top + sungRow(lower, pos)
+                    val a = top0 + sungRow(first, pos); val b = lower.top + (if (S.xFocus) lower.focusSlot.target else 0f) + sungRow(lower, pos)
                     if (b - a <= hh * .84f) hh * .5f - (a + b) / 2 else min(hh * .07f - top0, hh * .14f - a)
                 }
             }
@@ -816,8 +834,13 @@ class LyricsRenderer {
     private fun pipGlide(): Boolean = pipScroll() && sync && S.lsmooth && !S.low && !S.calm &&
         lv.getOrNull(max(if (lsi >= 0) lsi else li, 0))?.l?.words == null
 
-    private fun setLyY(y: Float, t: Double) {
+    private fun setLyY(targetY: Float, t: Double) {
         if (lyFree) return
+        var y = targetY
+        if (S.xFocus && lfi >= 0 && !focusTimeline.ended(lfi, posNow)) {
+            if (focusHoldIndex != lfi) { focusHoldIndex = lfi; focusHoldY = y }
+            y = min(y, focusHoldY); focusHoldY = y
+        } else focusHoldIndex = -1
         if (S.calm && !S.low) {   // Motion sickness: no scroll; a soft fade out and in around the move (draw)
             if (gliding) { lyY.snap(lyG.value(t)); gliding = false }
             if (abs(y - (calmTo ?: lyY.target)) < 1f) return
@@ -891,6 +914,13 @@ class LyricsRenderer {
     fun lineAt(y: Float): Int {
         if (isStatic) return -1
         val yy = y - (if (gliding) lyG.v else lyY.v)
+        if (S.xFocus && !lyFree) {
+            for (d in lv) if (!d.dots && (d.fv || d.fn) && !d.fu && d.opacity.v > .05f) {
+                val top = d.top + d.focusSlot.v + d.fy.v
+                if (yy >= top && yy < top + d.h) return d.i
+            }
+            return -1
+        }
         lv.getOrNull(pinI)?.let { d -> val a = d.top + d.pin.v + (if (pinRowH > 0f) pinRowTop else 0f)
             if (d.i == pinI && yy >= a && yy < a + (if (pinRowH > 0f) pinRowH else d.h)) return d.i }   // (held at the top)
         for (d in lv) if (!d.dots && d.h > 0 && yy >= d.top && yy < d.top + d.h && d.opacity.v > .05f && d.i != pinI) return d.i
@@ -1091,16 +1121,24 @@ class LyricsRenderer {
     // kept as the layer's own kind of effect: a new wrapper every frame (even around the same effect) counted as a new
     // effect, and every blurred line was blurred again each frame instead of reusing its finished picture
     private val shadowCache = HashMap<Int, androidx.compose.ui.graphics.RenderEffect>()
-    private fun effect(blurPx: Float, shadow: Boolean): androidx.compose.ui.graphics.RenderEffect? {
+    private fun effect(blurPx: Float, shadow: Boolean, icy: Boolean): androidx.compose.ui.graphics.RenderEffect? {
         val q = (blurPx * 2).roundToInt()
         if (q <= 0 && !shadow) return null
-        val key = q * 2 + if (shadow) 1 else 0
+        val key = q * 4 + (if (shadow) 1 else 0) + (if (icy) 2 else 0)
         return shadowCache.getOrPut(key) {
             if (shadow) {
                 // A soft dark shadow beneath the sung text; held-word glow remains inside the line.
                 val r = .22f * F; val m = ColorMatrix(floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, .55f, 0f))
                 val sh = RenderEffect.createOffsetEffect(0f, 6f / 40f * F, RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(m), RenderEffect.createBlurEffect(r, r, Shader.TileMode.DECAL)))
-                RenderEffect.createBlendModeEffect(sh, RenderEffect.createOffsetEffect(0f, 0f), BlendMode.SRC_OVER).asComposeRenderEffect()
+                val halo = if (icy) {
+                    val blue = ColorMatrix(floatArrayOf(
+                        0f, 0f, 0f, 0f, 110f, 0f, 0f, 0f, 0f, 175f,
+                        0f, 0f, 0f, 0f, 255f, 0f, 0f, 0f, .48f, 0f))
+                    val wide = RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(blue),
+                        RenderEffect.createBlurEffect(.35f * F, .35f * F, Shader.TileMode.DECAL))
+                    RenderEffect.createBlendModeEffect(sh, wide, BlendMode.SRC_OVER)
+                } else sh
+                RenderEffect.createBlendModeEffect(halo, RenderEffect.createOffsetEffect(0f, 0f), BlendMode.SRC_OVER).asComposeRenderEffect()
             } else RenderEffect.createBlurEffect(q / 2f, q / 2f, Shader.TileMode.DECAL).asComposeRenderEffect()
         }
     }
@@ -1124,7 +1162,8 @@ class LyricsRenderer {
         if (!laidOut) { layoutAll(); tops(now()) }
         val t = now()
         val la = leaveA.value(t) * calmFade(t)
-        val pad = ceil(F * .7f).toInt()
+        val defaultPad = ceil(F * .7f).toInt()
+        val icyMaterial = io.github.bozkow.vibevisualizer.engine.Winter.icyLyrics() && !S.low && !quiet()
         val baseY = if (isStatic) (if (bleedTop > 0f) 12 * dens else H * .09f) - stScroll else if (gliding) lyG.value(t) else lyY.value(t)
         val st = isStatic
         drawnY = bleedTop.roundToInt() + baseY.roundToInt()
@@ -1139,12 +1178,13 @@ class LyricsRenderer {
         val heldTop = held?.let { baseY + it.top + it.fy.value(t) + it.pin.value(t) + (if (clipRow) pinRowTop else 0f) } ?: 0f
         val heldBot = held?.let { heldTop + (if (clipRow) pinRowH else it.h) } ?: 0f
         for (d in lv) {
+            val pad = if (icyMaterial && d.a && !d.dots) ceil(F * 1.15f).toInt() else defaultPad
             d.shown = false
             val above = slide; if (d.dots) slide += d.dotOff.value(t)
             val op0 = if (st) 1f else d.opacity.value(t)
             val enterK = if (enterAt > 0 && !st) { val delay = min(abs(d.i - enterFrom), 12) * 45.0; Ease.eOut(((t - enterAt - delay) / 700).coerceIn(0.0, 1.0)).toFloat() } else 1f
             var op = op0 * la * (if (t - enterAt < 1300) enterK else 1f)
-            val fy = if (st) 0f else d.fy.value(t) + (if (lyFree) 0f else d.pin.value(t)); val fx = if (st) 0f else d.fx.value(t)
+            val fy = if (st) 0f else d.fy.value(t) + (if (S.xFocus && !lyFree) d.focusSlot.value(t) else 0f) + (if (lyFree) 0f else d.pin.value(t)); val fx = if (st) 0f else d.fx.value(t)
             if (held != null && d !== held) {   // under the held line: gone over most of a line's height as it slides in under it
                 val yt = baseY + d.top + above + fy
                 if (yt < heldBot && yt + d.h > heldTop) op *= ((yt - heldBot) / (F * .8f) + 1f).coerceIn(0f, 1f)
@@ -1173,7 +1213,8 @@ class LyricsRenderer {
             val sc = if (tapK < 1f && !S.low && !S.calm) .97f + .03f * Ease.easeOut(tapK.toDouble()).toFloat() else 1f
             layer.scaleX = sc; layer.scaleY = sc
             layer.pivotOffset = androidx.compose.ui.geometry.Offset(if (d.opp) pad + avail else pad.toFloat(), h / 2f)
-            val fx2 = effect(blurPx, d.a && activeLyricShadow(d.l, posNow, lines.getOrNull(d.i + 1)?.t) && !S.low && !st && !hush); if (layer.renderEffect !== fx2) layer.renderEffect = fx2
+            val shadow = d.a && activeLyricShadow(d.l, posNow, lines.getOrNull(d.i + 1)?.t) && !S.low && !st && !hush
+            val fx2 = effect(blurPx, shadow, shadow && io.github.bozkow.vibevisualizer.engine.Winter.icyLyrics()); if (layer.renderEffect !== fx2) layer.renderEffect = fx2
             if (d === held && clipRow) {   // too tall to go whole: only its row being sung
                 val top = bleedTop + heldTop - F * .15f
                 ds.clipRect(-W, top, 2 * W + bleedLeft * 2, top + pinRowH + F * .3f) { drawLayer(layer) }
@@ -1308,7 +1349,7 @@ class LyricsRenderer {
                             else -> .5f
                         } * subA)
                     }
-                    if (icy) tpp.setShadowLayer(fs * .14f, 0f, 0f, (white(.65f * subA) and -0x1000000) or 0xA6E5FF)
+                    if (icy) tpp.setShadowLayer(fs * .14f, 0f, 0f, (white(.5f * subA) and -0x1000000) or 0xF0F7FF)
                     c.save(); c.translate(if (d.opp) W - padL - padR - sl.width else 0f, ry); sl.draw(c); c.restore()   // the other singer: at the right edge
                 }
             }
@@ -1336,8 +1377,15 @@ class LyricsRenderer {
         }
         if (glowO > .5) p.setShadowLayer(max(.5f, (glowR / 40 * F * .87).toFloat()), 0f, 0f, winterGlow(min(1.0, glowO / 100) * alpha))
         // Winter is a material on the sung text, not just a tint on the optional held-word glow.
-        if (icy) p.setShadowLayer(max(fs * .14f, (glowR / 40 * F * .87).toFloat()), 0f, 0f,
-            (white(max(.65, min(1.0, glowO / 100)) * alpha) and -0x1000000) or 0xA6E5FF)
+        if (icy) {
+            val lit = when {
+                slm != null -> ((slm + 50) / 150).coerceIn(0.0, 1.0)
+                grad != null -> ((grad + 20) / 120).coerceIn(0.0, 1.0)
+                else -> 1.0
+            }
+            p.setShadowLayer(max(fs * .14f, (glowR / 40 * F * .87).toFloat()), 0f, 0f,
+                (white(max(.5 * lit, min(1.0, glowO / 100)) * alpha) and -0x1000000) or 0xF0F7FF)
+        }
         c.drawText(text, x, base, p)
         c.restore()
     }
