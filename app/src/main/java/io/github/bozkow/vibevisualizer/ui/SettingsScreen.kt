@@ -1039,7 +1039,7 @@ private fun PhoneLinks() {
 
 @Composable
 private fun AppUpdates() {
-    LaunchedEffect(Unit) { if (Updates.appStat == "Not checked yet.") Updates.checkApp(false) }
+    LaunchedEffect(Unit) { if (Updates.appStat == "Not checked yet." || Updates.downloadPending) Updates.checkApp(false) }
     Column {
         Text(Updates.appStat, fontSize = 13.5.sp, color = Color.White)
         if (Updates.downloading) LinearProgressIndicator({ Updates.progress }, Modifier.fillMaxWidth().padding(vertical = 8.dp))
@@ -1047,6 +1047,7 @@ private fun AppUpdates() {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
             VTonalButton(onClick = { Updates.checkApp(true) }) { SettingsButtonLabel("Check for updates") }
             Updates.latest?.let { r -> VButton(onClick = { Updates.install(r) }, enabled = !Updates.downloading) { SettingsButtonLabel("Update now") } }
+            if (Updates.downloadPending) VTonalButton(onClick = {}, enabled = false) { SettingsButtonLabel("Preparing download") }
         }
         Hint("Update now downloads the new version from GitHub and installs it over this one; your settings and saved lyrics stay. The first time, Android asks you to allow it; after that, updates install by themselves.")
         if (Updates.notes.isNotEmpty()) {

@@ -36,6 +36,7 @@ object Updates {
 
     var appStat by mutableStateOf("Not checked yet."); private set
     var latest by mutableStateOf<AppRel?>(null); private set
+    var downloadPending by mutableStateOf(false); private set
     var notes by mutableStateOf<List<Note>>(emptyList()); private set
     var downloading by mutableStateOf(false); private set
     var progress by mutableFloatStateOf(0f); private set
@@ -76,26 +77,35 @@ object Updates {
             try {
                 // newest by version, not by when it was published: a release whose build finished later (0.36.1 after
                 // 0.36.2) was taken for the newest, and the real newest was never offered
-                val rels = (fromApi() ?: ready(fromFeed())).sortedWith { a, b -> verCmp(b.tag.removePrefix("android-v"), a.tag.removePrefix("android-v")) }
+                val rels = (fromApi(manual) ?: ready(fromFeed())).sortedWith { a, b -> verCmp(b.tag.removePrefix("android-v"), a.tag.removePrefix("android-v")) }
                 notes = rels.take(10).map { it.note }
                 val newest = rels.firstOrNull()
                 if (newest == null) { appStat = "Version ${BuildConfig.VERSION_NAME} · no app releases on GitHub yet."; return@launch }
                 val v = newest.tag.removePrefix("android-v")
-                val rel = AppRel(v, newest.tag, newest.apk, newest.note)
                 val newer = verCmp(v, mine) > 0
-                latest = if (newer && rel.apk.isNotEmpty()) rel else null
-                appStat = "Version ${BuildConfig.VERSION_NAME}" + if (newer) " · new version $v${if (rel.note.beta) " beta" else ""} is out" else " · you have the newest version"
+                val apk = if (newer) resolveDownload(newest.tag, newest.apk) { url ->
+                    Net.fetch(url, "github", "HEAD", noCache = true).ok
+                } else null
+                val rel = AppRel(v, newest.tag, apk.orEmpty(), newest.note)
+                latest = if (newer && apk != null) rel else null
+                downloadPending = newer && apk == null
+                appStat = "Version ${BuildConfig.VERSION_NAME}" + when {
+                    downloadPending -> " · version $v is published; its download is still being prepared. Check again shortly."
+                    newer -> " · new version $v${if (rel.note.beta) " beta" else ""} is ready to install"
+                    else -> " · you have the newest version"
+                }
                 // Check for updates pressed, and there's nothing newer: say so
                 if (manual && !newer) E.toast("You have the newest version (${BuildConfig.VERSION_NAME})", "ok")
                 if (newer && rel.apk.isNotEmpty() && (manual || prefs.getString("skip", "") != rel.tag) && E.settingsPage != "help")
                     E.snack(E.Snack("Version $v is available", "ok", E.Act("Update") { install(rel) }, long = true, onDismiss = { prefs.edit().putString("skip", rel.tag).apply() }))
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
             } catch (e: Exception) { appStat = "Couldn’t check for updates: " + e.message; if (manual) E.toast("Couldn’t check for updates", "warn") }
         }
     }
 
     /** From GitHub's API; null when it's out of requests for now (the feed answers then). */
-    private suspend fun fromApi(): List<Rel>? {
-        val r = runCatching { Net.fetch("https://api.github.com/repos/$REPO/releases?per_page=50", "github") }.getOrNull() ?: return null
+    private suspend fun fromApi(manual: Boolean): List<Rel>? {
+        val r = runCatching { Net.fetch("https://api.github.com/repos/$REPO/releases?per_page=50", "github", noCache = manual) }.getOrNull() ?: return null
         if (r.code == 403 || r.code == 429) {
             limitUntil = r.header("X-RateLimit-Reset")?.toLongOrNull()?.times(1000) ?: 0L
             return null
@@ -107,6 +117,16 @@ object Updates {
             .filter { !it.optString("name").contains("out of support", ignoreCase = true) }
             .sortedByDescending { it.optString("published_at") }
             .map { o -> Rel(o.optString("tag_name"), o.optJSONArray("assets")?.let { as_ -> (0 until as_.length()).map { as_.getJSONObject(it) }.firstOrNull { it.optString("name").endsWith(".apk") }?.optString("browser_download_url") } ?: "", note(o)) }
+    }
+
+    /** Asset metadata can lag publication. Probe only the expected APK URL, without another API request. */
+    internal suspend fun resolveDownload(tag: String, asset: String, probe: suspend (String) -> Boolean): String? {
+        if (asset.isNotBlank()) return asset
+        if (!Regex("android-v[0-9]+\\.[0-9]+\\.[0-9]+").matches(tag)) return null
+        val url = "https://github.com/$REPO/releases/download/$tag/vibe-visualizer-android.apk"
+        return try { url.takeIf { probe(it) } }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { null }
     }
 
     private var limitUntil = 0L   // when GitHub's API answers this connection again

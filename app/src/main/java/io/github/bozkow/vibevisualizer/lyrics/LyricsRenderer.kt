@@ -1097,8 +1097,8 @@ class LyricsRenderer {
         val key = q * 2 + if (shadow) 1 else 0
         return shadowCache.getOrPut(key) {
             if (shadow) {
-                // drop-shadow(0 6px 16px rgba(0,0,0,.35)): a soft dark halo under the line being sung
-                val r = 16f / 40f * F * .5f; val m = ColorMatrix(floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, .35f, 0f))
+                // A soft dark shadow beneath the sung text; held-word glow remains inside the line.
+                val r = .22f * F; val m = ColorMatrix(floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, .55f, 0f))
                 val sh = RenderEffect.createOffsetEffect(0f, 6f / 40f * F, RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(m), RenderEffect.createBlurEffect(r, r, Shader.TileMode.DECAL)))
                 RenderEffect.createBlendModeEffect(sh, RenderEffect.createOffsetEffect(0f, 0f), BlendMode.SRC_OVER).asComposeRenderEffect()
             } else RenderEffect.createBlurEffect(q / 2f, q / 2f, Shader.TileMode.DECAL).asComposeRenderEffect()
@@ -1173,7 +1173,7 @@ class LyricsRenderer {
             val sc = if (tapK < 1f && !S.low && !S.calm) .97f + .03f * Ease.easeOut(tapK.toDouble()).toFloat() else 1f
             layer.scaleX = sc; layer.scaleY = sc
             layer.pivotOffset = androidx.compose.ui.geometry.Offset(if (d.opp) pad + avail else pad.toFloat(), h / 2f)
-            val fx2 = effect(blurPx, d.a && !S.low && !st && !hush); if (layer.renderEffect !== fx2) layer.renderEffect = fx2
+            val fx2 = effect(blurPx, d.a && activeLyricShadow(d.l, posNow, lines.getOrNull(d.i + 1)?.t) && !S.low && !st && !hush); if (layer.renderEffect !== fx2) layer.renderEffect = fx2
             if (d === held && clipRow) {   // too tall to go whole: only its row being sung
                 val top = bleedTop + heldTop - F * .15f
                 ds.clipRect(-W, top, 2 * W + bleedLeft * 2, top + pinRowH + F * .3f) { drawLayer(layer) }
@@ -1288,7 +1288,7 @@ class LyricsRenderer {
                 if (sl != null && tpp != null) {
                     tpp.clearShadowLayer(); tpp.shader = null
                     when {
-                        st -> { tpp.color = white(1f); tpp.setShadowLayer(.2f * fs, 0f, .05f * fs, 0x55000000) }
+                        st -> { tpp.color = white(1f) }
                         active && r.kind == 0 && r.oneTs == null -> {   // line-synced: top-to-bottom fill
                             val g = d.lineGrad; val y0 = -.35f * fs; val y1 = r.h + .35f * fs; val hh = y1 - y0
                             tpp.color = white(1f)

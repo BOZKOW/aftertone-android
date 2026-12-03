@@ -52,4 +52,26 @@ animate&lt;/li&gt;
         val sorted = tags.sortedWith { a, b -> Updates.verCmp(b.removePrefix("android-v"), a.removePrefix("android-v")) }
         assertEquals(listOf("android-v0.36.2", "android-v0.36.1", "android-v0.36.0", "android-v0.35.10", "android-v0.35.9"), sorted)
     }
+    @Test fun publishedReleaseWithMissingAssetMetadataStillOffersUploadedApk() = kotlinx.coroutines.runBlocking {
+        var probed = ""
+        val url = Updates.resolveDownload("android-v0.66.5", "") { probed = it; true }
+        assertEquals("https://github.com/BOZKOW/vibe-visualizer-android/releases/download/android-v0.66.5/vibe-visualizer-android.apk", url)
+        assertEquals(url, probed)
+    }
+    @Test fun publishingOrUnreachableApkIsNotOfferedAsReady() = kotlinx.coroutines.runBlocking {
+        assertEquals(null, Updates.resolveDownload("android-v0.66.5", "") { false })
+        assertEquals(null, Updates.resolveDownload("android-v0.66.5", "") { throw java.io.IOException("offline") })
+        assertEquals(null, Updates.resolveDownload("android-vbad/path", "") { error("must not probe") })
+    }
+    @Test fun listedAssetDoesNotSpendAnotherRequest() = kotlinx.coroutines.runBlocking {
+        val asset = "https://github.com/example/releases/download/tag/app.apk"
+        assertEquals(asset, Updates.resolveDownload("android-v0.66.5", asset) { error("unnecessary probe") })
+    }
+    @Test fun cancelledReadinessCheckStaysCancelled() = kotlinx.coroutines.runBlocking {
+        var cancelled = false
+        try { Updates.resolveDownload("android-v0.66.5", "") { throw kotlinx.coroutines.CancellationException("closed") } }
+        catch (_: kotlinx.coroutines.CancellationException) { cancelled = true }
+        assertTrue(cancelled)
+    }
+
 }

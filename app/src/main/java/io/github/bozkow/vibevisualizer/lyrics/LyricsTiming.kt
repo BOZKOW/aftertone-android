@@ -193,3 +193,11 @@ fun checkPace(r: LyricsResult, dur: Double): Double {
     if (src == null && last != null && last.t!! > dur - .5) src = last.t!! + max(2.0, dur * .03)   // a line after the end can't be right
     return if (src != null && kotlin.math.abs(src - dur) / dur < .12) src / dur else 1.0
 }
+
+/** Early activation prepares layout, but the dark shadow belongs only to actual singing. */
+internal fun activeLyricShadow(line: Line, position: Double, nextStart: Double?): Boolean {
+    if (line.dots) return false
+    val start = line.t ?: return false
+    val end = lineEnd(line) ?: nextStart
+    return position >= start && (end == null || position < end)
+}

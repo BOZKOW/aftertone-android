@@ -1,7 +1,5 @@
-Vibe Visualizer for Android 0.66.5 (beta). Android 12 or newer; it installs over earlier versions.
+Vibe Visualizer for Android 0.66.6 (beta). Android 12 or newer; it installs over earlier versions.
 
-- Restore the previous lyric appearance while retaining the animated held-word glow.
-- Load credit avatars ahead of background searches, share duplicate downloads, and request smaller profile images without reducing artwork quality.
-- Add a stronger Liquid Glass tint at the existing rendering resolution, and give seven-button islands more room and larger symbols. Raise the revealed controls to leave more room above the island.
-- Restyle winter Settings cards and adapt Spicy Lyrics’ fine edge frost to the album cover, keeping its centre clear.
-- Make bottom sheets full width with rounded top corners and no outline.
+- Restore the update action when GitHub’s cached release metadata is missing an APK that is already uploaded.
+- Clearly show when a release’s download is still being prepared. Manual checks refresh release metadata, and reopening Help checks pending downloads again.
+- Add a soft dark shadow beneath sung lyrics only. Upcoming, finished and untimed lines stay shadow-free; held-word glow is preserved.
