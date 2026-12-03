@@ -19,7 +19,7 @@ The older web and desktop projects live in [BOZKOW/vibe-visualizer](https://gith
 - Winter effects have an icy glow on their Settings glass. Local bass hits produce a faster, visible snowfall response; remote playback without local audio uses steady snow.
 - Opening and closing credits preserves hidden playback controls. Typing in Settings and reports no longer activates player shortcuts. Existing scrolling fades and linked contributor details remain.
 
-Spicy’s private winter-song catalog is not integrated, at the owner’s request. Winter classification keeps the existing title/album matching. Android recovery cannot recover metadata or control a remote device after Spotify exposes no usable session; opening Spotify restores its native connection when available.
+Winter-song detection uses title and album matching; Spicy’s private winter catalog is not available. Android recovery cannot recover metadata or control a remote device after Spotify exposes no usable session; opening Spotify restores its native connection when available.
 
 ## Install
 

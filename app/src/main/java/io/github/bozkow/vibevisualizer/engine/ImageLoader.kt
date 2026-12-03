@@ -11,6 +11,8 @@ import io.github.bozkow.vibevisualizer.core.Vibe
 import java.nio.ByteBuffer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.withLock
 
 /** Cover art, artist photos, avatars: downloaded once (OkHttp's disk cache), decoded small enough for the screen. */
 object Images {
@@ -63,6 +65,39 @@ object Images {
         }.getOrNull()
     }
 
+    private val avatarData = object : LruCache<String, ByteArray>(8 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: ByteArray) = value.size
+    }
+    private val avatarFlights = mutableMapOf<String, kotlinx.coroutines.Deferred<ByteArray?>>()
+    private val avatarGuard = kotlinx.coroutines.sync.Mutex()
+
+    /** Share in-flight downloads between compact credits and the details sheet. */
+    private suspend fun avatarBytes(url: String): ByteArray? {
+        avatarData.get(url)?.let { return it }
+        val task = avatarGuard.withLock {
+            avatarFlights.getOrPut(url) {
+                Vibe.scope.async(Dispatchers.IO) {
+                    try {
+                        kotlinx.coroutines.withTimeoutOrNull(12_000) {
+                            avatarData.get(url) ?: Net.fetch(url, "avatar").takeIf { it.ok }?.body?.also { avatarData.put(url, it) }
+                        }
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { null }
+                    finally { avatarGuard.withLock { avatarFlights.remove(url) } }
+                }
+            }
+        }
+        return task.await()
+    }
+
+    fun cachedAvatar(url: String, max: Int): Bitmap? = mem.get("${avatarUrl(url, false)}@$max")
+    suspend fun loadAvatar(url: String, max: Int): Bitmap? {
+        cachedAvatar(url, max)?.let { return it }
+        val address = avatarUrl(url, false)
+        val bytes = avatarBytes(address) ?: return null
+        return decode(bytes, max)?.also { mem.put("$address@$max", it) }
+    }
+
     private val moving = LruCache<String, AnimatedImageDrawable>(4)   // each keeps its file in memory: at most two show at once
     private val stills = LruCache<String, Boolean>(64)                // looked at, and they don't move
 
@@ -74,11 +109,10 @@ object Images {
         val key = "$url@$max"
         moving.get(key)?.let { return it }
         if (stills.get(key) != null) return null
-        val r = try { Net.fetch(movingUrl(url)) } catch (e: Exception) { return null }
-        if (!r.ok) return null
+        val bytes = avatarBytes(avatarUrl(url, true)) ?: return null
         val d = withContext(Dispatchers.Default) {
             runCatching {
-                ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(r.body))) { dec, info, _ ->
+                ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { dec, info, _ ->
                     val w = info.size.width; val h = info.size.height; val big = maxOf(w, h)
                     if (big > max) dec.setTargetSize((w * max / big).coerceAtLeast(1), (h * max / big).coerceAtLeast(1))
                 } as? AnimatedImageDrawable
@@ -96,4 +130,14 @@ object Images {
 fun movingUrl(url: String): String {
     val m = Regex("""^(https://cdn\.discordapp\.com/.*/a_[^/?]+)\.(?:png|jpe?g|webp)(\?.*)?$""").find(url) ?: return url
     return m.groupValues[1] + ".gif" + m.groupValues[2]
+}
+
+/** Request thumbnail-sized Discord avatars; keep signatures/parameters on every other host untouched. */
+internal fun avatarUrl(url: String, animated: Boolean): String {
+    val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return url
+    if (uri.scheme != "https" || uri.host != "cdn.discordapp.com" || !uri.path.contains("/avatars/")) return url
+    val path = if (!animated && uri.path.substringAfterLast('/').startsWith("a_"))
+        uri.path.substringBeforeLast('.') + ".png" else if (animated) java.net.URI(movingUrl(url)).path else uri.path
+    val query = uri.rawQuery.orEmpty().split('&').filter { it.isNotEmpty() && it.substringBefore('=') != "size" }
+    return "https://cdn.discordapp.com" + path + "?" + (query + "size=128").joinToString("&")
 }

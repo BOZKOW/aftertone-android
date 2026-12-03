@@ -106,7 +106,7 @@ object Net {
     private val gateLock = Any()
     private val requestGate = RequestGate(120, 60_000)
     private val hostGates = java.util.concurrent.ConcurrentHashMap<String, RequestGate>()
-    fun allowanceInfo(): String = "${requestGate.count(SystemClock.elapsedRealtime())}/120 requests in last minute; 40 reserved for preferred lyrics and Canvas"
+    fun allowanceInfo(): String = "${requestGate.count(SystemClock.elapsedRealtime())}/120 requests in last minute; 40 protected from fallback searches; avatars leave 20 for preferred lyrics and Canvas"
     private suspend fun pace(url: String, priority: RequestPriority) {
         val host = java.net.URI(url).host ?: throw NetError("Invalid request address")
         val gate = hostGates.getOrPut(host) { RequestGate(30, 10_000) }

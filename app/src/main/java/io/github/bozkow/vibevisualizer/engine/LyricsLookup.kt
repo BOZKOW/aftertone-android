@@ -938,7 +938,7 @@ object Lyr {
         "song changes: " + (when (E.src) { "spotify" -> Spotify.paceNote(); "media" -> "follows " + io.github.bozkow.vibevisualizer.media.MediaApps.appName() + " (" + io.github.bozkow.vibevisualizer.media.MediaApps.pkg + ")"; else -> "—" }),
         "camera cutout: " + io.github.bozkow.vibevisualizer.ui.cutoutNote(E.activity?.window?.decorView),
         "screen: " + (E.activity?.display?.let { d -> "${d.refreshRate.toInt()} Hz now · modes " + d.supportedModes.map { it.refreshRate.toInt() }.distinct().sorted().joinToString(", ") } ?: "?") + (if (E.ambient) " · Ambient mode" else ""),
-        "service timings: " + listOf("spicy", "canvas", "lrclib", "netease").mapNotNull { name -> Net.stats[name]?.let { "$name HTTP ${it.status ?: "?"} ${it.ms ?: "?"}ms (${((wall() - it.at) / 1000).coerceAtLeast(0)}s ago)" } }.joinToString("; "),
+        "service timings: " + listOf("spicy", "canvas", "avatar", "lrclib", "netease").mapNotNull { name -> Net.stats[name]?.let { "$name HTTP ${it.status ?: "?"} ${it.ms ?: "?"}ms (${((wall() - it.at) / 1000).coerceAtLeast(0)}s ago)" } }.joinToString("; "),
         "network allowance: " + Net.allowanceInfo(),
         "last lookup: " + (lookupLog.joinToString("; ") { it.p + " " + it.st + (it.ms?.let { m -> " ${m}ms" } ?: "") }.ifEmpty { "—" }),
         "sources: " + S.str("lprov"),

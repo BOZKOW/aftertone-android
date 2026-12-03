@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import io.github.bozkow.vibevisualizer.core.S
@@ -50,26 +51,64 @@ internal fun WinterSnow() {
     }
 }
 
-/** A static edge treatment inside CoverArt's rounded clip; never a full-screen frosting layer. */
+/** Spicy Lyrics' seeded edge frost, adapted to the cover rather than the screen (AGPL-3.0).
+ * Geometry is cached at the displayed size; the artwork beneath it stays sharp and untouched. */
+internal fun Modifier.winterEdgeFrost(leftOnly: Boolean = false): Modifier = this.drawWithCache {
+    val reach = minOf(size.width, size.height) * .1f
+    val random = Random(0x5eed)
+    val branches = androidx.compose.ui.graphics.Path()
+    val grains = androidx.compose.ui.graphics.Path()
+    fun point(): Pair<Offset, Float> {
+        val depth = reach * random.nextFloat().pow(3)
+        val along = random.nextFloat()
+        return when (if (leftOnly) 2 else random.nextInt(4)) {
+            0 -> Offset(along * size.width, depth) to (Math.PI.toFloat() / 2)
+            1 -> Offset(along * size.width, size.height - depth) to (-Math.PI.toFloat() / 2)
+            2 -> Offset(depth, along * size.height) to 0f
+            else -> Offset(size.width - depth, along * size.height) to Math.PI.toFloat()
+        }
+    }
+    fun branch(p: Offset, angle: Float, length: Float, level: Int) {
+        val end = p + Offset(kotlin.math.cos(angle) * length, kotlin.math.sin(angle) * length)
+        branches.moveTo(p.x, p.y); branches.lineTo(end.x, end.y)
+        if (level == 0) return
+        val forks = random.nextInt(2, 5)
+        for (i in 1..forks) {
+            val t = i.toFloat() / (forks + 1)
+            val at = p + (end - p) * t
+            val sub = length * (.45f - .25f * t)
+            branch(at, angle + Math.PI.toFloat() / 3, sub, level - 1)
+            branch(at, angle - Math.PI.toFloat() / 3, sub, level - 1)
+        }
+    }
+    val perimeter = if (leftOnly) size.height / density else (size.width + size.height) * 2 / density
+    repeat((perimeter / 1000 * 22).toInt().coerceIn(5, 48)) {
+        val (p, angle) = point()
+        branch(p, angle + (random.nextFloat() - .5f) * 1.6f, reach * (.12f + random.nextFloat() * .28f), 2)
+    }
+    repeat((perimeter * 1.6f).toInt().coerceIn(60, 1600)) {
+        val (p, _) = point()
+        val r = (.4f + random.nextFloat() * .9f) * density
+        grains.addRect(androidx.compose.ui.geometry.Rect(p.x, p.y, p.x + r, p.y + r))
+    }
+    val ice = Color(0x1AE1EEFF)
+    val corners = listOf(Offset.Zero, Offset(size.width, 0f), Offset(0f, size.height), Offset(size.width, size.height))
+    onDrawWithContent {
+        drawContent()
+        drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(ice, Color.Transparent), endX = reach))
+        if (!leftOnly) {
+            drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, ice), startX = size.width - reach, endX = size.width))
+            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(ice, Color.Transparent), endY = reach))
+            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, ice), startY = size.height - reach, endY = size.height))
+            for (p in corners) drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x1FEBF4FF), Color.Transparent), p, reach))
+        }
+        drawPath(branches, Color(0x28EBF4FF), style = androidx.compose.ui.graphics.drawscope.Stroke(.6f * density, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        drawPath(grains, Color(0x27F0F7FF))
+    }
+}
+
 @Composable
 internal fun WinterCoverFrost() {
     if (!Winter.snow() || !S.b("winterFrost") || S.low || E.ambient) return
-    val crystals = remember { val random=Random(2512); FloatArray(240) { random.nextFloat() } }
-    Canvas(Modifier.fillMaxSize()) {
-        val ice = Color(0x55D8F3FF)
-        val clear = Color.Transparent
-        val edge = minOf(size.width,size.height)*.075f
-        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(ice,clear),endY=edge))
-        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(clear,ice),startY=size.height-edge,endY=size.height))
-        drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(ice,clear),endX=edge))
-        drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(clear,ice),startX=size.width-edge,endX=size.width))
-        for (i in 0 until 60) {
-            val along=crystals[i*4];val depth=crystals[i*4+1]*edge*.7f
-            val point=when(i%4) { 0->Offset(along*size.width,depth);1->Offset(size.width-depth,along*size.height);2->Offset(along*size.width,size.height-depth);else->Offset(depth,along*size.height) }
-            val radius=(1f+crystals[i*4+2]*2)*density*(minOf(size.width,size.height)/(160f*density)).coerceIn(.18f,1f)
-            drawCircle(Color.White.copy(alpha=.1f+crystals[i*4+3]*.18f),radius,point)
-            drawLine(Color(0x44E8F8FF),point-Offset(radius*2,0f),point+Offset(radius*2,0f),density*.6f)
-            drawLine(Color(0x44E8F8FF),point-Offset(0f,radius*2),point+Offset(0f,radius*2),density*.6f)
-        }
-    }
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().winterEdgeFrost())
 }

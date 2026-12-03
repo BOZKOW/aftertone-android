@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
 import io.github.bozkow.vibevisualizer.core.Defaults
 import io.github.bozkow.vibevisualizer.core.S
 import io.github.bozkow.vibevisualizer.engine.E
@@ -71,6 +72,20 @@ class DebugReceiver : BroadcastReceiver() {
                     E.onMediaMeta()
                     android.util.Log.i("VV-art-recovery", "missing artwork restored=" + (io.github.bozkow.vibevisualizer.engine.Visuals.cover === native))
                 } else android.util.Log.i("VV-art-recovery", "No native artwork available for probe")
+            }
+            if (i.hasExtra("polishPrefs")) android.util.Log.i("VV-polish", listOf("xLiquid", "winterMode", "winterWhen").joinToString { it + "=" + S[it] })
+            i.getStringExtra("avatarProbe")?.let { url ->
+                io.github.bozkow.vibevisualizer.core.Vibe.scope.launch {
+                    val start = android.os.SystemClock.elapsedRealtime()
+                    val pair = kotlinx.coroutines.coroutineScope {
+                        val one = async { io.github.bozkow.vibevisualizer.engine.Images.loadAvatar(url, 96) }
+                        val two = async { io.github.bozkow.vibevisualizer.engine.Images.loadAvatar(url, 96) }
+                        one.await() to two.await()
+                    }
+                    android.util.Log.i("VV-avatar", "concurrent stills=" + (pair.first != null && pair.second != null) + " ms=" + (android.os.SystemClock.elapsedRealtime()-start))
+                    val moving = io.github.bozkow.vibevisualizer.engine.Images.loadMoving(url, 96)
+                    android.util.Log.i("VV-avatar", "animation=" + (moving != null))
+                }
             }
             if (i.hasExtra("debugInfo")) android.util.Log.i("VV-dbg", Lyr.debugInfo())
             i.getStringExtra("canvasLocal")?.let { u ->

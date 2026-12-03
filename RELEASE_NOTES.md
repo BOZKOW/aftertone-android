@@ -1,4 +1,7 @@
-Vibe Visualizer for Android 0.66.4 (beta). Android 12 or newer; it installs over earlier versions.
+Vibe Visualizer for Android 0.66.5 (beta). Android 12 or newer; it installs over earlier versions.
 
-- Protect preferred-source lyrics and Canvas from fallback-source traffic as well as artwork discovery and preloading.
-- Keep the existing total and per-host request limits. Debug details identify which services have reserved capacity.
+- Restore the previous lyric appearance while retaining the animated held-word glow.
+- Load credit avatars ahead of background searches, share duplicate downloads, and request smaller profile images without reducing artwork quality.
+- Add a stronger Liquid Glass tint at the existing rendering resolution, and give seven-button islands more room and larger symbols. Raise the revealed controls to leave more room above the island.
+- Restyle winter Settings cards and adapt Spicy Lyrics’ fine edge frost to the album cover, keeping its centre clear.
+- Make bottom sheets full width with rounded top corners and no outline.

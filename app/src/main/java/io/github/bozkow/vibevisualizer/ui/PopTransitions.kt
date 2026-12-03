@@ -146,10 +146,10 @@ fun <T : Any> PopSheet(key: T?, onDismiss: () -> Unit, color: Color, glass: Bool
             Box(Modifier.fillMaxSize().animateEnterExit(enter = fadeIn(tween(220)), exit = fadeOut(tween(220))).background(Color.Black.copy(alpha = .38f))
                 .clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss))
             Column(Modifier.align(Alignment.BottomCenter).animateEnterExit(enter = popIn(o, .12f), exit = popOut(o, .12f)).then(popClip(64.dp))
-                .widthIn(max = 640.dp).fillMaxWidth().heightIn(max = maxH).graphicsLayer { translationY = drag.value }
+                .fillMaxWidth().heightIn(max = maxH).graphicsLayer { translationY = drag.value }
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(color)
-                // frosted glass, as everything in the Glass design: the light edge along its top
-                .then(if (glass) Modifier.then(androidx.compose.ui.Modifier.drawGlassBody(.3f, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))).border(1.dp, GlassRim, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) else Modifier)
+                // One borderless sheet, rounded only at the top and reaching the screen edges.
+                .then(if (glass) Modifier.then(androidx.compose.ui.Modifier.drawGlassBody(.3f, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))) else Modifier)
                 .clickable(remember { MutableInteractionSource() }, null) {}) {   // taps on the sheet stay on it
                 // the handle: pull it down to close
                 Box(Modifier.fillMaxWidth().height(28.dp).draggable(rememberDraggableState { dy -> scope.launch { drag.snapTo((drag.value + dy).coerceAtLeast(0f)) } }, Orientation.Vertical,

@@ -104,9 +104,9 @@ val GlassRimFaint: Brush = Brush.verticalGradient(0f to Color.White.copy(alpha =
 /** The glass's body: [shade] so white words read, the cover's colour, the sheen; [k] how much of it (an island coming in).
  *  The colour is read as it's drawn, so a new song's tints the glass without anything being laid out again. */
 fun androidx.compose.ui.graphics.drawscope.DrawScope.glassBody(shade: Float = .16f, k: Float = 1f) {
-    // Liquid glass: a slight neutral dark tint, no colour wash, and restrained light/shadow at its edges.
+    // A stronger neutral material tint preserves detail and refraction without another blur or smaller texture.
     if (liquidOn()) {
-        drawRect(Color.Black.copy(alpha = .18f * k))
+        drawRect(Color.Black.copy(alpha = .32f * k))
         val e = minOf(size.height * .22f, 14.dp.toPx())
         drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = .1f * k), 1f to Color.Transparent, endY = e), size = androidx.compose.ui.geometry.Size(size.width, e))
         drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = .1f * k), startY = size.height - e, endY = size.height),

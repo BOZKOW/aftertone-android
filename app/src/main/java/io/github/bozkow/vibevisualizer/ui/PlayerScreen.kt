@@ -319,7 +319,7 @@ private fun LyricsWithLyrics() {
             Column(Modifier.padding(horizontal = 24.dp)) { SongInfo(big = false, lyrics = true, name = false, restCover = rest) }
             AnimatedVisibility(!hidden, enter = expandVertically(expandFrom = Alignment.Top, clip = false) + fadeIn(), exit = shrinkVertically(shrinkTowards = Alignment.Top, clip = false) + fadeOut()) {
                 // (higher above the gesture bar: the owner found them too low)
-                Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 18.dp)) { Transport(big = false, mid = true); BottomBar(big = false, mid = true, lyricsToggles = true) }
+                Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp)) { Transport(big = false, mid = true); BottomBar(big = false, mid = true, lyricsToggles = true) }
             }
             Spacer(Modifier.height(hiddenGap))
         }
@@ -1253,17 +1253,19 @@ private val LocalBarCapsule = androidx.compose.runtime.staticCompositionLocalOf 
  *  always last (Settings → Player screen → Buttons under the controls). */
 @Composable
 private fun BottomBar(big: Boolean = true, mid: Boolean = false, lyricsToggles: Boolean = false) {
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = if (big) 6.dp else 2.dp, bottom = 4.dp)) {
     val picks = (1..4).map { i -> S.str("aBar$i").let { k -> when (k) { "lyrics" -> "bars"; "viz" -> "timing"; else -> k } } }
     val first = if (!lyricsToggles) emptyList() else listOfNotNull("tr".takeIf { Lyr.needTr && "tr" !in picks }, "rom".takeIf { Lyr.needRom && "rom" !in picks })
     val count = picks.size + first.size + 1
-    val d = minOf(48.dp, (maxWidth - 4.dp * (count - 1)) / (count + .22f), (maxHeight / 1.22f).coerceAtLeast(0.dp))
-    val inset = d * .11f
-    val gap = ((maxWidth - d * count - inset * 2) / (count - 1)).coerceIn(4.dp, 10.dp)
+    BoxWithConstraints(Modifier.fillMaxWidth().then(if (count > 5 && lyricsToggles) Modifier.bleedX(16.dp) else Modifier)
+        .padding(top = if (E.wide) 6.dp else 16.dp, bottom = if (E.wide) 4.dp else 12.dp)) {
+    val inset = 6.dp
+    val gap = if (count > 5) 0.dp else 6.dp
+    val d = minOf(48.dp, (maxWidth - inset * 2 - gap * (count - 1)) / count,
+        (maxHeight - 16.dp).coerceAtLeast(0.dp))
     val shape = RoundedCornerShape(50)
     androidx.compose.runtime.CompositionLocalProvider(LocalBarCapsule provides true) {
     Row(Modifier.align(Alignment.Center).clip(shape).liquidFrost(radius = d / 2 + inset).drawBehind { glassBody(0f) }
-        .border(1.dp, GlassRim, shape).padding(inset), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+        .border(1.dp, GlassRim, shape).padding(horizontal = inset, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
         for (k in first + picks) BarButton(k, d)
         BarIcon(Icons.Rounded.Settings, "Settings", false, d) { E.openSettings() }
     }
@@ -1333,8 +1335,8 @@ private fun BarIcon(icon: ImageVector?, desc: String, on: Boolean, d: Dp = 54.dp
         .then(if (grouped) Modifier else Modifier.border(1.dp, GlassRim, CircleShape))
         .quickClick(src, enabled, androidx.compose.material3.ripple(), onHold = onLongClick?.let { h -> { E.haptic(); h() } }) { E.haptic(); onClick() }
         .semantics { contentDescription = desc; selected = on }, contentAlignment = Alignment.Center) {
-        if (icon != null) Icon(icon, null, Modifier.size(d * (if (grouped) 23f / 48f else .42f)), tint = fg)
-        else Text(text ?: "", fontSize = (d.value * .3f).sp, fontWeight = FontWeight.Bold, color = fg)
+        if (icon != null) Icon(icon, null, Modifier.size(if (grouped) minOf(24.dp, d * .55f) else d * .42f), tint = fg)
+        else Text(text ?: "", fontSize = (if (grouped) 17f else d.value * .3f).sp, fontWeight = FontWeight.Bold, color = fg)
     }
 }
 

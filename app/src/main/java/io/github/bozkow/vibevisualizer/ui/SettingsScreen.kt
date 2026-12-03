@@ -1317,8 +1317,9 @@ private fun OtherAppsStatus() {
 }
 
 /** Icy light within the winter section's existing glass; gradients only, no extra blur or animation. */
-private fun Modifier.winterSettingsGlow(shape: Shape, rim: Boolean = true): Modifier = this.drawWithCache {
-    val glow = Brush.radialGradient(listOf(Color(0x386FCFFF), Color(0x106BC4FF), Color.Transparent),
-        center = androidx.compose.ui.geometry.Offset(size.width * .15f, 0f), radius = size.width.coerceAtLeast(1f) * .85f)
+private fun Modifier.winterSettingsGlow(shape: Shape, rim: Boolean = true): Modifier = this.clip(shape).drawWithCache {
+    val glow = Brush.radialGradient(listOf(Color(0x526EAFFF), Color(0x146EAFFF), Color.Transparent),
+        center = androidx.compose.ui.geometry.Offset(0f, size.height * .5f), radius = maxOf(size.width, size.height) * .8f)
     onDrawBehind { drawRect(glow) }
-}.then(if (rim) Modifier.border(1.dp, Brush.linearGradient(listOf(Color(0xBBDCF7FF), Color(0x397AC9F2), Color(0x8879CAE8))), shape) else Modifier)
+}.winterEdgeFrost(leftOnly = true).then(if (rim) Modifier.border(1.dp,
+    Brush.verticalGradient(listOf(Color(0x3DAAD2FF), Color(0x2EF0F7FF), Color(0x226EAFFF))), shape) else Modifier)

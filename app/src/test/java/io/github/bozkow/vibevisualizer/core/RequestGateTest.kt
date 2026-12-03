@@ -57,6 +57,15 @@ class RequestGateTest {
         repeat(10) { assertEquals(0L, gate.waitMs(0, reserve = RequestPriority.PRIMARY.hostReserve)) }
         assertEquals(10_000L, gate.waitMs(0))
     }
+    @Test fun visibleAvatarsLoadAfterFallbackSaturationWithoutSpendingLastPrimarySlots() {
+        val gate = RequestGate(120, 60_000)
+        repeat(80) { assertEquals(0L, gate.waitMs(0, reserve = RequestPriority.FALLBACK.globalReserve)) }
+        val avatar = RequestPriority.select(false, false, "avatar")
+        repeat(20) { assertEquals(0L, gate.waitMs(0, reserve = avatar.globalReserve)) }
+        assertEquals(60_000L, gate.waitMs(0, reserve = avatar.globalReserve))
+        repeat(20) { assertEquals(0L, gate.waitMs(0, reserve = RequestPriority.PRIMARY.globalReserve)) }
+        assertEquals(60_000L, gate.waitMs(0))
+    }
     @Test fun longIdleResetsWindow() {
         val gate = RequestGate(1, 1000)
         assertEquals(0L, gate.waitMs(0))
