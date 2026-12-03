@@ -56,7 +56,7 @@ Updates install from inside the app: *Settings → Help & about → Update now*.
 - **The player**: the song at the top, the lyrics, the bars and the controls on one screen; held sideways, the lyrics
   get the right side. Picture-in-picture, a home screen widget, Ambient mode (an always-on display while music plays),
   Spotify Canvas, Apple Music's animated covers (free, no account or key), Up next in a song's last 30 seconds, and
-  frosted glass throughout (clear Liquid Glass as an experiment). Canvas stays sharp without lyrics and in landscape; portrait uses
+  frosted glass and Liquid Glass styles throughout. Canvas stays sharp without lyrics and in landscape; portrait uses
   the background’s blur intensity while lyrics are shown.
 - **Buttons you pick**: choose what goes under the controls, including one tap to add a lyrics file or play songs from
   your phone.
@@ -120,22 +120,10 @@ The lyrics font option "Spicy Lyrics" uses [Inter](https://rsms.me/inter/) by Ra
 License 1.1). Japanese romanization uses [kuromoji](https://github.com/atilika/kuromoji) (Apache 2.0); Chinese uses
 the dictionaries of [pinyin](https://github.com/hotoo/pinyin) 4.0.0 by 闲耘 (MIT).
 
+The optional dance artwork is fetched from [Guyutongxue’s project](https://github.com/guyutongxue/shigure-ui-dance-css), which credits [ががめ](https://x.com/utsugame) for the original animation and illustration. The artwork and its CSS are not bundled in the APK.
+
 ## License
 
 Vibe Visualizer for Android is free software, licensed under the [GNU Affero General Public License v3.0](LICENSE)
 (AGPL-3.0), because it includes code ported from Spicy Lyrics and Spicy Lyrics Mobile. The app links to its source
 code under *Settings → Help & about*.
-
-### Dancing visualizer experiment
-
-Settings → Experiments → Dancing visualizer adds Shigure Ui beside the bars in the right-hand landscape corner.
-BPM comes from [ReccoBeats](https://reccobeats.com/docs/documentation/introduction), using the exact Spotify ID or ISRC first, otherwise a strict title/artist/duration match. No API key, server or audio capture is required. Only identifiers or title text are sent; local audio files are never uploaded. ReccoBeats supplies its own audio analysis; its catalog metadata originates from Spotify. Results are cached for seven days, with rate-limit backoff. When catalog tempo is unavailable, the dancer slides offscreen and the bars and credits expand into her space. A matching BPM brings her back.
-The figure stays just inside the bottom-right screen edge, including while lyrics show. Low performance/reduced motion disable it; playback pause and Settings stop its motion.
-The full animations (about 6 MB together) are fetched only after opt-in from [Guyutongxue’s project](https://github.com/guyutongxue/shigure-ui-dance-css),
-which credits [ががめ](https://x.com/utsugame) for the original animation/illustration. No copy of that artwork or its CSS is bundled in the APK.
-
-The Dancing visualizer experiment also offers saved ½×, 1× and 2× speed corrections for the current song. The title and artist identify the saved correction, including the full recording-version title.
-
-The part selector appears directly below the enabled Dancing visualizer toggle. All plays the complete first and second parts in order. Native playback uses prebuilt blended joins and cached frames, including the return to the beginning. Preparing the full animations happens once in the background and is cached on the phone. Follow audio beats adds a small movement from actual captured audio hits, while catalog BPM controls animation speed.
-
-Dance speed Auto follows the catalog BPM without guessing a faster subdivision. Explicit ½×, 1× and 2× corrections are saved per song. Catalog values can still differ from the beat you perceive.
