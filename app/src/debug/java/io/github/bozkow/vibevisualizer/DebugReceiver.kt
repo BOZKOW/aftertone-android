@@ -64,6 +64,14 @@ class DebugReceiver : BroadcastReceiver() {
                     android.util.Log.i("VV-tempo", "Catalog lookup: $id BPM=$bpm")
                 }
             }
+            if (i.hasExtra("artworkRecovery")) {
+                val native = io.github.bozkow.vibevisualizer.media.MediaApps.cover()
+                if (E.src == "media" && native != null) {
+                    io.github.bozkow.vibevisualizer.engine.Visuals.setCover(null)
+                    E.onMediaMeta()
+                    android.util.Log.i("VV-art-recovery", "missing artwork restored=" + (io.github.bozkow.vibevisualizer.engine.Visuals.cover === native))
+                } else android.util.Log.i("VV-art-recovery", "No native artwork available for probe")
+            }
             if (i.hasExtra("debugInfo")) android.util.Log.i("VV-dbg", Lyr.debugInfo())
             i.getStringExtra("canvasLocal")?.let { u ->
                 if (u == "off") { CreditsPreview.stopCanvas(); io.github.bozkow.vibevisualizer.engine.CanvasVideo.clear(false) }

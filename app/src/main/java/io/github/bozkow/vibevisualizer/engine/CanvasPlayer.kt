@@ -49,13 +49,29 @@ object CanvasVideo {
     var cvlive by mutableStateOf(false); private set     // the blurred Canvas behind everything
     private var view: WeakReference<TextureView>? = null
     private var revealAt = 0.0
+    private var lookupJob: Job? = null
+    private var requested: Pair<SongMeta, Int>? = null
+    private var playbackRetries = 0
 
     private val listener = object : Player.Listener {
         override fun onRenderedFirstFrame() { ready = true; revealAt = now(); applyMode(); syncPlay(); lookAtColors() }
         override fun onPlayerError(error: PlaybackException) { if (url != null) {
             android.util.Log.w("VV-canvas", "can't play: ${error.errorCodeName}")
-            spicyId?.let { id -> Vibe.scope.launch { SpicyCanvas.forget(id) } }   // remembered, but gone: looked up again next time
+            val failedId = spicyId
+            val request = requested
             clear(false)
+            if (failedId != null) {
+                val retry = request != null && request.second == E.coverTok && playbackRetries == 0
+                if (retry) playbackRetries++
+                Vibe.scope.launch {
+                    SpicyCanvas.forget(failedId)
+                    if (request != null) ahead.remove(aheadKey(request.first))
+                    if (retry && request != null) {
+                        delay(750)
+                        if (request.second == E.coverTok && url == null) lookup(request.first, request.second)
+                    }
+                }
+            }
         } }
     }
 
@@ -100,8 +116,9 @@ object CanvasVideo {
         if (!keepLayout) cvmode = false
     }
 
-    private fun set(u: String) {
+    private fun set(u: String, sourceId: String? = null) {
         clear(true)
+        spicyId = sourceId
         url = u; active = true
         ensure().apply { setMediaItem(MediaItem.fromUri(u)); prepare() }
     }
@@ -109,10 +126,22 @@ object CanvasVideo {
     fun setLocal(u: Uri) = set(u.toString())
 
     fun lookup(m: SongMeta, tok: Int) {
-        Vibe.scope.launch {
+        val previous = requested
+        val same = previous?.second == tok && previous.first.id == m.id
+        if (same && lookupJob?.isActive == true) return
+        lookupJob?.cancel()
+        if (!same) playbackRetries = 0
+        requested = m to tok
+        lookupJob = Vibe.scope.launch {
             look(m, tok)
             if (tok == E.coverTok && url == null) cvmode = false   // this song has no Canvas: animate back
         }
+    }
+
+    /** A reopened screen may have no video after an offline lookup or a failed/expired stream. */
+    fun recover(m: SongMeta, tok: Int) {
+        if (url == null && S.canvasOn && tok == E.coverTok) lookup(m, tok)
+        else syncPlay()
     }
 
     private fun aheadKey(m: SongMeta) = m.id.ifEmpty { (m.artist + "|" + m.title).lowercase() }
@@ -121,11 +150,11 @@ object CanvasVideo {
      *  changes in quick succession only look up the one you stop on. */
     private suspend fun look(m: SongMeta, tok: Int) {
         if (!S.canvasOn || tok != E.coverTok) return
-        ahead.remove(aheadKey(m))?.let { (v, spicy) -> set(v); if (spicy) spicyId = m.id; return }
+        ahead.remove(aheadKey(m))?.let { (v, spicy) -> set(v, if (spicy) m.id else null); return }
         val quick = wall() - askAt < 1200; askAt = wall()
         if (quick) { delay(650); if (tok != E.coverTok) return }
         val f = find(m) { tok != E.coverTok } ?: return
-        if (tok == E.coverTok && f.first.isNotEmpty()) { set(f.first); if (f.second) spicyId = m.id }
+        if (tok == E.coverTok && f.first.isNotEmpty()) { set(f.first, if (f.second) m.id else null) }
     }
 
     /** The next song's Canvas, found ahead and its video downloaded, so it plays the moment the song starts. */

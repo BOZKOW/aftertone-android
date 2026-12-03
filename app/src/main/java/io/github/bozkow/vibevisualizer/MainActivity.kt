@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
 
         // the Spotify app's link let go when the app was last closed: ask Android to bind it again
         if (SpotifyApp.hasAccess(this)) runCatching { android.service.notification.NotificationListenerService.requestRebind(android.content.ComponentName(this, io.github.bozkow.vibevisualizer.spotify.SessionListener::class.java)) }
-        if (savedInstanceState == null) { first(); io.github.bozkow.vibevisualizer.engine.Crashes.tell() }
+        if (!processStarted) { processStarted = true; first(); io.github.bozkow.vibevisualizer.engine.Crashes.tell() }
         // Low performance mode: no animations at all. Every one of Compose's, in one place, as Android's own "remove animations"
         readAndroidAnim()
         val motion = object : androidx.compose.ui.MotionDurationScale {
@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
     /** The first start of the app's process: the engine's first steps. */
     private fun first() {
         Vibe.settings.onChange = { E.onSetting(it) }
-        Visuals.setCover(null)
+        if (Visuals.cover == null) Visuals.setCover(null)
         Audio.setupBands()
         Ping.loop()
         Lyr.refreshCounts()
@@ -263,5 +263,5 @@ class MainActivity : ComponentActivity() {
         if (isFinishing && !isChangingConfigurations) E.quit()   // closed (Recents, or the small window dismissed): everything ends
     }
 
-    companion object { private const val PIP_ACTION = "io.github.bozkow.vibevisualizer.PIP" }
+    companion object { private var processStarted = false; private const val PIP_ACTION = "io.github.bozkow.vibevisualizer.PIP" }
 }

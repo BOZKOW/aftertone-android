@@ -1,5 +1,5 @@
-Vibe Visualizer for Android 0.66.2 (beta). Android 12 or newer; it installs over earlier versions.
+Vibe Visualizer for Android 0.66.3 (beta). Android 12 or newer; it installs over earlier versions.
 
-- Refresh first-run setup around music visualization, other Android music apps and optional community lyrics through the shared HTTPS service.
-- Explain source priorities, timing adjustments, local audio permissions, remote-playback limits, Canvas, artwork and current player shortcuts.
-- Add guidance for display modes and troubleshooting; remove outdated menu and exact-timing instructions.
+- Give the active lyric line a soft white glow alongside the existing held-word glow.
+- Reuse the cached line effect without adding another blur pass. Low performance mode and the pause under Settings remain respected.
+- Preserve media artwork when reopening the player, restore missing native artwork, and retry a failed Canvas stream once with a fresh lookup. Reopening also retries unavailable Canvas lookups.

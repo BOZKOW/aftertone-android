@@ -1097,9 +1097,16 @@ class LyricsRenderer {
         val key = q * 2 + if (shadow) 1 else 0
         return shadowCache.getOrPut(key) {
             if (shadow) {
-                // drop-shadow(0 6px 16px rgba(0,0,0,.35)): a soft dark halo under the line being sung
-                val r = 16f / 40f * F * .5f; val m = ColorMatrix(floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, .35f, 0f))
-                val sh = RenderEffect.createOffsetEffect(0f, 6f / 40f * F, RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(m), RenderEffect.createBlurEffect(r, r, Shader.TileMode.DECAL)))
+                // A centred white halo on the active line; reuse its existing blur pass and cached effect.
+                // Held words keep their stronger spring-driven glow inside this layer.
+                val r = .2f * F
+                val m = ColorMatrix(floatArrayOf(
+                    0f, 0f, 0f, 0f, 255f,
+                    0f, 0f, 0f, 0f, 255f,
+                    0f, 0f, 0f, 0f, 255f,
+                    0f, 0f, 0f, .3f, 0f,
+                ))
+                val sh = RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(m), RenderEffect.createBlurEffect(r, r, Shader.TileMode.DECAL))
                 RenderEffect.createBlendModeEffect(sh, RenderEffect.createOffsetEffect(0f, 0f), BlendMode.SRC_OVER).asComposeRenderEffect()
             } else RenderEffect.createBlurEffect(q / 2f, q / 2f, Shader.TileMode.DECAL).asComposeRenderEffect()
         }

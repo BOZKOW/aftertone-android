@@ -359,7 +359,7 @@ object E {
         }
         val bm = MediaApps.cover()
         // a new picture for the same song (the real cover after the placeholder) replaces it; the same one again doesn't
-        val news = if (bm != null) picNews(bm) else 0
+        val news = if (bm != null) { if (Visuals.cover == null) 2 else picNews(bm) } else 0
         if (bm != null && news > 0) {
             keepPic(bm)
             mediaArt = setCoverBitmap(bm, "From " + MediaApps.appName(), coverTok, quiet = news == 1) || mediaArt
@@ -946,6 +946,10 @@ object E {
         Audio.applyCapture()
         if (v) {
             SpotifyApp.refresh(Vibe.app); MediaApps.refresh(Vibe.app)
+            if (!dj) {
+                val current = if (src == "media") mediaMeta else if (src == "spotify") Spotify.meta else null
+                current?.takeIf { it.id.isNotEmpty() }?.let { CanvasVideo.recover(it, coverTok) }
+            }
             if (src == "spotify") Spotify.poll()
             Spotify.loginCheck()
             Ping.kick()
