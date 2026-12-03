@@ -1,5 +1,5 @@
-Vibe Visualizer for Android 0.66.1 (beta). Android 12 or newer; it installs over earlier versions.
+Vibe Visualizer for Android 0.66.2 (beta). Android 12 or newer; it installs over earlier versions.
 
-- Reserve network capacity for current-song lyrics and Canvas so preloading and artwork discovery cannot exhaust the whole request allowance.
-- Save lyric deadlines in the local error log with the stage that timed out. Debug details now show request-budget usage and the age of service timings.
-- Restore Spicy outage checks with the hosted service and remove the misleading “server not set” debug label.
+- Refresh first-run setup around music visualization, other Android music apps and optional community lyrics through the shared HTTPS service.
+- Explain source priorities, timing adjustments, local audio permissions, remote-playback limits, Canvas, artwork and current player shortcuts.
+- Add guidance for display modes and troubleshooting; remove outdated menu and exact-timing instructions.

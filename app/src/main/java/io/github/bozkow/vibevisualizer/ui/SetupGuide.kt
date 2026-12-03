@@ -82,7 +82,7 @@ import org.json.JSONObject
 @Composable
 fun SetupWizard() {
     var useFile by remember { mutableStateOf(true) }
-    var useSp by remember { mutableStateOf(Vibe.cfg.spotId.isNotEmpty() || true) }
+    var useSp by remember { mutableStateOf(true) }
     // (no Spotify login step since 0.57.0: the Spotify app is followed through Android, with notification access in "sound")
     val steps = listOf("welcome", "server") + listOf("lyrics", "sound", "finish")
     var i by remember { mutableIntStateOf(0) }
@@ -143,7 +143,7 @@ fun SetupWizard() {
 private fun Welcome(f: Boolean, s: Boolean, setF: (Boolean) -> Unit, setS: (Boolean) -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) { AppLogo(80.dp, Modifier.padding(top = 20.dp)) }
     H("Welcome to Vibe Visualizer")
-    P("A quick setup to get you going. Pick what you want to use; you can change anything later in Settings.")
+    P("Your music, brought to life with audio-reactive bars, moving backgrounds and album artwork. Add synced lyrics if you want them. No account or personal server needed.")
     @Composable fun opt(on: Boolean, t: String, d: String, set: (Boolean) -> Unit) {
         Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).choiceCard(on, RoundedCornerShape(20.dp), .06f).clickable { set(!on) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { Text(t, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White); Text(d, fontSize = 13.sp, color = Color.White.copy(alpha = .7f)) }
@@ -151,45 +151,46 @@ private fun Welcome(f: Boolean, s: Boolean, setF: (Boolean) -> Unit, setS: (Bool
         }
     }
     opt(f, "Your own audio files", "MP3, FLAC, WAV and more, with cover art and synced lyrics. They keep playing in the background.", setF)
-    opt(s, "Spotify", "Follow what you’re playing on Spotify, with its cover, Canvas and lyrics.", setS)
+    opt(s, "Music apps", "Follow Spotify and other Android music apps through their player controls. Spotify tracks can also show Canvas.", setS)
 }
 
 @Composable
 private fun ServerStep() {
-    H("Community lyrics")
+    H("Optional community lyrics")
+    P("Music visualization works without this step. Enable Spicy Lyrics through our shared HTTPS service with a quick browser verification. No login or API key needed; you can also do this later.")
     HostedSettings()
 }
 
 @Composable
 private fun LyricsStep() {
     H("Lyrics sources")
-    P("Vibe Visualizer tries these in order and uses the first that has the song. Change the order or switch sources off in Settings → Lyrics.")
-    val h = Ping.health
+    P("Your source order sets the preference. A slow source does not have to hold back another answer, and better word timing can replace it. Choose sources and optional source merging in Settings → Lyrics.")
     Step(1, "Spicy Lyrics: enable community lyrics in Server & connection. No account or personal server is needed.", ok = io.github.bozkow.vibevisualizer.core.HostedBackend.ready())
-    Step(3, "LRCLIB and NetEase Cloud Music: no setup. AMLL TTML DB too. You can also add your own .lrc or .ttml files.", ok = true)
-    Step(4, "Translation and romanization: the あa and translate buttons at the top of the lyrics (they appear when a song needs them). Pick the language in Settings → Translation.", ok = true)
-    Step(5, "Timing: the lyrics follow Spotify closely (exactly, with the Spotify app on this phone). ⋮ → Lyrics timing moves them earlier or later.", ok = true)
+    Step(2, "LRCLIB and NetEase Cloud Music: no setup. AMLL TTML DB too. You can also add your own .lrc or .ttml files.", ok = true)
+    Step(3, "Translation and romanization: extra buttons appear when available. Choose your language and service in Settings → Translation.", ok = true)
+    Step(4, "Timing follows Android’s player position, including pause and seek. Adjust a song, music app or audio output in Settings → Lyrics timing.", ok = true)
 }
 
 @Composable
 private fun SoundStep() {
     H("Sound for the bars")
-    P("The bars react to sound. Your own files work straight away. For Spotify, the phone can listen to what it plays.")
+    P("Bass, mids and treble react independently to local audio. Your own files work straight away; music apps need the permissions below. Audio is not uploaded.")
     val perm = remember { mutableStateOf(Audio.permitted()) }
-    Step(1, "Phone sound: everything this phone plays, the Spotify app included. Android asks for microphone access, which is only how apps may read the sound’s spectrum; nothing is recorded.", ok = perm.value) {
+    Step(1, "Phone audio: allow microphone permission so Android’s Visualizer can provide the spectrum. Availability depends on the music app and device. Microphone input is a separate choice in Settings → Visualizer.", ok = perm.value) {
         if (!perm.value) VTonalButton(onClick = { Perms.mic { ok -> perm.value = ok; if (ok) S.set("aCap", "phone") } }, Modifier.padding(top = 6.dp)) { Text("Allow") }
     }
     val acc = SpotifyApp.access.value
-    Step(2, "Exact timing and controls from the Spotify app on this phone (no Premium needed for play, pause, skip and seek): allow notification access. No notification is read; it only lets the app see the Spotify app’s player.", ok = acc) {
+    Step(2, "Song detection, playback timing and controls: allow notification access to discover Android media sessions from Spotify and other music apps. Vibe Visualizer does not read notification contents. Available controls depend on the music app.", ok = acc) {
         if (!acc) VTonalButton(onClick = { Perms.notificationAccess() }, Modifier.padding(top = 6.dp)) { Text("Open notification access") }
     }
+    P("Playing on another device? The bars stay off without local audio. Lyrics, timing and controls can continue while Spotify exposes a usable Android session; otherwise open Spotify to reconnect.")
     LaunchedEffect(Unit) { SpotifyApp.refresh(Vibe.app) }
 }
 
 @Composable
 private fun FinishStep() {
     H("You’re all set")
-    P("Last couple of preferences.")
+    P("Choose a few preferences. Everything remains available in Settings.")
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { Text("The bars", fontWeight = FontWeight.Bold, color = Color.White); Text("A strip of bars moving with the music, under the lyrics and the cover.", fontSize = 13.sp, color = Color.White.copy(alpha = .65f)) }
         VSwitch(S.view == "both", { S.set("view", if (it) "both" else "lyrics") })
@@ -201,11 +202,13 @@ private fun FinishStep() {
         }
     }
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) { Text("Low performance mode", fontWeight = FontWeight.Bold, color = Color.White); Text("Turns off blur and glow effects. Useful on older phones.", fontSize = 13.sp, color = Color.White.copy(alpha = .65f)) }
+        Column(Modifier.weight(1f)) { Text("Low performance mode", fontWeight = FontWeight.Bold, color = Color.White); Text("Disables blur and interface animations while keeping the bars, video and lyric word fill.", fontSize = 13.sp, color = Color.White.copy(alpha = .65f)) }
         VSwitch(S.low, { S.set("low", it) })
     }
     Text("Good to know", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(top = 16.dp))
-    Hint("Lyrics and Visualizer are buttons under the player · tap a lyric line to jump there · swipe the lyrics to look around · tap the screen to bring the controls back · ⋮ has translation, timing and the rest.")
+    Hint("Tap the screen to show playback controls. Customize four shortcuts beside Settings in the bottom island. Tap a lyric line to seek, or scroll to look around.")
+    Hint("Spotify Canvas and animated album artwork are available when a matching video exists. Portrait Canvas softens while lyrics are active and clears during supported lyric breaks; landscape keeps its sharp stage. Adjust these in Settings → Canvas and Player screen.")
+    Hint("Try picture-in-picture, Ambient mode or the home screen widget. Change glass and background styles in Settings. If something fails, Help & about has a local error log, Copy debug info and Report a problem. Service status: status.bozkow.cz.")
 }
 
 @Suppress("unused") private val keepCfg = Config
