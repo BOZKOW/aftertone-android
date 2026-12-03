@@ -79,7 +79,7 @@ object Preload {
             // the nearest first, one song at a time (its lyrics, Canvas and cover together), so the sources aren't asked
             // for five songs at once; what's ready already (saved, or got ready from an earlier song) is skipped quickly
             work?.cancel()
-            work = Vibe.scope.launch {
+            work = Vibe.scope.launch(io.github.bozkow.vibevisualizer.core.SpeculativeRequest) {
                 for (m in ms) coroutineScope {
                     launch { runCatching { Lyr.preload(m) } }
                     launch { runCatching { CanvasVideo.preload(m) } }

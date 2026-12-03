@@ -598,7 +598,16 @@ object Lyr {
      *  lookup up. */
     private suspend fun timed(p: String, m: SongMeta): LyricsResult? {
         var r: LyricsResult? = null
-        withTimeoutOrNull(20_000) { r = fetchFrom(p, m); true } ?: throw Exception("no answer in 20 s")
+        val trace = io.github.bozkow.vibevisualizer.core.LookupRequestTrace()
+        val completed = kotlinx.coroutines.withContext(trace) {
+            withTimeoutOrNull(20_000) { r = fetchFrom(p, m); true }
+        }
+        if (completed == null) {
+            val detail = "no answer in 20 s (${trace.phase})"
+            if (kotlin.coroutines.coroutineContext[io.github.bozkow.vibevisualizer.core.SpeculativeRequest.Key] == null)
+                Reports.report("lookup timeout", "$p: $detail", "lyrics")
+            throw Exception(detail)
+        }
         return r
     }
 
@@ -918,7 +927,7 @@ object Lyr {
         "Vibe Visualizer debug info",
         "app: Android ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
         "device: Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER} ${Build.MODEL}",
-        "server: " + (if (Server.set) "set" else "not set") + " · " + Ping.label,
+        "service: https://vibe.bozkow.cz" + " · " + Ping.label,
         "source: " + E.src + (if (E.src != "none") " · " + (if (E.playing()) "playing" else "paused") else "") + " · view: " + S.view + " · design: " + S.str("aDesign") + (if (S.low) " · low performance" else ""),
         "song: " + (cur?.m?.let { it.artist + " – " + it.title + (Spotify.spId?.let { id -> " ($id)" } ?: "") } ?: "—"),
         "lyrics: " + (if (L.isNotEmpty()) (if (lsync) "synced" else "not synced") + " from " + (PROVS[prov() ?: ""]?.name ?: "?") else "none") + " · offset ${S.loff} ms · this song ${songOffMs} ms · ${Outputs.route.label} ${Outputs.offMs} ms" + (if (Outputs.here(E.src)) "" else " (not playing here)"),
@@ -927,7 +936,8 @@ object Lyr {
         "song changes: " + (when (E.src) { "spotify" -> Spotify.paceNote(); "media" -> "follows " + io.github.bozkow.vibevisualizer.media.MediaApps.appName() + " (" + io.github.bozkow.vibevisualizer.media.MediaApps.pkg + ")"; else -> "—" }),
         "camera cutout: " + io.github.bozkow.vibevisualizer.ui.cutoutNote(E.activity?.window?.decorView),
         "screen: " + (E.activity?.display?.let { d -> "${d.refreshRate.toInt()} Hz now · modes " + d.supportedModes.map { it.refreshRate.toInt() }.distinct().sorted().joinToString(", ") } ?: "?") + (if (E.ambient) " · Ambient mode" else ""),
-        "service timings: " + listOf("spicy", "canvas", "lrclib", "netease").mapNotNull { name -> Net.stats[name]?.let { "$name HTTP ${it.status ?: "?"} ${it.ms ?: "?"}ms" } }.joinToString("; "),
+        "service timings: " + listOf("spicy", "canvas", "lrclib", "netease").mapNotNull { name -> Net.stats[name]?.let { "$name HTTP ${it.status ?: "?"} ${it.ms ?: "?"}ms (${((wall() - it.at) / 1000).coerceAtLeast(0)}s ago)" } }.joinToString("; "),
+        "network allowance: " + Net.allowanceInfo(),
         "last lookup: " + (lookupLog.joinToString("; ") { it.p + " " + it.st + (it.ms?.let { m -> " ${m}ms" } ?: "") }.ifEmpty { "—" }),
         "sources: " + S.str("lprov"),
         "problems: " + E.problems(false).joinToString("; ") { it.t },

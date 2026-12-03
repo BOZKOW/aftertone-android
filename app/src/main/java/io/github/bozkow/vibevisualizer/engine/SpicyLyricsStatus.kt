@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.bozkow.vibevisualizer.core.Net
-import io.github.bozkow.vibevisualizer.core.Server
+import io.github.bozkow.vibevisualizer.core.HostedBackend
 import io.github.bozkow.vibevisualizer.core.Vibe
 import io.github.bozkow.vibevisualizer.core.wall
 import kotlinx.coroutines.launch
@@ -27,8 +27,8 @@ object SpicyStatus {
     var checkedAt by mutableLongStateOf(0L); private set       // 0: not read yet (or couldn't be)
     private var askedAt = 0L
 
-    /** Spicy Lyrics is one of the sources on (it needs your server). */
-    fun used() = Server.set && Lyr.provList().any { it.k == "spicy" && it.on }
+    /** Spicy Lyrics is one of the enabled sources with hosted access. */
+    fun used() = HostedBackend.ready() && Lyr.provList().any { it.k == "spicy" && it.on }
 
     /** Every few frames: read again when it's been 10 minutes. */
     fun tick() {

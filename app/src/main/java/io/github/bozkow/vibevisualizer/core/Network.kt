@@ -37,6 +37,17 @@ class NetError(msg: String, cause: Throwable? = null) : IOException(msg, cause)
 
 data class NetStat(val ms: Long?, val status: Int?, val at: Long)
 
+/** Inherited by speculative queue work so it cannot consume the current song's reserved slots. */
+internal object SpeculativeRequest : kotlin.coroutines.AbstractCoroutineContextElement(Key) {
+    object Key : kotlin.coroutines.CoroutineContext.Key<SpeculativeRequest>
+}
+
+/** Per-lookup state, not the last successful request from another song or a preload. */
+internal class LookupRequestTrace : kotlin.coroutines.AbstractCoroutineContextElement(Key) {
+    companion object Key : kotlin.coroutines.CoroutineContext.Key<LookupRequestTrace>
+    @Volatile var phase = "preparing source"
+}
+
 object Net {
     lateinit var http: OkHttpClient
         private set
@@ -95,13 +106,14 @@ object Net {
     private val gateLock = Any()
     private val requestGate = RequestGate(120, 60_000)
     private val hostGates = java.util.concurrent.ConcurrentHashMap<String, RequestGate>()
-    private suspend fun pace(url: String) {
+    fun allowanceInfo(): String = "${requestGate.count(SystemClock.elapsedRealtime())}/120 requests in last minute; 40 reserved for current-song services"
+    private suspend fun pace(url: String, foreground: Boolean) {
         val host = java.net.URI(url).host ?: throw NetError("Invalid request address")
         val gate = hostGates.getOrPut(host) { RequestGate(30, 10_000) }
         while (true) {
             val wait = synchronized(gateLock) {
                 val now = SystemClock.elapsedRealtime()
-                val remaining = maxOf(requestGate.waitMs(now, false), gate.waitMs(now, false))
+                val remaining = maxOf(requestGate.waitMs(now, false, if (foreground) 0 else 40), gate.waitMs(now, false, if (foreground) 0 else 10))
                 if (remaining == 0L) { requestGate.waitMs(now); gate.waitMs(now) }
                 remaining
             }
@@ -116,8 +128,13 @@ object Net {
     ): Resp {
         val hostedTrace = io.github.bozkow.vibevisualizer.BuildConfig.BUILD_TYPE == "debug" && url.startsWith(HostedBackend.BASE + "/")
         if (hostedTrace) android.util.Log.d("VV-hosted", "request: pacing")
-        pace(url) // applies to provider lookups, artwork/tempo discovery and control HTTP calls
+        val context = kotlin.coroutines.coroutineContext
+        val trace = context[LookupRequestTrace]
+        val foreground = (trace != null || name != null) && context[SpeculativeRequest.Key] == null
+        trace?.phase = "waiting for request allowance"
+        pace(url, foreground) // applies to provider lookups, artwork/tempo discovery and control HTTP calls
         if (hostedTrace) android.util.Log.d("VV-hosted", "request: signing")
+        trace?.phase = "signing request"
         val t0 = SystemClock.elapsedRealtime()
         val rb = when {
             body != null -> body.toRequestBody((contentType ?: "application/octet-stream").toMediaType())
@@ -135,11 +152,14 @@ object Net {
         try {
             // the answer read (and closed) off the main thread, wherever it was asked from: reading an https answer is network work
             return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                trace?.phase = "waiting for HTTP response"
                 http.newCall(req).await().use { r ->
                     if (hostedTrace) android.util.Log.d("VV-hosted", "request: HTTP ${r.code}")
+                    trace?.phase = "reading HTTP ${r.code} body"
                     val bytes = r.body.bytes()
                     val ms = SystemClock.elapsedRealtime() - t0
                     if (name != null) mark(name, ms, r.code)
+                    trace?.phase = "processing HTTP ${r.code} response"
                     Resp(r.code, bytes, r.headers, ms)
                 }
             }

@@ -1,6 +1,5 @@
-Vibe Visualizer for Android 0.66.0 (beta). Android 12 or newer; it installs over earlier versions.
+Vibe Visualizer for Android 0.66.1 (beta). Android 12 or newer; it installs over earlier versions.
 
-- **Spotify recovery:** Keep usable inactive controllers and recover without clearing artwork or restarting lyrics; destroyed sessions freeze the last-known song and offer to reopen Spotify.
-- **Local error log:** Error history stays on the phone, and obsolete helper-server addresses are no longer contacted.
-- **Winter effects:** Icy Settings glass and a faster response to local bass hits; remote playback without captured audio keeps steady snow.
-- **Controls:** Credit details keep hidden playback controls hidden, and typing in Settings or reports no longer triggers player shortcuts.
+- Reserve network capacity for current-song lyrics and Canvas so preloading and artwork discovery cannot exhaust the whole request allowance.
+- Save lyric deadlines in the local error log with the stage that timed out. Debug details now show request-budget usage and the age of service timings.
+- Restore Spicy outage checks with the hosted service and remove the misleading “server not set” debug label.
