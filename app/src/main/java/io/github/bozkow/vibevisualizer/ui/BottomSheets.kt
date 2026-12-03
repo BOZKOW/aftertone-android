@@ -87,7 +87,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Sheets() {
-    val close = { E.sheet = null; Ping.open = false; E.poke() }
+    val close = { E.closeSheet(); Ping.open = false }
     // the sheet pops out of the button that opened it
     PopSheet(E.sheet, close, Color(0xFF0E0E14).copy(alpha = .62f), glass = true) { s ->
         // at rest nothing sits in the fades (the title's top was faded): the room they take, above and below

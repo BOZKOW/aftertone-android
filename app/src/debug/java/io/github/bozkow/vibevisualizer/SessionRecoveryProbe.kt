@@ -19,7 +19,10 @@ import kotlinx.coroutines.launch
 object SessionRecoveryProbe {
     fun run(ctx: Context) = Vibe.scope.launch(Dispatchers.Main) {
         val session = MediaSession(ctx, "Vibe recovery probe")
-        val follower = SessionFollower { it == ctx.packageName }
+        val follower = object : SessionFollower({ it == ctx.packageName }) {
+            override fun preserveAfterLoss(packageName: String) = true
+        }
+        var replacement: MediaSession? = null
         var tracks = 0; var metadata = 0
         follower.onTrack = { tracks++ }; follower.onMeta = { metadata++ }
         fun song(artist: String, art: Bitmap? = null) = MediaMetadata.Builder()
@@ -96,11 +99,42 @@ object SessionRecoveryProbe {
             delay(200)
             check(follower.nextInQueue()?.cover == "https://i.scdn.co/image/fixture-image") { "Spotify image URI was lost" }
             Log.i("VV-queue", "PASS: queue bitmap retained and Spotify artwork URI preserved")
+            var plays=0;var sought=-1L
+            session.setCallback(object : MediaSession.Callback() {
+                override fun onPlay() { plays++ } // no player or audio output exists in this fixture
+                override fun onSeekTo(pos: Long) { sought=pos }
+            })
+            session.isActive=false
+            delay(200);follower.refresh(ctx)
+            check(follower.connected.value && follower.canControl && follower.title.isNotBlank()) { "inactive controller was discarded" }
+            follower.play();follower.seek(2300)
+            delay(200)
+            check(plays==1 && sought==2300L) { "inactive session controls did not reach the native player" }
+            // Playback routing can change without another metadata/state report.
+            session.setPlaybackToRemote(object : android.media.VolumeProvider(android.media.VolumeProvider.VOLUME_CONTROL_ABSOLUTE,100,50) {})
+            session.setPlaybackState(PlaybackState.Builder().setState(PlaybackState.STATE_PLAYING,5000,1f,SystemClock.elapsedRealtime()).build())
+            delay(200)
+            check(!follower.local) { "remote routing callback was ignored" }
+            val held=follower.positionMs()!!
+            val oldCallback=SessionFollower::class.java.getDeclaredField("cb").apply { isAccessible=true }.get(follower) as MediaController.Callback
+            session.release();delay(200)
+            check(follower.recovering && !follower.connected.value && !follower.canControl && !follower.playing) { "destroyed token was still treated as live" }
+            check(follower.title.isNotBlank() && !follower.local) { "last-known song or remote route was lost" }
+            val frozen=follower.positionMs()!!;delay(200)
+            check(frozen>=held && kotlin.math.abs(follower.positionMs()!!-frozen)<1) { "disconnected clock advanced or reset" }
+            Log.i("VV-recovery", "PASS: inactive token retains controls; destroyed token freezes last-known song and remote routing")
+            val restored=MediaSession(ctx,"Vibe restored-token probe");replacement=restored
+            restored.setMetadata(song("Restored"));restored.setPlaybackState(PlaybackState.Builder().setState(PlaybackState.STATE_PAUSED,8000,0f).build())
+            restored.isActive=true;delay(200);follower.refresh(ctx)
+            check(follower.connected.value && !follower.recovering && follower.artist=="Restored") { "replacement token was not attached" }
+            oldCallback.onSessionDestroyed();oldCallback.onMetadataChanged(song("Stale"))
+            check(follower.connected.value && follower.artist=="Restored") { "old-token callback replaced the new song" }
+            Log.i("VV-recovery", "PASS: replacement controller attaches and ignores queued old-token callbacks")
             Log.i("VV-recovery", "PASS: initial song, missed callbacks, artist change, playback state, late artwork, stable track")
         } catch (e: Exception) {
             Log.e("VV-recovery", "FAIL: ${e.message}", e)
         } finally {
-            follower.stop(); session.isActive = false; session.release()
+            follower.stop(); replacement?.release();runCatching { session.isActive = false; session.release() }
         }
     }
 }

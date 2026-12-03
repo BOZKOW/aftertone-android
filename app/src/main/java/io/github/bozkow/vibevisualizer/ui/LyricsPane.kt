@@ -378,7 +378,7 @@ fun CreditsLine(c: Credit, modifier: Modifier = Modifier) {
 @Composable
 private fun CompactCredits(c: Credit, modifier: Modifier = Modifier, right: Boolean = false) {
     val soft = Color.White.copy(alpha = .65f)
-    Column(modifier.fillMaxWidth().clickable { CreditDetail.selected = c; E.openSheet("credits") }, verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = if (right) Alignment.End else Alignment.Start) {
+    Column(modifier.fillMaxWidth().quietTouch().clickable { CreditDetail.selected = c; E.openSheet("credits") }, verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = if (right) Alignment.End else Alignment.Start) {
         if (c.source == "file") {
             Text("From your file: " + c.name, color = soft, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             return@Column

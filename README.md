@@ -14,15 +14,12 @@ The older web and desktop projects live in [BOZKOW/vibe-visualizer](https://gith
 
 ## In this update
 
-- Settings separates background colours, cover artwork, winter effects, player controls and screen behavior. Help & about can copy a troubleshooting snapshot with the current song, music app, lyrics provider and relevant settings; problem reports include the same reviewable snapshot.
-- Five quick-control island buttons include Settings and preserve your first four custom choices. Translation and romanization add buttons when needed.
-- Scrolling writers and contributor credits sit above the portrait timeline. Tap the whole credit line for full details and linked profiles. Avatar downloads retry transient failures and retain a placeholder.
-- Gentler winter frost covers header, enlarged, and upcoming artwork. Focus breaks clear the portrait Canvas, then bring back the blur when singing starts.
-- The connection checker uses the shared service’s health endpoint. Connection settings and service-error details link to [status.bozkow.cz](https://status.bozkow.cz).
-- Canvas bypasses the retired helper route; custom endpoints cannot hold up the public fallback. Successful backend lyrics are cached for one hour, within bounded memory.
-- Android audio capture preserves passage loudness before bounded automatic sensitivity, so quiet and loud sections are not flattened by capture normalization.
+- Spotify controllers stay connected when Android marks their session inactive, so surviving paused and remote sessions keep their metadata, timing and controls. A destroyed session holds its last-known song with a frozen clock and offers to reopen Spotify. No Spotify login is added.
+- Error history is stored locally on the phone, with bounded storage and token redaction. Imported or old personal-helper addresses are no longer contacted; community lyrics continue through the shared HTTPS service.
+- Winter effects have an icy glow on their Settings glass. Local bass hits produce a faster, visible snowfall response; remote playback without local audio uses steady snow.
+- Opening and closing credits preserves hidden playback controls. Typing in Settings and reports no longer activates player shortcuts. Existing scrolling fades and linked contributor details remain.
 
-The shared HTTPS service uses anonymous installation verification; provider keys stay on the server. Full Spotify control after its Android session disappears is not supplied by anonymous lyrics access. Spicy’s desktop winter-catalog API is not exposed by this app: winter-song selection uses its published title-matching rules.
+Spicy’s private winter-song catalog is not integrated, at the owner’s request. Winter classification keeps the existing title/album matching. Android recovery cannot recover metadata or control a remote device after Spotify exposes no usable session; opening Spotify restores its native connection when available.
 
 ## Install
 

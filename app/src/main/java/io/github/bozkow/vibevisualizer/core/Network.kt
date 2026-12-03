@@ -158,9 +158,10 @@ object Net {
     }
 }
 
-/** Legacy helper address for backwards-compatible integrations; community lyrics use HostedBackend. */
+/** Retired helper integration. Old backups may contain its address, but it must never be contacted.
+ * Remaining legacy callers take their existing on-device fallback or skip their unsupported source. */
 object Server {
-    val base: String? get() = if (Vibe.cfg.local) null else Vibe.cfg.server.takeIf { it.isNotEmpty() }
+    val base: String? get() = null
     fun url(path: String): String? = base?.let { it + path }
     val set get() = base != null
 }

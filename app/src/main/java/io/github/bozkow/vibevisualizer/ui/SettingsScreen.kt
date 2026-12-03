@@ -6,6 +6,7 @@ import androidx.compose.foundation.selection.toggleable
 import kotlin.math.roundToInt
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.asPaddingValues
@@ -148,6 +149,8 @@ import io.github.bozkow.vibevisualizer.spotify.Spotify
 import io.github.bozkow.vibevisualizer.spotify.SpotifyApp
 import kotlinx.coroutines.launch
 
+private val LocalWinterGlass = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 object SettingsUi {
     var last = "look"
     /** Settings over the player as a live blurred layer; in Low performance mode they cover it instead. */
@@ -230,7 +233,7 @@ private fun pages(): List<Page> = listOf(
         Item.Ch("winterWhen", "When to snow", listOf("winter" to "Winter songs only", "all" to "All songs", "none" to "No songs")),
         Item.Sub("Snowfall and frost"),
         Item.Sl("winterAmount", "Snow amount", 25, 200, 25),
-        Item.Sw("winterReact", "Music-reactive snow", "Falls faster and blows harder in loud sections; steadier when quiet."),
+        Item.Sw("winterReact", "Music-reactive snow", "Bass hits push the snow; louder local audio increases its speed and wind. Remote playback has no local spectrum and uses steady snowfall."),
         Item.Sw("winterFrost", "Cover frost", "Ice around the cover’s edges while it snows. The rest of the screen stays clear."),
         Item.Sw("winterLyrics", "Frosted lyrics", "An icy glow on winter songs."),
         Item.Sw("winterAlways", "Always show snow", "Allow snow with other background styles and reduced motion. Low performance mode still disables it."),
@@ -339,7 +342,7 @@ private fun pages(): List<Page> = listOf(
     ), sub = "Romanization, translation and the service it uses", group = 1),
     Page("spotify", "Music apps & Spotify", VIcons.spotify, listOf(
         Item.Sub("The Spotify app on this phone"),
-        Item.Txt("Since 0.57.0 everything comes from this phone: the song, where it is, its cover and the controls (shuffle, repeat and the heart too, as the Spotify app gives them) are read from the Spotify app through Android, as from any music app. No Spotify account or Web API. Your server is only asked for what needs it (Spicy Lyrics, Spotify’s own lyrics, your Canvas). Music on another device shows while the Spotify app on this phone shows it."),
+        Item.Txt("Follow Spotify through Android without a separate login. Paused and inactive controllers stay connected while their token works. For music on another device, Spotify must share its playback state with this phone. Reopen Spotify if Android ends its session."),
         Item.Sw("spRevive", "Bring Spotify back if Android closes it", "One UI sometimes closes the Spotify app in the background, mid-song. The app starts its player again (as a headphone button would); if that doesn't work, a notice offers to open Spotify."),
         Item.Custom("notification access") { SessionStatus() },
         Item.Sub("Your music"),
@@ -402,7 +405,7 @@ private fun pages(): List<Page> = listOf(
         Item.Sub("This phone"),
         Item.Custom("Notification access battery app info permissions") { PhoneLinks() },
         Item.Sub("Start over"),
-        Item.Custom("Open setup guide forget this device") { Buttons("Open setup guide" to { E.settingsPage = null; E.wizard = true }, "Forget this device" to { E.ask = E.Ask("Forget this device?", "Deletes everything Vibe Visualizer saved for this phone: settings, the Spotify login, saved lyrics and your lyrics files, here and on your server.",
+        Item.Custom("Open setup guide forget this device") { Buttons("Open setup guide" to { E.settingsPage = null; E.wizard = true }, "Forget this device" to { E.ask = E.Ask("Forget this device?", "Deletes Vibe Visualizer’s settings, saved lyrics and imported lyrics files from this phone.",
             listOf(E.Act("Cancel"), E.Act("Forget", pri = true) { Sync.forget { E.settingsPage = null; E.wizard = true } })) }) },
         Item.Custom("Reset all settings") { Buttons("Reset all settings" to { Vibe.settings.resetAll(); E.toast("Settings reset", "ok") }) },
         Item.Sub("About"),
@@ -495,7 +498,7 @@ private fun SettingsContent(background: Backdrop?) {
                     var headRest by remember { androidx.compose.runtime.mutableIntStateOf(0) }
                     val head = with(androidx.compose.ui.platform.LocalDensity.current) { headRest.toDp() }
                     Box(Modifier.fillMaxSize()) {
-                        ItemsList(pg.items.filterIndexed { i, it -> !(i == 0 && it is Item.Head && pg.items.count { x -> x is Item.Head } == 1) }, edges.backdropSource(under, (short || k > 0f) && !S.low), head, navH, st)
+                        ItemsList(pg.items.filterIndexed { i, it -> !(i == 0 && it is Item.Head && pg.items.count { x -> x is Item.Head } == 1) }, edges.backdropSource(under, (short || k > 0f) && !S.low), head, navH, st, winter = pg.id == "winter")
                         // the page's title row: scrolled, an island too (back and the name, smaller, on frosted glass)
                         // (the notice under it belongs to the header: the list starts under both)
                         Column(Modifier.fillMaxWidth().onSizeChanged { if (headRest == 0 || k < .01f) headRest = it.height }.windowInsetsPadding(topInset)) {
@@ -560,15 +563,19 @@ private fun SearchResults(all: List<Page>, q: String, modifier: Modifier, head: 
     LazyColumn(modifier, state = state ?: rememberLazyListState(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 14.dp, end = 14.dp, top = head + 22.dp, bottom = foot + 40.dp)) {
         hits.forEach { (p, its) ->
             item(key = "h" + p.id) { Box(Modifier.animateItem()) { CardLabel(Item.Sub(p.name)) } }
-            item(key = "c" + p.id) { Box(Modifier.animateItem()) { ItemGroup(its) } }
+            item(key = "c" + p.id) { Box(Modifier.animateItem()) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalWinterGlass provides (p.id == "winter")) { ItemGroup(its) }
+            } }
         }
     }
 }
 
 @Composable
-private fun ItemsList(items: List<Item>, modifier: Modifier, head: Dp = 0.dp, foot: Dp = 0.dp, st: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState()) {
-    LazyColumn(modifier, state = st, contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 14.dp, end = 14.dp, top = head + 22.dp, bottom = foot + 48.dp)) {
-        cardItems(items)
+private fun ItemsList(items: List<Item>, modifier: Modifier, head: Dp = 0.dp, foot: Dp = 0.dp, st: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(), winter: Boolean = false) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalWinterGlass provides winter) {
+        LazyColumn(modifier, state = st, contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 14.dp, end = 14.dp, top = head + 22.dp, bottom = foot + 48.dp)) {
+            cardItems(items)
+        }
     }
 }
 
@@ -1114,7 +1121,7 @@ private fun ErrorLog() {
     var stat by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     Column {
-        Hint("Errors Vibe Visualizer runs into are saved on your server (not sent anywhere else), so they can be looked at and fixed.")
+        Hint("Recent errors are saved only on this phone. Nothing is uploaded automatically. Use Report a problem to share a reviewed troubleshooting snapshot.")
         rows?.let { r -> if (r.isEmpty()) Text("No errors saved.", fontSize = 13.sp, color = Color.White) else r.forEach { (m, w) -> Column(Modifier.padding(vertical = 4.dp)) { Text(m, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White); Text(w, fontSize = 11.5.sp, color = Color.White.copy(alpha = .5f)) } } }
         if (stat.isNotEmpty()) Text(stat, fontSize = 13.sp, color = Color.White)
         Buttons("Show errors" to { stat = "Loading…"; scope.launch { try { rows = Reports.load(); stat = "" } catch (e: Exception) { stat = "Couldn’t load the error log (${e.message})." } } },
@@ -1173,8 +1180,10 @@ private fun GlassBackdrop() {
  *  edge, Android's the brighter tonal surface on the page's darker one. */
 @Composable
 private fun SegGroup(n: Int, row: @Composable (Int) -> Unit) {
+    val winter = LocalWinterGlass.current
     Column(Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(vertical = 6.dp)
-        .glass(RoundedCornerShape(24.dp), lift = false)) {
+        .glass(RoundedCornerShape(24.dp), lift = false)
+        .then(if (winter) Modifier.winterSettingsGlow(RoundedCornerShape(24.dp)) else Modifier)) {
         for (i in 0 until n) {
             if (i > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(1.dp)
                 .background(Color.White.copy(alpha = .07f)))
@@ -1251,7 +1260,9 @@ private fun LazyListScope.cardPages(all: List<Page>, page: String?, wide: Boolea
             Box(Modifier.staggerIn(gi)) { SegGroup(g.size) { i -> val p = g[i]
                 run {
                     val on = wide && (page ?: SettingsUi.last) == p.id
-                    Row(Modifier.fillMaxWidth().background(if (on) Color.White.copy(alpha = .1f) else Color.Transparent).squishClick(segShape(i, g.size), .985f) { E.haptic(); pick(p.id) }
+                    Row(Modifier.fillMaxWidth().background(if (on) Color.White.copy(alpha = .1f) else Color.Transparent)
+                        .then(if (p.id == "winter") Modifier.winterSettingsGlow(segShape(i, g.size), rim = false) else Modifier)
+                        .squishClick(segShape(i, g.size), .985f) { E.haptic(); pick(p.id) }
                         .heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = .1f)), contentAlignment = Alignment.Center) {
                             Icon(p.icon, null, Modifier.size(20.dp), tint = Color.White.copy(alpha = .92f))
@@ -1304,3 +1315,10 @@ private fun OtherAppsStatus() {
         if (S.b("aOtherApps") && !SpotifyApp.access.value) Buttons("Open notification access" to { Perms.notificationAccess() })
     }
 }
+
+/** Icy light within the winter section's existing glass; gradients only, no extra blur or animation. */
+private fun Modifier.winterSettingsGlow(shape: Shape, rim: Boolean = true): Modifier = this.drawWithCache {
+    val glow = Brush.radialGradient(listOf(Color(0x386FCFFF), Color(0x106BC4FF), Color.Transparent),
+        center = androidx.compose.ui.geometry.Offset(size.width * .15f, 0f), radius = size.width.coerceAtLeast(1f) * .85f)
+    onDrawBehind { drawRect(glow) }
+}.then(if (rim) Modifier.border(1.dp, Brush.linearGradient(listOf(Color(0xBBDCF7FF), Color(0x397AC9F2), Color(0x8879CAE8))), shape) else Modifier)

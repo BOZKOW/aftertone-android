@@ -197,6 +197,9 @@ object E {
             if (Ping.serverDown) out.add(Prob(90, "err", "server", "Can’t reach the lyrics service", "Other lyrics sources still work.",
                 Act("Service status") { runCatching { activity?.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(io.github.bozkow.vibevisualizer.core.HostedBackend.STATUS))) } },
                 listOf("Check your Wi-Fi or mobile connection.", "Open Service status below to check for an outage.", "The app retries automatically; your own files and other lyrics sources remain available.")))
+            if (src == "media" && MediaApps.recovering) out.add(Prob(85, "wait", "media-recovery", "Waiting for Spotify", "Last-known song shown; playback timing is paused.",
+                Act("Open Spotify") { SpotifyApp.open(Vibe.app) },
+                listOf("Open Spotify to let it restore its Android controls, then return to Vibe Visualizer.", "The last artwork and lyrics stay visible while the connection recovers.", "For One UI, add Spotify to Battery → Background usage limits → Never sleeping apps.")))
             if (src == "spotify" && !Spotify.connected) out.add(Prob(80, "err", "spotify", "Spotify isn’t connected", "Log in again to follow what you play.", Act("Connect") { spLogin() },
                 listOf("Connect (below) and log in to Spotify.", "Its Client ID is in Settings → Music apps & Spotify.")))
             else if (sp && Spotify.errMsg.isNotEmpty()) out.add(Prob(70, "err", "spotify", "Spotify isn’t answering", Spotify.errMsg.substringBefore(". ").take(90), Act("Try again") { Spotify.poll() },
@@ -254,7 +257,7 @@ object E {
     val mediaVer = androidx.compose.runtime.mutableIntStateOf(0)
     fun onMediaState() {
         mediaVer.intValue++
-        if (src == "media") { updPlay(); CanvasVideo.syncPlay(); if (MediaApps.connected.value.not()) { title = "Nothing playing"; artist = "Play something in a music app"; resetCover(); Lyr.clear("") }; return }
+        if (src == "media") { updPlay(); CanvasVideo.syncPlay(); if (!MediaApps.connected.value && !MediaApps.recovering) { title = "Nothing playing"; artist = "Play something in a music app"; resetCover(); Lyr.clear("") }; return }
         if (!S.b("aOtherApps") || MediaApps.title.isEmpty()) return
         // A paused Android session is still a valid song/controller on a fresh launch.
         // Do not steal an already selected source merely because another app has paused metadata.
@@ -839,7 +842,7 @@ object E {
         if (!uiHidden && can && wall() - activeAt > (S.str("aHideSec").toIntOrNull() ?: 3) * 1000L) uiHidden = true
         // Playback/session reports can briefly pause or disconnect without a touch. They must not reveal the controls.
         // Touch and keyboard actions wake through poke(); opening a screen or disabling auto-hide still reveals them.
-        else if (uiHidden && (S.str("uiHide") == "never" || settingsPage != null || sheet != null || wizard)) uiHidden = false
+        else if (uiHidden && (S.str("uiHide") == "never" || settingsPage != null || sheet != null && sheet != "credits" || wizard)) uiHidden = false
     }
 
     @Suppress("UNUSED_PARAMETER") fun show(s: String) { poke() }   // (one screen: a shortcut or a key just wakes it)
@@ -851,6 +854,11 @@ object E {
 
     /** A sheet over the player (devices, audio): over the lock screen, once you've unlocked. */
     fun openSheet(s: String) = unlocked { sheet = s }
+    fun closeSheet() {
+        val closing = sheet ?: return
+        sheet = null
+        if (closing == "credits") nudge() else poke()
+    }
 
     /** Settings and the menus aren't for whoever picks up a locked phone: over the lock screen they ask to unlock first. */
     private fun unlocked(go: () -> Unit) { unlock?.invoke(go) ?: go() }

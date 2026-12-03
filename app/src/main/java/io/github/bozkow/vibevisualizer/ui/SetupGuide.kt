@@ -78,7 +78,7 @@ import io.github.bozkow.vibevisualizer.spotify.SpotifyApp
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-/** The first-run setup guide: what you want to use, your server, Spotify, lyrics, sound for the bars, a few choices. */
+/** The first-run setup guide: music sources, shared lyrics, sound for the bars, and a few choices. */
 @Composable
 fun SetupWizard() {
     var useFile by remember { mutableStateOf(true) }
@@ -102,7 +102,6 @@ fun SetupWizard() {
                         when (st) {
                             "welcome" -> Welcome(useFile, useSp, { useFile = it }, { useSp = it })
                             "server" -> ServerStep()
-                            "spotify" -> SpotifyStep()
                             "lyrics" -> LyricsStep()
                             "sound" -> SoundStep()
                             else -> FinishStep()
@@ -156,100 +155,9 @@ private fun Welcome(f: Boolean, s: Boolean, setF: (Boolean) -> Unit, setS: (Bool
 }
 
 @Composable
-fun ServerField(onDone: () -> Unit = {}, importPrefs: Boolean = false) {
-    var t by remember { mutableStateOf(Vibe.cfg.server.removePrefix("https://").removePrefix("http://")) }
-    var stat by remember { mutableStateOf("") }
-    var h by remember { mutableStateOf<JSONObject?>(null) }
-    val scope = rememberCoroutineScope()
-    fun test() {
-        Vibe.cfg.saveServer(t)
-        t = Vibe.cfg.server.removePrefix("https://").removePrefix("http://")   // what was saved: the address alone
-        val b = Server.base ?: run { stat = "Enter your server’s address."; return }
-        stat = "Checking your server…"; h = null
-        scope.launch {
-            try {
-                val r = Net.fetch("$b/api/health", noCache = true)
-                h = r.json(); stat = if (r.ok && h != null) "✓ Your server answers." else "Your server answered, but not like Vibe Visualizer (HTTP ${r.code})."
-                // the setup guide on a new phone takes the settings kept on your server; afterwards Test and save only tests
-                // and saves the address (it used to replace all of this phone's settings with the server's)
-                if (r.ok) { if (importPrefs) Sync.importFromServer { Lyr.refreshCounts() } else Lyr.refreshCounts(); Ping.kick(); onDone() }
-            } catch (e: Exception) {
-                stat = "Couldn’t reach the service. Check your connection or https://status.bozkow.cz."
-            }
-        }
-    }
-    // the field shows https:// itself: a pasted address loses its own, so it never reads https://https://
-    OutlinedTextField(t, { t = it.trim().replace(Regex("^https?://", RegexOption.IGNORE_CASE), "") }, Modifier.fillMaxWidth(), label = { Text("Your server") }, placeholder = { Text("vibe.bozkow.cz") }, singleLine = true, prefix = { Text("https://") },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done), keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { test() }))
-    VTonalButton(onClick = { test() }, Modifier.padding(top = 8.dp)) { Text("Test and save") }
-    // the answer under the button, the whole width: an error with its advice is too long to sit beside it
-    if (stat.isNotEmpty()) Text(stat, fontSize = 13.sp, color = Color.White.copy(alpha = .8f), modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
-    h?.let { j ->
-        FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Tag(if (j.optBoolean("spicy_key")) "✓ Spicy Lyrics key found" else "Spicy Lyrics key not set yet", j.optBoolean("spicy_key"))
-            Tag(if (j.optBoolean("logged_in")) "✓ Spotify cookie works" else "Spotify cookie not set (optional)", j.optBoolean("logged_in"))
-            Tag("✓ LRCLIB and NetEase ready", true)
-        }
-    }
-}
-
-@Composable
-fun Tag(t: String, ok: Boolean) {
-    Text(t, Modifier.clip(RoundedCornerShape(50)).background(if (ok) Color(0xFF1ED760).copy(alpha = .18f) else Color.White.copy(alpha = .08f)).padding(horizontal = 12.dp, vertical = 6.dp),
-        fontSize = 12.5.sp, color = if (ok) Color(0xFF8CF2B4) else Color.White.copy(alpha = .75f), fontWeight = FontWeight.SemiBold)
-}
-
-@Composable
 private fun ServerStep() {
     H("Community lyrics")
     HostedSettings()
-}
-
-/** The two ways to run it, as two cards: with your Vibe Visualizer server, or everything on the phone. */
-@Composable
-fun ServerChoice() {
-    val local = Vibe.cfg.local
-    @Composable fun card(on: Boolean, t: String, d: String, pick: () -> Unit) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).choiceCard(on, RoundedCornerShape(20.dp), .06f).clickable { E.haptic(); pick() }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Text(t, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White); Text(d, fontSize = 13.sp, color = Color.White.copy(alpha = .7f)) }
-            RadioButton(on, null)
-        }
-    }
-    card(!local, "With my server", "Your Vibe Visualizer server (the web app's helper) adds Spicy Lyrics, Spotify's own lyrics and Canvas videos, and keeps your settings and error log.") { Vibe.cfg.saveLocal(false); Ping.kick(); Lyr.refreshCounts() }
-    card(local, "Without a server", "Everything runs on this phone: no personal server. A few things need a server and are left out (below).") { Vibe.cfg.saveLocal(true); Lyr.refreshCounts() }
-}
-
-/** What works without a server, and what doesn't. */
-@Composable
-fun WithoutServer() {
-    P("Works on the phone: your files and Spotify (with its Canvas from Spicy Lyrics' Canvas service), other music apps, lyrics from LRCLIB, NetEase, AMLL, Unison, LRCMux, lrc.red, KuGou, QQ Music and Kuwo and your own .lrc and .ttml files, translation and romanization, the bars from this phone's sound, the widget, picture-in-picture, Ambient mode and everything else.")
-    Hint("Needs a server, so it's left out: Spicy Lyrics (its key may only be kept on a server), Spotify's own lyrics (they need a Spotify cookie kept on the server), settings and the error log kept on the server (Back up settings still copies them).")
-}
-
-@Composable
-private fun SpotifyStep() {
-    H("Connect Spotify")
-    P("Vibe Visualizer talks to Spotify through its official Web API, with the free developer app you made for the web app (or a new one: it takes about two minutes).")
-    val redirect = Spotify.redirectUri()
-    var id by remember { mutableStateOf(Vibe.cfg.spotId) }
-    Step(1, "Create an app in the Spotify Developer Dashboard (any name; tick Web API), or open the one you have.") {
-        TextButton(onClick = { openUrl("https://developer.spotify.com/dashboard") }) { Text("Developer Dashboard") }
-    }
-    Step(2, "Make sure this Redirect URI is in the app’s settings (Settings → Edit → Redirect URIs). " + if (Server.set) "It’s your server’s address, the same the web app uses: Spotify comes back to your server’s page, which hands the login to this app." else "It’s this app’s own address: Spotify comes straight back to the app (it can sit next to the web app’s address in the list).") {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(redirect, Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = .08f)).padding(10.dp), fontSize = 13.sp, color = Color.White)
-            IconButton(onClick = { Lyr.copy(redirect); E.copied("Redirect URI") }) { Icon(Icons.Rounded.ContentCopy, "Copy") }
-        }
-    }
-    Step(3, "Paste the Client ID (Settings → Basic Information). No client secret is needed (PKCE).", ok = id.length >= 32) {
-        OutlinedTextField(id, { id = it.trim(); Vibe.cfg.saveSpotId(id) }, Modifier.fillMaxWidth().padding(top = 6.dp), singleLine = true, label = { Text("Client ID") })
-    }
-    Step(4, "Your Spotify account must be listed under the app’s User Management (development mode).")
-    Step(5, "Connect and allow access. Play, pause, skip and seek through the Web API need Spotify Premium; with the Spotify app on this phone they work without it.", ok = Spotify.connected) {
-        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            VButton(onClick = { E.spLogin() }, enabled = !Spotify.connected && id.isNotEmpty()) { Text(if (Spotify.connected) "Connected ✓" else "Connect now") }
-        }
-    }
 }
 
 @Composable

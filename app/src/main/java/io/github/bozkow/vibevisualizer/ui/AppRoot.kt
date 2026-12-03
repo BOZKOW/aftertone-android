@@ -52,7 +52,7 @@ fun VibeRoot() {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 Pop.touched(down.position)   // menus open out of where you touched
                 // the seek bar, touched while the controls are hidden, only seeks (Ambient mode always wakes)
-                if (!(E.uiHidden && !E.ambient && Quiet.has(down.position))) {
+                if (!(E.sheet == "credits" || E.uiHidden && !E.ambient && Quiet.has(down.position))) {
                     E.wakeTap = E.uiHidden || E.ambient
                     E.poke()
                 } else E.nudge()

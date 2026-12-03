@@ -10,6 +10,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.service.notification.NotificationListenerService
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.app.NotificationManagerCompat
 import io.github.bozkow.vibevisualizer.media.LyricClock
@@ -37,6 +39,9 @@ open class SessionFollower(private val accept: (String) -> Boolean) {
     private var comp: ComponentName? = null
     private var ctrl: MediaController? = null
     private var listening = false
+    var recovering by androidx.compose.runtime.mutableStateOf(false); private set
+    private var lastLocal = true
+    private var retainedInactive = false
 
     val connected = mutableStateOf(false)   // notification access given and such an app has a session
     var pkg = ""; private set               // the app followed
@@ -63,14 +68,27 @@ open class SessionFollower(private val accept: (String) -> Boolean) {
 
     private val sessions = MediaSessionManager.OnActiveSessionsChangedListener { list -> pick(list) }
 
-    private val cb = object : MediaController.Callback() {
-        override fun onMetadataChanged(m: MediaMetadata?) { readMeta(m, true) }
+    // A queued callback from an old token must not tear down the new controller.
+    private var cb: MediaController.Callback = object : MediaController.Callback() {}
+    private fun callbacks(token: android.media.session.MediaSession.Token) = object : MediaController.Callback() {
+        override fun onMetadataChanged(m: MediaMetadata?) { if (ctrl?.sessionToken == token) readMeta(m, true) }
         override fun onPlaybackStateChanged(s: PlaybackState?) {
+            if (ctrl?.sessionToken != token) return
             note("state " + (s?.state ?: -1) + " pos " + (s?.position ?: -1) + " speed " + (s?.playbackSpeed ?: 0f))
             state = s; report(s); onState?.invoke()
-            if (!active(s)) { main.removeCallbacks(recheck); main.postDelayed(recheck, STICK_MS + 50) }   // another session may play on
+            if (!active(s)) { main.removeCallbacks(recheck); main.postDelayed(recheck, STICK_MS + 50) }
         }
-        override fun onSessionDestroyed() { lost() }
+        override fun onAudioInfoChanged(info: MediaController.PlaybackInfo) {
+            if (ctrl?.sessionToken != token) return
+            val here = info.playbackType != MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE
+            if (here != lastLocal) { lastLocal = here; onState?.invoke() }
+        }
+        override fun onSessionDestroyed() { if (ctrl?.sessionToken == token) lost() }
+    }
+
+    protected open fun preserveAfterLoss(packageName: String) = packageName == SpotifyApp.PKG
+    protected open fun controlUnavailable(packageName: String) {
+        if (packageName == SpotifyApp.PKG) SpotifyApp.open(io.github.bozkow.vibevisualizer.core.Vibe.app)
     }
 
     /** The app followed is gone ([pkg]) while it played: its session ended without a pause first (Android closed it). */
@@ -79,7 +97,7 @@ open class SessionFollower(private val accept: (String) -> Boolean) {
         // Losing a Connect controller must never start local playback or steal a remote device's session.
         val wasLocalPlayback = state?.state == PlaybackState.STATE_PLAYING && local
         val p = pkg
-        attach(null)
+        attach(null, preserveAfterLoss(p) && title.isNotEmpty())
         if (wasLocalPlayback && p.isNotEmpty()) onLost(p)
     }
 
@@ -161,16 +179,40 @@ open class SessionFollower(private val accept: (String) -> Boolean) {
             if (left > 0) { main.removeCallbacks(recheck); main.postDelayed(recheck, left + 50); return }
         }
         val best = sp.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: sp.firstOrNull()
+        if (cur == null && ctrl != null && best?.playbackState?.state != PlaybackState.STATE_PLAYING) {
+            // Android's active-session list is discovery, not the lifetime of a controller. A paused or Connect
+            // session may become inactive while its token, callbacks and transport controls still work.
+            val alive = runCatching { ctrl!!.playbackState != null || ctrl!!.metadata != null }.getOrDefault(false)
+            if (alive) {
+                if (!retainedInactive) note("retained inactive controller")
+                retainedInactive = true
+                return
+            }
+        }
         if (cur != null && best?.playbackState?.state != PlaybackState.STATE_PLAYING) return   // paused, and nothing else plays: stay
         stoppedAt = 0
         if (best?.sessionToken != ctrl?.sessionToken) { if (best == null && ctrl != null) lost() else attach(best) }
     }
 
-    private fun attach(c: MediaController?) {
+    private fun attach(c: MediaController?, keep: Boolean = false) {
+        val at = SystemClock.elapsedRealtime()
+        val held = clock.positionAt(at).coerceAtMost(if (durMs > 0) durMs else Long.MAX_VALUE)
         ctrl?.let { runCatching { it.unregisterCallback(cb) } }
-        ctrl = c; stoppedAt = 0; main.removeCallbacks(recheck); pkg = c?.packageName ?: ""
-        clock.reset(SystemClock.elapsedRealtime()); awaitingReport = false; resyncNext = false; endBuffering = null; backAt = 0
-        if (c == null) { connected.value = false; state = null; title = ""; artist = ""; album = ""; durMs = 0; art = null; artUri = ""; spotifyId = ""; onState?.invoke(); return }
+        ctrl = c; stoppedAt = 0; retainedInactive = false; main.removeCallbacks(recheck)
+        awaitingReport = false; resyncNext = false; endBuffering = null; backAt = 0
+        if (c == null && keep) {
+            // Last-known metadata is retained, but time and media stop immediately. Never invent remote progress.
+            recovering = true; connected.value = false
+            state = PlaybackState.Builder().setState(PlaybackState.STATE_PAUSED, held, 0f, at).build()
+            clock.onReport(LyricClock.Report(PlaybackState.STATE_PAUSED, false, held, at, 0f), at, snap = true)
+            note("session destroyed; held last-known song")
+            onState?.invoke(); return
+        }
+        recovering = false; pkg = c?.packageName ?: ""
+        clock.reset(at)
+        if (c == null) { connected.value = false; state = null; title = ""; artist = ""; album = ""; durMs = 0; art = null; artUri = ""; spotifyId = ""; lastLocal = true; onState?.invoke(); return }
+        lastLocal = c.playbackInfo?.playbackType != MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE
+        cb = callbacks(c.sessionToken)
         c.registerCallback(cb, main)
         connected.value = true
         state = c.playbackState
@@ -214,7 +256,7 @@ open class SessionFollower(private val accept: (String) -> Boolean) {
     private fun report(s: PlaybackState?, force: Boolean = false, trackChanged: Boolean = false, snap: Boolean = trackChanged) {
         if (s == null || s.position < 0) return
         val playing = s.state == PlaybackState.STATE_PLAYING
-        val relayed = ctrl?.playbackInfo?.playbackType == MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE
+        val relayed = !local
         // a player that says it plays at speed 0 still plays (Spicy Lyrics Mobile 0.16.0: it froze the lyrics)
         val speed = if (playing && s.playbackSpeed <= 0f) 1f else s.playbackSpeed
         val r = LyricClock.Report(s.state, playing, s.position, s.lastPositionUpdateTime, speed, relayed)
@@ -334,14 +376,20 @@ open class SessionFollower(private val accept: (String) -> Boolean) {
             cover, d.extras?.getString(MediaMetadata.METADATA_KEY_ALBUM).orEmpty(), spotifyTrackId(d.mediaId) ?: spotifyTrackId(uri).orEmpty(), uri)
     }
 
-    fun play() = ctrl?.transportControls?.play()
-    fun pause() = ctrl?.transportControls?.pause()
-    fun next() = ctrl?.transportControls?.skipToNext()
-    fun previous() = ctrl?.transportControls?.skipToPrevious()
-    fun seek(ms: Long) { val c = ctrl ?: return; clock.seekTo(ms, SystemClock.elapsedRealtime()); c.transportControls.seekTo(ms) }
+    private fun command(send: (MediaController) -> Unit) {
+        val c = ctrl
+        if (c == null) { controlUnavailable(pkg); return }
+        runCatching { send(c) }.onFailure { lost(); controlUnavailable(pkg) }
+    }
+    fun play() = command { it.transportControls.play() }
+    fun pause() = command { it.transportControls.pause() }
+    fun next() = command { it.transportControls.skipToNext() }
+    fun previous() = command { it.transportControls.skipToPrevious() }
+    fun seek(ms: Long) = command { c -> c.transportControls.seekTo(ms); clock.seekTo(ms, SystemClock.elapsedRealtime()) }
     val canControl get() = ctrl != null
-    /** The sound comes out of this phone (not a computer or speaker the app controls, as with Spotify Connect). */
-    val local get() = ctrl?.playbackInfo?.playbackType != MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE
+    /** Keep the last routing fact through a reconnect, so remote playback never starts an idle visualizer. */
+    val local get() = runCatching { ctrl?.playbackInfo?.playbackType?.let { it != MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE } }.getOrNull() ?: lastLocal
+
 }
 
 /** The Spotify app on this phone, through its media session: exact timing without asking the Web API, instant
@@ -354,58 +402,22 @@ object SpotifyApp : SessionFollower({ it == "com.spotify.music" }) {
 
     fun installed(ctx: Context) = runCatching { ctx.packageManager.getPackageInfo(PKG, 0); true }.getOrDefault(false)
 
-    /** One UI closes the Spotify app in the background now and then, mid-song (the owner's phone): its player's gone while
-     *  it played. Bring Spotify back (on by default): it gets a media "play" button, as from headphones, which starts its
-     *  player again without bringing it to the front; if it isn't back in 6 s, a notice offers to open it (Android lets
-     *  no app open another from the background). At most once every 2 minutes. */
+    /** Request supported native media resumption only for an unexpectedly lost local playing session.
+     * Remote/paused sessions never trigger this. Spotify's browser service refuses this client, so do not bind it. */
     private var revivedAt = 0L
     override fun onLost(pkg: String) {
         if (!io.github.bozkow.vibevisualizer.core.S.b("spRevive")) return
-        val now = SystemClock.elapsedRealtime(); if (now - revivedAt < 120_000) return; revivedAt = now
+        val now = SystemClock.elapsedRealtime(); if (revivedAt != 0L && now - revivedAt < 120_000) return; revivedAt = now
         val ctx = io.github.bozkow.vibevisualizer.core.Vibe.app
-        fun key(a: Int) = ctx.sendBroadcast(android.content.Intent(android.content.Intent.ACTION_MEDIA_BUTTON).setPackage(PKG)
-            .putExtra(android.content.Intent.EXTRA_KEY_EVENT, android.view.KeyEvent(a, android.view.KeyEvent.KEYCODE_MEDIA_PLAY)))
-        resumeBrowser(ctx) {
-            runCatching { key(android.view.KeyEvent.ACTION_DOWN); key(android.view.KeyEvent.ACTION_UP) }
+        fun key(a: Int) {
+            val intent = android.content.Intent(android.content.Intent.ACTION_MEDIA_BUTTON).setPackage(PKG)
+            val receiver = ctx.packageManager.queryBroadcastReceivers(intent, 0).firstOrNull { it.activityInfo.exported }?.activityInfo ?: return
+            ctx.sendBroadcast(intent.setComponent(ComponentName(receiver.packageName, receiver.name))
+                .putExtra(android.content.Intent.EXTRA_KEY_EVENT, android.view.KeyEvent(a, android.view.KeyEvent.KEYCODE_MEDIA_PLAY)))
         }
-        Handler(Looper.getMainLooper()).postDelayed({
-            if (connected.value) return@postDelayed
-            io.github.bozkow.vibevisualizer.engine.E.snack(io.github.bozkow.vibevisualizer.engine.E.Snack("Android closed the Spotify app", "wait",
-                io.github.bozkow.vibevisualizer.engine.E.Act("Open Spotify") { open(ctx) }, sub = "It stopped mid-song",
-                steps = listOf("One UI closes apps it thinks you aren't using. To keep Spotify open: Android's Settings → Battery → Background usage limits → Never sleeping apps → add Spotify.",
-                    "Settings → Music apps & Spotify → Bring Spotify back if Android closes it turns this off.")))
-        }, 6000)
-    }
-
-    /** Ask the player's supported browser service for a token before attempting a legacy media key. */
-    private fun resumeBrowser(ctx: Context, fallback: () -> Unit) {
-        val service = runCatching {
-            ctx.packageManager.queryIntentServices(android.content.Intent("android.media.browse.MediaBrowserService").setPackage(PKG), 0)
-                .firstOrNull { it.serviceInfo.exported }?.serviceInfo
-        }.getOrNull()
-        if (service == null) { fallback(); return }
-        val handler = Handler(Looper.getMainLooper())
-        var browser: android.media.browse.MediaBrowser? = null
-        var finished = false
-        fun finish(failed: Boolean) {
-            if (finished) return
-            finished = true
-            runCatching { browser?.disconnect() }
-            if (failed && !connected.value) fallback()
-        }
-        browser = android.media.browse.MediaBrowser(ctx, ComponentName(service.packageName, service.name),
-            object : android.media.browse.MediaBrowser.ConnectionCallback() {
-                override fun onConnected() {
-                    if (finished || connected.value) { finish(false); return }
-                    val token = browser?.sessionToken ?: return finish(true)
-                    val sent = runCatching { MediaController(ctx, token).transportControls.play() }.isSuccess
-                    handler.postDelayed({ finish(!sent) }, 500)
-                }
-                override fun onConnectionFailed() = finish(true)
-                override fun onConnectionSuspended() = finish(true)
-            }, null)
-        handler.postDelayed({ finish(true) }, 3000)
-        runCatching { browser?.connect() }.onFailure { finish(true) }
+        runCatching { key(android.view.KeyEvent.ACTION_DOWN); key(android.view.KeyEvent.ACTION_UP) }
+            .onSuccess { note("native Spotify resumption requested") }
+            .onFailure { note("native Spotify resumption unavailable") }
     }
 
     fun open(ctx: Context) {

@@ -129,8 +129,6 @@ class MainActivity : ComponentActivity() {
             !Vibe.cfg.setupDone -> { E.wizard = true }
             else -> {}
         }
-        // a new install with a server already set: your settings kept on the server come along (never over settings this phone has)
-        if (!Vibe.cfg.setupDone && Vibe.cfg.server.isNotEmpty() && Vibe.settings.fresh) io.github.bozkow.vibevisualizer.engine.Sync.importFromServer()
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }
@@ -235,7 +233,7 @@ class MainActivity : ComponentActivity() {
 
     /* ---- the web app's keyboard shortcuts, for a keyboard (tablets, DeX, Chromebooks) ---- */
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (event.isCtrlPressed || event.isAltPressed || event.isMetaPressed || currentFocus is android.widget.EditText) return super.onKeyDown(keyCode, event)
+        if (E.settingsPage != null || E.sheet != null || E.wizard || event.isCtrlPressed || event.isAltPressed || event.isMetaPressed || currentFocus is android.widget.EditText) return super.onKeyDown(keyCode, event)
         val handled = when (keyCode) {
             KeyEvent.KEYCODE_SPACE -> { E.toggle(); true }
             KeyEvent.KEYCODE_N -> { E.next(); true }
