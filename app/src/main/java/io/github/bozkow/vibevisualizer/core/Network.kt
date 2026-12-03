@@ -43,7 +43,7 @@ internal object SpeculativeRequest : kotlin.coroutines.AbstractCoroutineContextE
 }
 
 /** Per-lookup state, not the last successful request from another song or a preload. */
-internal class LookupRequestTrace : kotlin.coroutines.AbstractCoroutineContextElement(Key) {
+internal class LookupRequestTrace(val primary: Boolean = false) : kotlin.coroutines.AbstractCoroutineContextElement(Key) {
     companion object Key : kotlin.coroutines.CoroutineContext.Key<LookupRequestTrace>
     @Volatile var phase = "preparing source"
 }
@@ -106,14 +106,14 @@ object Net {
     private val gateLock = Any()
     private val requestGate = RequestGate(120, 60_000)
     private val hostGates = java.util.concurrent.ConcurrentHashMap<String, RequestGate>()
-    fun allowanceInfo(): String = "${requestGate.count(SystemClock.elapsedRealtime())}/120 requests in last minute; 40 reserved for current-song services"
-    private suspend fun pace(url: String, foreground: Boolean) {
+    fun allowanceInfo(): String = "${requestGate.count(SystemClock.elapsedRealtime())}/120 requests in last minute; 40 reserved for preferred lyrics and Canvas"
+    private suspend fun pace(url: String, priority: RequestPriority) {
         val host = java.net.URI(url).host ?: throw NetError("Invalid request address")
         val gate = hostGates.getOrPut(host) { RequestGate(30, 10_000) }
         while (true) {
             val wait = synchronized(gateLock) {
                 val now = SystemClock.elapsedRealtime()
-                val remaining = maxOf(requestGate.waitMs(now, false, if (foreground) 0 else 40), gate.waitMs(now, false, if (foreground) 0 else 10))
+                val remaining = maxOf(requestGate.waitMs(now, false, priority.globalReserve), gate.waitMs(now, false, priority.hostReserve))
                 if (remaining == 0L) { requestGate.waitMs(now); gate.waitMs(now) }
                 remaining
             }
@@ -130,9 +130,9 @@ object Net {
         if (hostedTrace) android.util.Log.d("VV-hosted", "request: pacing")
         val context = kotlin.coroutines.coroutineContext
         val trace = context[LookupRequestTrace]
-        val foreground = (trace != null || name != null) && context[SpeculativeRequest.Key] == null
+        val priority = RequestPriority.select(context[SpeculativeRequest.Key] != null, trace?.primary == true, name)
         trace?.phase = "waiting for request allowance"
-        pace(url, foreground) // applies to provider lookups, artwork/tempo discovery and control HTTP calls
+        pace(url, priority) // applies to provider lookups, artwork/tempo discovery and control HTTP calls
         if (hostedTrace) android.util.Log.d("VV-hosted", "request: signing")
         trace?.phase = "signing request"
         val t0 = SystemClock.elapsedRealtime()

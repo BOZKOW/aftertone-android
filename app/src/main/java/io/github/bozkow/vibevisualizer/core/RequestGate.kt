@@ -16,3 +16,17 @@ internal class RequestGate(private val capacity: Int, private val windowMs: Long
         return 0
     }
 }
+
+/** Lower-priority discovery must not spend the preferred source/Canvas allowance. */
+internal enum class RequestPriority(val globalReserve: Int, val hostReserve: Int) {
+    PRIMARY(0, 0), FALLBACK(40, 10), SPECULATIVE(60, 15);
+
+    companion object {
+        fun select(speculative: Boolean, primary: Boolean, service: String?): RequestPriority = when {
+            speculative -> SPECULATIVE
+            primary || service == "canvas" -> PRIMARY
+            service != null -> FALLBACK
+            else -> SPECULATIVE
+        }
+    }
+}

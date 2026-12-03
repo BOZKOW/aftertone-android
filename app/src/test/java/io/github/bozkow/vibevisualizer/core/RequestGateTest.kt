@@ -32,6 +32,31 @@ class RequestGateTest {
         assertEquals(1000L, host.waitMs(0, record = false))
         assertEquals(0L, global.waitMs(0))
     }
+    @Test fun fallbackFanoutCannotStarvePreferredLyricsAndCanvas() {
+        val gate = RequestGate(120, 60_000)
+        val speculative = RequestPriority.select(true, true, "canvas")
+        val fallback = RequestPriority.select(false, false, "lrclib")
+        val preferred = RequestPriority.select(false, true, "lrclib")
+        val canvas = RequestPriority.select(false, false, "canvas")
+        repeat(60) { assertEquals(0L, gate.waitMs(0, reserve = speculative.globalReserve)) }
+        assertEquals(60_000L, gate.waitMs(0, reserve = speculative.globalReserve))
+        // Ten fallback sources making two requests each exhaust only their own share.
+        repeat(20) { assertEquals(0L, gate.waitMs(0, reserve = fallback.globalReserve)) }
+        repeat(10) { assertEquals(60_000L, gate.waitMs(0, reserve = fallback.globalReserve)) }
+        repeat(20) {
+            assertEquals(0L, gate.waitMs(0, reserve = preferred.globalReserve))
+            assertEquals(0L, gate.waitMs(0, reserve = canvas.globalReserve))
+        }
+        assertEquals(120, gate.count(0))
+        assertEquals(60_000L, gate.waitMs(0, reserve = preferred.globalReserve))
+    }
+    @Test fun fallbackTrafficCannotSpendPrimaryHostReserve() {
+        val gate = RequestGate(30, 10_000)
+        repeat(20) { assertEquals(0L, gate.waitMs(0, reserve = RequestPriority.FALLBACK.hostReserve)) }
+        assertEquals(10_000L, gate.waitMs(0, reserve = RequestPriority.FALLBACK.hostReserve))
+        repeat(10) { assertEquals(0L, gate.waitMs(0, reserve = RequestPriority.PRIMARY.hostReserve)) }
+        assertEquals(10_000L, gate.waitMs(0))
+    }
     @Test fun longIdleResetsWindow() {
         val gate = RequestGate(1, 1000)
         assertEquals(0L, gate.waitMs(0))

@@ -495,10 +495,12 @@ object Lyr {
             (place[p] ?: 99) < (place[b.prov] ?: 99) || rank(b) == 0 ||
             (rank(b) < top && p in WORDY) || (S.b("lmerge") && p in WORDY && LyricsMerge.needsTiming(b)))) }
         val resting = order.associateWith { ladder(it).openUntil(wall()) }
+        val preferred = order.firstOrNull { p -> resting[p] == null && p != "local" &&
+            (p != "spotify" || Server.set) && (p != "spicy" || io.github.bozkow.vibevisualizer.core.HostedBackend.ready()) }
         coroutineScope {
             fun ask(p: String): Deferred<Got> = asks.getOrPut(p) { async {
                 val a = now()
-                val g = try { Got(timed(p, m), null, (now() - a).toLong()) }
+                val g = try { Got(timed(p, m, primary = p == preferred), null, (now() - a).toLong()) }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (e: Exception) { Got(null, e, (now() - a).toLong()) }
                 done[p] = g; g
@@ -596,9 +598,9 @@ object Lyr {
 
     /** One source's answer, given up on after 20 s (as Spicy Lyrics Mobile 0.16.1 does): a slow source doesn't hold a
      *  lookup up. */
-    private suspend fun timed(p: String, m: SongMeta): LyricsResult? {
+    private suspend fun timed(p: String, m: SongMeta, primary: Boolean = false): LyricsResult? {
         var r: LyricsResult? = null
-        val trace = io.github.bozkow.vibevisualizer.core.LookupRequestTrace()
+        val trace = io.github.bozkow.vibevisualizer.core.LookupRequestTrace(primary)
         val completed = kotlinx.coroutines.withContext(trace) {
             withTimeoutOrNull(20_000) { r = fetchFrom(p, m); true }
         }
