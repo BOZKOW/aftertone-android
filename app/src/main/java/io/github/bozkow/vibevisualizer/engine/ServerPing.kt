@@ -43,7 +43,7 @@ object Ping {
         job?.cancel()
         job = Vibe.scope.launch {
             while (true) {
-                if (E.visible) ping()
+                if (E.visible && (S.lyrics || open)) ping()
                 delay(if (fails > 0) 2000 else if (open) 3000 else 10000)   // 2 s after a failure, so problems show and clear quickly
             }
         }

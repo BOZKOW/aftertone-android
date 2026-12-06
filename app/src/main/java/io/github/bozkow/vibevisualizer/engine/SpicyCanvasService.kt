@@ -6,6 +6,7 @@ import io.github.bozkow.vibevisualizer.core.Vibe
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -26,6 +27,10 @@ object SpicyCanvas {
     private val lock = Mutex()
     private var memo: MutableMap<String, Known>? = null
     private var failedAt = 0L; private var pauseMs = 0L
+    private val flights = mutableMapOf<String, kotlinx.coroutines.Deferred<String?>>()
+    private val flightLock = Mutex()
+    private val failures = mutableMapOf<String, Long>()
+    private const val FOUND_TTL = 6L * 3600_000
 
     private val file get() = File(Vibe.app.filesDir, "canvas-known.json")
 
@@ -34,33 +39,47 @@ object SpicyCanvas {
     /** The Canvas video's address, or null when the song has none or the lookup failed. */
     suspend fun find(id: String): String? {
         if (!isTrackId(id)) return null
-        lock.withLock { memo()[id] }?.let { k -> if (k.url.isNotEmpty()) return k.url; if (System.currentTimeMillis() - k.at < MISS_TTL) return null }
+        val context = kotlin.coroutines.coroutineContext[io.github.bozkow.vibevisualizer.core.SpeculativeRequest.Key] ?: kotlin.coroutines.EmptyCoroutineContext
+        val task = flightLock.withLock { flights.getOrPut(id) {
+            Vibe.scope.async(context) {
+                try { findOnce(id) } finally { flightLock.withLock { flights.remove(id) } }
+            }
+        } }
+        return task.await()
+    }
+
+    private suspend fun findOnce(id: String): String? {
+        if (!isTrackId(id)) return null
+        lock.withLock { memo()[id] }?.let { k -> if (k.url.isNotEmpty() && System.currentTimeMillis() - k.at in 0 until FOUND_TTL) return k.url; if (k.url.isEmpty() && System.currentTimeMillis() - k.at in 0 until MISS_TTL) return null }
         val now = SystemClock.elapsedRealtime()
         if (pauseMs > 0 && now - failedAt < pauseMs) return null
+        if (SystemClock.elapsedRealtime() < (failures[id] ?: 0L)) return null
         var later = 0L
         var a: Answer? = null
         for (attempt in 0..1) {
-            if (attempt > 0) delay(1500)
+            if (attempt > 0) delay(500)
             try {
-                val r = Net.fetch(BASE + id, "canvas", headers = mapOf("Accept" to "application/json"))
+                val r = Net.fetch(BASE + id, "canvas", headers = mapOf("Accept" to "application/json"), timeoutMs = 6000)
                 if (r.ok) a = parse(r.text, id)
-                else if (r.code == 400) a = Answer.None   // not a track ID it knows: never will be
-                else r.header("Retry-After")?.trim()?.toLongOrNull()?.takeIf { it > 0 }?.let { later = it * 1000 }
+                else io.github.bozkow.vibevisualizer.core.retryAfterMs(r.header("Retry-After"),System.currentTimeMillis())?.let { later = it }
             } catch (e: CancellationException) { throw e } catch (_: Exception) {}
             if (a != null || later > 0) break
         }
         if (a == null) {
-            pauseMs = maxOf((pauseMs * 2).coerceIn(PAUSE, MAX_PAUSE), later.coerceAtMost(MAX_PAUSE)); failedAt = SystemClock.elapsedRealtime()
+            failures[id] = SystemClock.elapsedRealtime() + 10_000
+            while (failures.size > 64) failures.remove(failures.keys.first())
+            // Only an explicit provider-wide Retry-After blocks unrelated songs.
+            if (later > 0) { pauseMs = later.coerceAtMost(MAX_PAUSE); failedAt = SystemClock.elapsedRealtime() }
             return null
         }
-        pauseMs = 0
+        failures.remove(id)
         val url = (a as? Answer.Found)?.url
         lock.withLock { memo()[id] = Known(url ?: "", System.currentTimeMillis()); save() }
         return url
     }
 
     /** A remembered Canvas that wouldn't play: looked up again next time. */
-    suspend fun forget(id: String) { lock.withLock { if (memo().remove(id) != null) save() } }
+    suspend fun forget(id: String) { lock.withLock { failures.remove(id); if (memo().remove(id) != null) save() } }
 
     internal fun isTrackId(id: String) = id.length == 22 && id.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' }
 

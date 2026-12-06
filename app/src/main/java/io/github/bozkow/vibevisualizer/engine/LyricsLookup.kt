@@ -67,7 +67,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.net.URLEncoder
 import kotlin.math.abs
 
-/** A source that doesn't apply right now (no key on your server, no server): skipped, not an error. */
+/** A source that doesn't apply right now (provider unavailable or installation not verified): skipped, not an error. */
 class SkipError(msg: String) : Exception(msg)
 
 /** The lyrics: finding them (every source in your order until one has the song), keeping them, translating and
@@ -120,7 +120,7 @@ object Lyr {
         "spicy" to Prov("Spicy Lyrics", "community word-synced lyrics · shared HTTPS service"),
         "amll" to Prov("AMLL TTML DB", "community word-synced TTML lyrics (CC0), found by the Spotify track"),
         "unison" to Prov("Unison", "community word-synced lyrics from Better Lyrics, credited to who synced them"),
-        "spotify" to Prov("Spotify", "Spotify’s own lyrics · needs the sp_dc cookie · unofficial"),
+        "spotify" to Prov("Spotify", "Spotify’s own lyrics · hosted service, when available · unofficial"),
         "lrclib" to Prov("LRCLIB", "free, open lyrics database"),
         "netease" to Prov("NetEase Cloud Music", "strong for Japanese, Chinese, Korean · unofficial"),
         "lrcmux" to Prov("LRCMux", "word-synced lyrics gathered from other catalogues (KuGou, LRCLIB, …)"),
@@ -144,7 +144,7 @@ object Lyr {
     }
     fun setProv(list: List<PItem>) { S.set("lprov", list.joinToString(",") { it.k + ":" + (if (it.on) 1 else 0) }); lcache.clear() }
 
-    private fun server(path: String): String = Server.url(path) ?: throw SkipError("needs your server (Settings → Server & connection)")
+    private fun server(path: String): String = io.github.bozkow.vibevisualizer.core.HostedBackend.BASE + path
 
     private fun dbg(m: String) { if (BuildConfig.DEBUG) android.util.Log.d("VV-lyrics", m) }
 
@@ -163,23 +163,17 @@ object Lyr {
 
     private suspend fun fromSpicy(m: SongMeta): LyricsResult? {
         val hosted = io.github.bozkow.vibevisualizer.core.HostedBackend
-        if (!hosted.ready()) throw SkipError("Enable community lyrics in Server & connection; no account needed")
+        if (!hosted.ready()) throw SkipError("Verify this installation in Enable Lyrics; no account needed")
         if (io.github.bozkow.vibevisualizer.BuildConfig.BUILD_TYPE == "debug") android.util.Log.d("VV-hosted", "lookup: verified")
         hosted.renewIfNeeded()
         val base = hosted.BASE + "/api/lyrics"
         val ask = spicyQuery(m) ?: return null
         suspend fun get(q: String) = try { Net.fetch("$base?$q", "spicy") } catch (e: NetError) { Ping.kick(); throw Exception("the lyrics service could not be reached; check status.bozkow.cz") }
-        var r = get(ask)
-        // a server from before 2026-11-05 takes only Spotify's ids: then, as before, the song's Spotify id through your
-        // Spotify connection
-        if (r.code == 400 && m.id.isEmpty() && r.json()?.optString("error").orEmpty().contains("22-character")) {
-            val id = Spotify.idFor(m) ?: return null
-            r = get("id=" + URLEncoder.encode(id, "UTF-8"))
-        }
+        val r = get(ask)
         val j = r.json()
         if (r.code == 404) return null
-        if (r.code == 503 && j?.optString("code") == "no_key") throw SkipError("no API key on your server yet")
-        if (r.code == 401 || r.code == 403) throw Exception("installation verification expired; enable community lyrics again in Server & connection")
+        if (r.code == 503 && j?.optString("code") == "no_key") throw SkipError("the shared lyrics provider is not configured")
+        if (r.code == 401 || r.code == 403) throw Exception("installation verification expired; verify this installation again in Enable Lyrics")
         if (r.code == 429) throw Exception("rate limited, try again in a bit")
         if (!r.ok) throw Exception(j?.optString("error")?.ifEmpty { null } ?: "HTTP ${r.code}")
         val json = j ?: throw Exception("not JSON")
@@ -213,12 +207,14 @@ object Lyr {
     }
 
     private suspend fun fromSpotifyLyrics(m: SongMeta): LyricsResult? {
+        if (!io.github.bozkow.vibevisualizer.core.HostedConfig.spotifyLyricsAvailable) throw SkipError("Spotify Lyrics is temporarily unavailable on the shared service")
+        if (!io.github.bozkow.vibevisualizer.core.HostedBackend.ready()) throw SkipError("Verify this installation in Enable Lyrics")
         val base = server("/api/spotify-lyrics")
         val id = Spotify.idFor(m) ?: return null
         val r = try { Net.fetch("$base?id=" + URLEncoder.encode(id, "UTF-8"), "spotifylyr") } catch (e: NetError) { Ping.kick(); throw Exception("the lyrics service could not be reached; check status.bozkow.cz") }
         val j = r.json()
         if (r.code == 404) return null
-        if (r.code == 503 && j?.optString("code") == "no_cookie") throw SkipError("no sp_dc cookie on your server")
+        if (r.code == 503 && j?.optString("code") == "no_cookie") throw SkipError("Spotify Lyrics is temporarily unavailable on the shared service")
         if (!r.ok) throw Exception(j?.optString("error")?.ifEmpty { null } ?: "HTTP ${r.code}")
         return SourceParse.spotify(j)
     }
@@ -435,6 +431,7 @@ object Lyr {
     private val lookupGate = io.github.bozkow.vibevisualizer.core.RequestGate(8, 10_000)
     fun load(m: SongMeta, tok: Int, skip: List<String> = emptyList(), fresh: Boolean = false) {
         loadJob?.cancel()
+        if (!S.lyrics) { cur = Cur(m,keyOf(m),skip); disable(); return }
         loadJob = Vibe.scope.launch { doLoad(m, tok, skip, fresh) }
     }
 
@@ -496,7 +493,7 @@ object Lyr {
             (rank(b) < top && p in WORDY) || (S.b("lmerge") && p in WORDY && LyricsMerge.needsTiming(b)))) }
         val resting = order.associateWith { ladder(it).openUntil(wall()) }
         val preferred = order.firstOrNull { p -> resting[p] == null && p != "local" &&
-            (p != "spotify" || Server.set) && (p != "spicy" || io.github.bozkow.vibevisualizer.core.HostedBackend.ready()) }
+            (p != "spotify" || io.github.bozkow.vibevisualizer.core.HostedConfig.spotifyLyricsAvailable) && (p != "spicy" || io.github.bozkow.vibevisualizer.core.HostedBackend.ready()) }
         coroutineScope {
             fun ask(p: String): Deferred<Got> = asks.getOrPut(p) { async {
                 val a = now()
@@ -596,16 +593,21 @@ object Lyr {
         else clear("No lyrics for this song", "It may be instrumental. You can add your own .lrc or .ttml file.", "none", listOf(E.Act("Add a file") { FilePicker.lyrics?.invoke(true) }))
     }
 
-    /** One source's answer, given up on after 20 s (as Spicy Lyrics Mobile 0.16.1 does): a slow source doesn't hold a
-     *  lookup up. */
+    /** Bound each source independently, including pacing and fallback queue time. */
+    private val fallbackSlots = kotlinx.coroutines.sync.Semaphore(3)
     private suspend fun timed(p: String, m: SongMeta, primary: Boolean = false): LyricsResult? {
         var r: LyricsResult? = null
         val trace = io.github.bozkow.vibevisualizer.core.LookupRequestTrace(primary)
+        val limit = if (primary) 15_000L else 8_000L
         val completed = kotlinx.coroutines.withContext(trace) {
-            withTimeoutOrNull(20_000) { r = fetchFrom(p, m); true }
+            withTimeoutOrNull(limit) {
+                if (primary || p == "local") r = fetchFrom(p, m)
+                else { trace.phase = "waiting for fallback slot"; fallbackSlots.acquire(); try { trace.phase = "preparing source"; r = fetchFrom(p,m) } finally { fallbackSlots.release() } }
+                true
+            }
         }
         if (completed == null) {
-            val detail = "no answer in 20 s (${trace.phase})"
+            val detail = "no answer in ${limit/1000} s (${trace.phase})"
             if (kotlin.coroutines.coroutineContext[io.github.bozkow.vibevisualizer.core.SpeculativeRequest.Key] == null)
                 Reports.report("lookup timeout", "$p: $detail", "lyrics")
             throw Exception(detail)
@@ -621,6 +623,7 @@ object Lyr {
      *  the moment it starts. Quietly: nothing on screen changes, no source is rested for failing here, and a failure
      *  isn't remembered. The first source asks alone; unless it has word timing, the rest that could do better together. */
     suspend fun preload(m: SongMeta) {
+        if (!S.lyrics) return
         val key = keyOf(m)
         if (lcache.containsKey(key) || soft.containsKey(softKey(m))) return
         if (LyricsCache.get(key) !is LyricsCache.Got.Absent) return
@@ -679,7 +682,10 @@ object Lyr {
     /* ================= on screen ================= */
 
     /** A song change: the old lyrics fade out, and "Looking for lyrics…" only shows if finding the new ones takes a while. */
+    fun disable() { loadJob?.cancel(); decorateJob?.cancel(); creditPrefetchJob?.cancel(); romJob?.cancel(); trTok++; clear("", kind = "none"); lookupLog.clear() }
+
     fun loading() {
+        if (!S.lyrics) { disable(); return }
         loadT?.cancel()
         val was = empty   // from one song without lyrics to the next, the big cover stays while looking
         if (L.isNotEmpty() && !S.low && !E.reduceMotion()) view.leave() else clear("", "", "")
@@ -696,9 +702,18 @@ object Lyr {
     }
 
     private fun apply(r: LyricsResult) {
+        if (!S.lyrics) return
         loadT?.cancel(); view.freeEnd(); songOffLoad(); Outputs.refresh()
         lPace = checkPace(r, E.curDur())
         Desync.song()
+        creditPrefetchJob?.cancel()
+        creditPrefetchJob = Vibe.scope.launch {
+            kotlinx.coroutines.supervisorScope {
+                listOfNotNull(r.credit?.uploader?.avatar, r.credit?.maker?.avatar).distinct().forEach { url ->
+                    launch { Images.loadAvatar(url,96) }
+                }
+            }
+        }
         credit = r.credit ?: if (r.label.isNotEmpty()) Credit(null) else null
         shownProv = r.prov ?: if (r.credit?.source == "file") "local" else null
         val vocalLines = io.github.bozkow.vibevisualizer.lyrics.parenthesizedVocals(r)
@@ -738,14 +753,18 @@ object Lyr {
     }
 
     /* ---- translation + romanization ---- */
+    private var decorateJob: Job? = null
+    private var creditPrefetchJob: Job? = null
     private var trTok = 0
     private val trCache = HashMap<String, Google.Res>()
     private var romDone = false
     private var romJob: Deferred<Unit>? = null
 
     fun decorate(fresh: Boolean = false) {
+        if (!S.lyrics) return
         val tok = ++trTok
-        Vibe.scope.launch {
+        decorateJob?.cancel()
+        decorateJob = Vibe.scope.launch {
             val ls = L.filter { !it.dots && it.text.isNotEmpty() }
             L.forEach { l -> l.tr = null; l.rom = null; l.bg?.forEach { it.tr = null } }
             // background vocals are translated too, each under its own line (they ride along in the same request)
@@ -833,6 +852,7 @@ object Lyr {
 
     /* ---- every frame ---- */
     fun tick(t: Double) {
+        if (!S.lyrics) return
         view.frame(t, lyrT(), E.lyricsVisible() && L.isNotEmpty())
     }
 
@@ -912,8 +932,8 @@ object Lyr {
                     else "$context: connected, but Spicy Lyrics has no verified lyrics for “${m.title}”.")
             } catch (e: SkipError) {
                 out(when {
-                    e.message?.contains("key") == true -> "No API key on your server yet (see below)."
-                    e.message?.contains("needs your server") == true -> "Needs your server: set it in Settings → Server & connection."
+                    e.message?.contains("key") == true -> "The shared lyrics provider is not configured."
+                    e.message?.contains("provider_unavailable") == true -> "The shared lyrics service is temporarily unavailable."
                     else -> "$context: result not accepted — ${e.message}."
                 })
             } catch (e: Exception) { out("$context: failed — " + e.message) }

@@ -477,10 +477,9 @@ class LyricsRenderer {
         val next = lines.getOrNull(n)?.t ?: durFn?.invoke()?.takeIf { it > 0 } ?: return false
         // the cover goes 2 s before the next line, so it's there when it's sung; the Focus style brings a line in only
         // just before it's sung, so the cover stays until then (it left an empty screen in between)
-        if (pos >= next - (if (S.xFocus) .6 else 2.0)) return false
         var end = if (p < 0) 0.0 else lineEnd(lines[p]) ?: lines.getOrNull(p + 1)?.takeIf { it.dots }?.t ?: return false
         for (k in max(0, p - 6) until max(p, 0)) if (!lines[k].dots) lineEnd(lines[k])?.let { if (it > end) end = it }   // a duet's line still going
-        return pos >= end && next - end >= COVER_BREAK
+        return breakCoverWindow(pos, end, next, S.xFocus)
     }
 
     // the song's time as the lyrics go by it: never a moment back. The Spotify app's reports can put the clock a little back

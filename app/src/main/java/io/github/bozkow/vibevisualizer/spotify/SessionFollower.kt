@@ -239,8 +239,11 @@ open class SessionFollower(private val accept: (String) -> Boolean) {
         artist = a
         album = m?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: ""
         durMs = m?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0
-        art = m?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: m?.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: m?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
-        artUri = m?.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI) ?: m?.getString(MediaMetadata.METADATA_KEY_ART_URI) ?: m?.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI) ?: ""
+        art = m?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: m?.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: m?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON) ?: m?.description?.iconBitmap
+        artworkUris = listOfNotNull(m?.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI), m?.getString(MediaMetadata.METADATA_KEY_ART_URI), m?.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI), m?.description?.iconUri?.toString())
+            .map(::mediaArtworkAddress).filter { it.isNotBlank() }.distinct()
+        artUri = artworkUris.firstOrNull().orEmpty()
+        mediaFileUri = m?.description?.mediaUri?.toString()?.takeIf { it.startsWith("content://") || it.startsWith("file://") }
         // the Spotify song ID the player gives with it, if it gives one (Spicy Lyrics Mobile's sessionSpotifyId): the Canvas,
         // Spicy Lyrics and Spotify's own lyrics are found by it, without asking Spotify's Web API
         spotifyId = sequenceOf(m?.description?.mediaId, m?.getString(MediaMetadata.METADATA_KEY_MEDIA_ID), m?.description?.mediaUri?.toString())
@@ -343,7 +346,10 @@ open class SessionFollower(private val accept: (String) -> Boolean) {
 
     /** The picture's address, when the app gives one (a web address, or Spotify's own "spotify:image:…", as Spicy Lyrics reads it). */
     var artUri = ""; protected set
-    fun artUrl(): String? = artUri.let { u -> when { u.startsWith("https://") -> u; u.startsWith("spotify:image:") -> "https://i.scdn.co/image/" + u.removePrefix("spotify:image:"); else -> null } }
+    private var artworkUris: List<String> = emptyList()
+    var mediaFileUri: String? = null; private set
+    fun artUrls(): List<String> = artworkUris
+    fun artUrl(): String? = mediaArtworkAddress(artUri).takeIf { it.isNotBlank() }
 
     fun cover(): android.graphics.Bitmap? = art?.takeIf { !it.isRecycled }
         ?.let { if (it.config == android.graphics.Bitmap.Config.HARDWARE) it.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else it }

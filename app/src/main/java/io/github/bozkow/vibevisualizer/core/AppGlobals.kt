@@ -38,8 +38,9 @@ object S {
     fun str(k: String) = s.s(k)
     fun set(k: String, v: Any) = s.set(k, v)
 
+    val lyrics get() = s.b("lyricsEnabled")
     val low get() = s.b("low")
-    val view get() = s.s("view")
+    val view get() = if (lyrics) s.s("view") else "both"
     val xFocus get() = s.b("xFocus")
     val lsimple get() = s.b("lsimple")
     val xRefSimple get() = true   // Bloom (the Simple style) is always the refreshed one since 0.52.0 (Spicy Lyrics 6.5.0)

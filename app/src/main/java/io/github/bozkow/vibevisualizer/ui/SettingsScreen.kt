@@ -199,7 +199,7 @@ private fun pages(): List<Page> = listOf(
         Item.Sw("volshow", "Volume slider"),
         Item.Sw("aLike", "Like button", "The heart beside a Spotify song’s name, to save it to your Liked Songs."),
         Item.Sub("Buttons under the controls"),
-        Item.Txt("The round buttons under play and pause. Settings is always the last one."),
+        Item.Txt("The round buttons under play and pause. Settings is always the last one. Grouped controls and the glass timeline are experimental, following Spicy Lyrics."),
         Item.Ch("aBar1", "First button", BAR_CHOICES),
         Item.Ch("aBar2", "Second button", BAR_CHOICES),
         Item.Ch("aBar3", "Third button", BAR_CHOICES),
@@ -229,7 +229,7 @@ private fun pages(): List<Page> = listOf(
     ), sub = "Screen, system bars and touch feedback", group = 3),
     Page("winter", "Winter effects", Icons.Rounded.Palette, listOf(
         Item.Sub("Season and songs"),
-        Item.Ch("winterMode", "Christmas mode", listOf("december" to "December", "always" to "Always", "off" to "Off"), "Soft background snow, inspired by Spicy Lyrics. Pauses with playback; off in Low performance and reduced motion."),
+        Item.Ch("winterMode", "Winter Mode", listOf("december" to "On during the event", "off" to "Off"), "Seasonal snow, available only during the centrally scheduled Winter event. Pauses with playback; off in Low performance and reduced motion."),
         Item.Ch("winterWhen", "When to snow", listOf("winter" to "Winter songs only", "all" to "All songs", "none" to "No songs")),
         Item.Sub("Snowfall and frost"),
         Item.Sl("winterAmount", "Snow amount", 25, 200, 25),
@@ -251,7 +251,7 @@ private fun pages(): List<Page> = listOf(
         Item.Sl("aAmbBright", "Brightness", 3, 60, 1, "How bright the screen is at most while it's dimmed (never brighter than it was)."),
         Item.Sw("aAmbShift", "Drift a little every minute", "Moves everything a few pixels now and then, so nothing stays lit on the same spot (protects OLED screens from burn-in)."),
     ), sub = "The dimmed always-on screen while music plays untouched", group = 0),
-    Page("canvas", "Canvas", Icons.Rounded.Movie, listOf(
+    Page("canvas", "Canvas (experimental)", Icons.Rounded.Movie, listOf(
         Item.Sw("canvasOn", "Canvas", "Spotify’s short looping video plays as the background behind the player (found by Spicy Lyrics’ Canvas service)."),
         Item.Sw("cvNoArt", "Hide the cover while a Canvas plays", "Only the Canvas, no cover in front of it."),
         Item.Sw("cvShrink", "Smaller cover while a Canvas plays", "The cover glides to a smaller size in the middle, so more of the Canvas shows around it."),
@@ -259,7 +259,7 @@ private fun pages(): List<Page> = listOf(
         Item.Sw("cvCameraSoft", "Soften Canvas behind camera", "A soft blur behind a centred camera cutout in portrait, while Canvas is sharp."),
         Item.Sl("cvLyrA", "Canvas behind the lyrics", 0, 80, 5, "How much of the video shows behind the lyrics, dimmed so they stay readable. 0: only its soft glow. From Spicy Lyrics Mobile 0.17.", fmt = pct),
         Item.Sub("Where it comes from"),
-        Item.Sw("cvSpicy", "Spicy Lyrics’ Canvas service", "When your server has no Canvas for a Spotify song (or no server is set), its Spotify ID goes to Spicy Lyrics’ Canvas service (spicylyrics.org), which asks Spotify. Nothing else is sent. Unofficial: it may stop working."),
+        Item.Sw("cvSpicy", "Spicy Lyrics’ Canvas service", "Look up Spotify Canvas videos through Spicy Lyrics’ Canvas service. Only the Spotify track ID is sent. Unofficial and experimental: availability may change."),
         Item.Custom("Choose canvas video", onTap = { FilePicker.video?.invoke() }) { Buttons("Choose canvas video…" to { FilePicker.video?.invoke() }) },
         Item.Custom("Canvas endpoint") { CanvasSection() },
     ), sub = "Video background, blur, what’s behind the controls", group = 0),
@@ -292,20 +292,20 @@ private fun pages(): List<Page> = listOf(
         Item.Ch("lstatic", "Auto-scroll for lyrics without timing", listOf("basic" to "Basic", "off" to "Off"), "Basic: lyrics without timing move with the song and hold still through quiet parts (3 s or more of silence the bars hear). Off: they stay where you leave them. From Spicy Lyrics Mobile 0.20."),
         Item.Sw("lnotice", "No lyrics notice", "Say so when a song has no lyrics."),
         Item.Sw("aPreload", "Get the next songs ready", "A few seconds into a song, the next ones in the queue (the next five in Spotify’s, the next one in the music app’s or your files’) have their lyrics, Canvas and cover looked up, so they show the moment one starts, also when you skip a few. One more request to Spotify a song."),
-        Item.Sw("aUpNext", "Up next", "In a song’s last 30 seconds, the song that comes after it shows: on the Lyrics screen upright, a small line under the artist; elsewhere quietly at the top, where notices go, its cover beside its name and artist. Not on repeat-one. The queue is read once more as those 30 seconds begin (one more request to Spotify a song). From Spicy Lyrics 6.5.0."),
+        Item.Sw("aUpNext", "Up next (experimental)", "In a song’s last 30 seconds, the song that comes after it shows: on the Lyrics screen upright, a small line under the artist; elsewhere quietly at the top, where notices go, its cover beside its name and artist. Not on repeat-one. The queue is read once more as those 30 seconds begin (one more request to Spotify a song). From Spicy Lyrics 6.5.0."),
         Item.Sub("Text"),
         Item.Sl("lsize", "Text size", 60, 200),
         Item.Ch("lfont", "Lyrics font", listOf("vv" to "Vibe Visualizer", "spicy" to "Spicy Lyrics", "system" to "System font"), "Spicy Lyrics: the display cut Spicy Lyrics shows lyrics in."),
         Item.Sub("Style"),
         Item.Ch("lstyle", "Lyrics style", listOf("spicy" to "Spring", "simple" to "Bloom", "focus" to "Focus"),
             "Spring: every word fills, grows, lifts and glows as it's sung (Spicy Lyrics' own). Bloom: the sung part fades in behind one soft edge, words float up as they're sung, and the letters of a short held word swell, spread, lift and glow (Spicy Lyrics' Simple, refreshed). Focus: the line being sung sharp in the middle until it's sung to the end; the next one flies in from the bottom 200 ms before it's sung, finished ones fly up and away. Spring and Bloom as Spicy Lyrics 6.5.0 names them."),
-        Item.Sw("lspace", "Increased line spacing", "With Spring, the lines are spaced by the text size, as Bloom spaces them (a little tighter). From Spicy Lyrics 6.5.0."),
-        Item.Sw("xBgPop", "Background vocal pop-out", "Background vocals stay tucked under their line until it’s sung, then slide out while the lines below make room. With Bloom. From Spicy Lyrics 6.4.70."),
+        Item.Sw("lspace", "Increased line spacing (experimental)", "With Spring, the lines are spaced by the text size, as Bloom spaces them (a little tighter). From Spicy Lyrics 6.5.0."),
+        Item.Sw("xBgPop", "Background vocal pop-out (experimental)", "Background vocals stay tucked under their line until it’s sung, then slide out while the lines below make room. With Bloom. From Spicy Lyrics 6.4.70."),
         Item.Ch("ljoinMode", "Join split words", listOf("off" to "Off", "full" to "All words", "steady" to "Steadily sung", "held" to "Held words"),
             "A word sung in syllables shown as one word. All words: every one that's a word (no space inside, not in a script written without spaces). Steadily sung: only those sung without a gap and at an even pace. Held words: only those held long enough to be drawn letter by letter. A dash or a slash between parts ends a word there (“tea|ry-|eyed” is “teary-” then “eyed”). From Spicy Lyrics 6.5.0."),
         Item.Sw("ljoinPace", "Keep syllable pace", "A joined held word still reads as one word, but each syllable’s letters fill at that syllable’s own speed, so a long “per” and a quick “fect” keep their timing. From Spicy Lyrics Mobile 0.18."),
         Item.Sw("lminimal", "Fade away previous lines", "Hide lines that have already been sung (Minimal lyrics mode before)."),
-        Item.Sw("xKeep", "Keep overlapping lines", "With Fade away previous lines, a line that ends while one above it is still being sung stays on screen, dimmed. From Spicy Lyrics 6.4.50."),
+        Item.Sw("xKeep", "Keep overlapping lines (experimental)", "With Fade away previous lines, a line that ends while one above it is still being sung stays on screen, dimmed. From Spicy Lyrics 6.4.50."),
         Item.Sw("lblur", "Blur inactive lines"),
         Item.Sw("lhover", "Highlight on press", "Show a soft box behind a line while your finger is on it."),
         Item.Sw("lduet", "Duet line padding", "Indent each singer’s lines toward their side, so duets read as two columns."),
@@ -317,7 +317,7 @@ private fun pages(): List<Page> = listOf(
         Item.Sw("learly", "Early scroll", "Start scrolling to the next line just before it’s sung."),
         Item.Sl("learlyMs", "Early scroll time (ms)", 0, 800, 10, "How far ahead of the line the scroll starts.", fmt = { "$it ms" }),
         Item.Sub("Credits"),
-        Item.Sw("xRefCred", "Refined credits", "Quiet credits right below the last line: the songwriters, then the source, dim until the last line is sung, scrolled into view as the song ends. Turning it on moves the credits under the lyrics (below); off, they go back to the corner. From Spicy Lyrics 6.4.50."),
+        Item.Sw("xRefCred", "Refined credits (experimental)", "Quiet credits right below the last line: the songwriters, then the source, dim until the last line is sung, scrolled into view as the song ends. Turning it on moves the credits under the lyrics (below); off, they go back to the corner. From Spicy Lyrics 6.4.50."),
         Item.Ch("credPos", "Lyrics credits", listOf("corner" to "Bottom-left corner", "lyrics" to "Under the lyrics"), "The provider, maker and uploader are always shown while lyrics are on screen (required by Spicy Lyrics)."),
         Item.Sw("lcredLast", "Credits follow the last singer", "With credits under the lyrics: when a song ends on a line sung from the right, the credits move to the right too."),
     ), sub = "Sources, your lyrics files, size, font, the lyrics style, scrolling, credits", group = 1),
@@ -351,10 +351,10 @@ private fun pages(): List<Page> = listOf(
         Item.Sw("aOtherApps", "Follow other music apps", "When YouTube Music, SoundCloud, Apple Music, Deezer, TIDAL, Amazon Music, Poweramp or another music app plays, the app follows it: the song, its cover, the lyrics (found by name and length) and its controls. Something playing here or in Spotify comes first. Without a Spotify login, the Spotify app is followed this way too."),
         Item.Custom("other music apps YouTube Music SoundCloud notification access status") { OtherAppsStatus() },
     ), sub = "Spotify account, other music apps (YouTube Music, SoundCloud…), songs from your phone", group = 2),
-    Page("server", "Server & connection", Icons.Rounded.Dns, listOf(
+    Page("server", "Enable Lyrics", Icons.Rounded.Dns, listOf(
         Item.Custom("community lyrics shared service verification HTTPS") { HostedSettings() },
         Item.Txt("The service is https://vibe.bozkow.cz. Source attribution remains visible wherever lyrics appear. Local TTML files are never uploaded."),
-    ), sub = "Community lyrics and installation verification", group = 2),
+    ), sub = "Optional lyrics and service verification", group = 2),
     Page("small", "Small window & widget", Icons.Rounded.PictureInPictureAlt, listOf(
         Item.Sub("Picture-in-picture"),
         Item.Sw("aPip", "Picture-in-picture", "Leaving the app while music plays keeps the lyrics in a small window over your other apps."),
@@ -379,7 +379,7 @@ private fun pages(): List<Page> = listOf(
         Item.Txt("Ideas being tried out. They may change, or go away, in a later version. The lyrics ones (the Focus style, Refined credits, Background vocal pop-out, Keep overlapping lines) are in Lyrics, beside what they go with."),
         Item.Sub("Player previews"),
         Item.Sw("xScrub", "Scrub preview", "While you drag the seek bar, a bubble above your finger shows the time it would jump to (and the volume slider, the level). Off, the times show where the song is until you let go. From Spicy Lyrics 6.4.50."),
-        Item.Sw("xSkeleton", "Lyrics loading skeleton", "While lyrics load, faint placeholder lines and a small “Loading lyrics” label instead of the big message. From Spicy Lyrics 6.4.0."),
+        Item.Sw("xSkeleton", "Lyrics loading skeleton (experimental)", "While lyrics load, faint placeholder lines and a small “Loading lyrics” label instead of the big message. From Spicy Lyrics 6.4.0."),
         Item.Sub("Dancing visualizer"),
         Item.Sw("xDance", "Dancing visualizer", "Shigure Ui stays in the bottom-right landscape corner, including with lyrics. Looks up this recording’s BPM from ReccoBeats, without setup or audio capture. Slides out when BPM is unavailable and returns when a match arrives. Animation by ががめ; web version by Guyutongxue. Downloads and prepares the full animations on first use. Pauses with playback and under Settings."),
         Item.Custom("Dance animation parts sequence", shown = { S.b("xDance") }) { DancePartSettings() },
@@ -422,9 +422,18 @@ fun SettingsScreen(background: Backdrop? = null) {
 
 @Composable
 private fun SettingsContent(background: Backdrop?) {
-    val all = remember { pages() }
+    val all = remember(S.lyrics, io.github.bozkow.vibevisualizer.core.HostedConfig.winterAvailable) {
+        pages().filter { p -> (S.lyrics || p.id !in setOf("lyrics", "timing", "tr")) && (p.id != "winter" || io.github.bozkow.vibevisualizer.core.HostedConfig.winterAvailable) }
+            .map { p -> Page(p.id,p.name,p.icon,p.items.filter { item ->
+                val key = when(item) { is Item.Sw -> item.k; is Item.Sl -> item.k; is Item.Ch -> item.k; else -> null }
+                S.lyrics || (key !in setOf("aLyrCover","aRestCover","aUpNext","aPipSize","aPipTop","aAmbLyrics","xSkeleton","winterLyrics") &&
+                    !(item is Item.Custom && (item.search.startsWith("widget settings") || item.search.startsWith("Last lookup") || item.search.startsWith("Clear this song"))) &&
+                    !(item is Item.Sub && item.t == "Debug info and lyrics cache") && !(p.id == "server" && item is Item.Txt))
+            },p.sub,p.group) }
+    }
     var page by remember { mutableStateOf<String?>(E.settingsPage?.takeIf { p -> all.any { it.id == p } }) }
     var q by remember { mutableStateOf("") }
+    LaunchedEffect(all) { if (page != null && all.none { it.id == page }) { page = null; E.settingsPage = "" } }
     LaunchedEffect(E.settingsPage) { E.settingsPage?.takeIf { p -> all.any { it.id == p } }?.let { page = it } }
     LaunchedEffect(page) { page?.let { SettingsUi.last = it; if (it == "cache") Lyr.refreshCounts() } }
     val listState = rememberLazyListState()   // the list keeps its place while a page is open
@@ -697,7 +706,7 @@ fun ItemView(it: Item, h: Dp = 0.dp, v: Dp = 0.dp, shape: Shape = RoundedCornerS
         // the whole tile (its note too) opens the choices
         is Item.Ch -> Needs(it.k, h) { on ->
             var open by remember { mutableStateOf(false) }
-            val cur = it.opts.find { o -> o.first == S.str(it.k) }?.second ?: S.str(it.k)
+            val cur = if (!S.lyrics && it.k.startsWith("aBar") && S.str(it.k) in setOf("resync","timing","tr","rom","addlyr","again")) "Hidden while lyrics are off" else it.opts.find { o -> o.first == S.str(it.k) }?.second ?: S.str(it.k)
             Column(Modifier.fillMaxWidth().clip(shape).clickable(enabled = on, role = Role.DropdownList) { open = true }.padding(horizontal = h, vertical = v).padding(vertical = 4.dp)) {
                 Box {
                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -712,7 +721,7 @@ fun ItemView(it: Item, h: Dp = 0.dp, v: Dp = 0.dp, shape: Shape = RoundedCornerS
                         Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Color.White.copy(alpha = .6f))
                     }
                     DropdownMenu(open, { open = false }, glassMenu(), shape = RoundedCornerShape(18.dp), containerColor = glassMenuColor(), shadowElevation = 16.dp, border = menuEdge) {
-                        it.opts.forEach { (v, l) -> DropdownMenuItem(text = { Text(l, fontWeight = if (v == S.str(it.k)) FontWeight.Bold else FontWeight.Normal) }, onClick = { open = false; E.haptic(); S.set(it.k, v) }) }
+                        (if (!S.lyrics && it.k.startsWith("aBar")) it.opts.filter { o -> o.first !in setOf("resync","timing","tr","rom","addlyr","again") } else it.opts).forEach { (v, l) -> DropdownMenuItem(text = { Text(l, fontWeight = if (v == S.str(it.k)) FontWeight.Bold else FontWeight.Normal) }, onClick = { open = false; E.haptic(); S.set(it.k, v) }) }
                     }
                 }
                 if (it.d.isNotEmpty()) SettingDescription(it.d)
@@ -910,28 +919,6 @@ private fun MyFiles() {
 }
 
 @Composable
-private fun SpicyStatus() {
-    var stat by remember(E.trackVer, E.title, E.artist) { mutableStateOf("Checking…") }
-    LaunchedEffect(Ping.health, E.trackVer, E.title, E.artist) { stat = if (!Server.set) "Needs your server (Help & about → Your server)." else Ping.health?.let { if (it.optBoolean("spicy_key")) "API key saved on your server. Press Test to check it." else "No API key on your server yet. LRCLIB is used meanwhile." } ?: "Your server could not be reached." }
-    Column {
-        Text(stat, fontSize = 13.5.sp, color = Color.White)
-        // Spicy Lyrics' own status page: online, down, under maintenance, and what's planned
-        LaunchedEffect(Unit) { SpicyStatus.fresh() }
-        val fmt = remember { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT) }
-        val st = SpicyStatus.now; val pl = SpicyStatus.planned
-        Text(when { SpicyStatus.checkedAt == 0L -> "Spicy Lyrics’ status: not read yet"
-                st != null -> (if (st.maint) "Spicy Lyrics is under maintenance: " else "Spicy Lyrics is having trouble: ") + st.name
-                else -> "Spicy Lyrics’ status: all services are online" },
-            Modifier.padding(top = 6.dp), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = if (st != null) Color(0xFFFFD27A) else Color.White.copy(alpha = .85f))
-        if (pl != null) Text("Planned: " + pl.name + if (pl.at > 0) ", " + fmt.format(java.util.Date(pl.at)) else "", fontSize = 13.sp, color = Color.White.copy(alpha = .7f))
-        Buttons((if (E.src == "none") "Test connection (sample)" else "Check this song") to { Lyr.testSpicy { stat = it } }, "Status page" to { openUrl(SpicyStatus.PAGE) })
-        Hint("Spicy Lyrics needs your own API key. Create an application in the Spicy Lyrics developer dashboard, copy its secret key (sl_sk_…, shown only once) and save it on your server as config/spicy_key (see the README). It stays there and never reaches the phone.")
-        Hint("Every lyric shown credits its source, and community syncs credit their uploader and maker, as the Spicy Lyrics attribution rules require.")
-        Row { TextButton(onClick = { openUrl("https://developers.spicylyrics.org/dashboard") }) { Text("Dashboard") }; TextButton(onClick = { openUrl("https://developers.spicylyrics.org/docs/attribution") }) { Text("Attribution rules") } }
-    }
-}
-
-@Composable
 private fun SkipLangs() {
     val sel = S.trSkip.split(',').filter { it.isNotEmpty() }.toSet()
     Column {
@@ -996,7 +983,7 @@ private fun SpotifySection() {
         }
         Text(if (!Spotify.connected) (if (id.isNotEmpty()) "Client ID saved. Press Connect." else "Not connected.") else if (E.src == "spotify") (if (Spotify.meta != null) "Connected · " + (if (Spotify.isPlaying) "playing" else "paused") else "Connected · nothing playing") else "Connected. Tap the Spotify chip to use it.",
             Modifier.padding(top = 8.dp), fontSize = 13.5.sp, color = Color.White)
-        Hint("Setup: in the Spotify dashboard, add the Redirect URI above to your app (with a server set, it’s your server’s address, the one the web app already uses), paste the Client ID and press Connect. In development mode, add your own account under the app’s User Management.")
+        Hint("Optional Web API connection: register the Redirect URI above in the Spotify dashboard, paste the Client ID and press Connect. In development mode, add your account under User Management. Android media-session playback does not need this connection.")
         Hint("Bars for the Spotify app on this phone come from “Phone sound” (Visualizer settings). For a nearby speaker, use the microphone.")
     }
 }
@@ -1020,7 +1007,7 @@ private fun CanvasSection() {
     var u by remember { mutableStateOf(Vibe.cfg.canvasUrl) }
     Column {
         OutlinedTextField(u, { u = it; Vibe.cfg.saveCanvasUrl(it) }, Modifier.fillMaxWidth(), label = { Text("Canvas endpoint") }, placeholder = { Text("/api/canvas?id={id}") }, singleLine = true)
-        Hint("Spotify’s public API doesn’t include Canvas videos; your server finds them (with its sp_dc cookie). Another source works too: a URL that returns a video, or JSON with a url field. Placeholders: {id} {uri} {title} {artist}. An address starting with / is on your server.")
+        Hint("Optional advanced override: an HTTPS URL returning a video, or JSON with a url field. Leave the default unchanged to use the built-in Canvas service. Placeholders: {id} {uri} {title} {artist}.")
     }
 }
 
@@ -1100,19 +1087,6 @@ private fun NoteView(n: Updates.Note, open: Boolean) {
         }
         if (o) n.points.forEach { NotePoint(it) }
         else if (n.points.isNotEmpty()) Text("${n.points.size} change" + (if (n.points.size > 1) "s" else "") + " ›", fontSize = 12.sp, color = Color.White.copy(alpha = .5f))
-    }
-}
-
-@Composable
-private fun ServerUpdates() {
-    Column {
-        Text(Updates.serverStat, fontSize = 13.5.sp, color = Color.White)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
-            VTonalButton(onClick = { Updates.checkServer(true) }, enabled = Server.set) { SettingsButtonLabel("Check") }
-            if (Updates.serverNew && Updates.serverCan) VButton(onClick = { Updates.updateServer() }) { SettingsButtonLabel("Update now") }
-        }
-        Hint("The web app (what a browser opens from your server) lives on your server; this downloads its newest version from GitHub onto the server (its settings, keys and saved lyrics stay).")
-        Updates.serverNotes.take(5).forEachIndexed { i, n -> NoteView(n, i == 0) }
     }
 }
 
@@ -1247,7 +1221,7 @@ private fun pageSummary(page: Page): String = when (page.id) {
     "timing" -> "Sync and delay"
     "tr" -> "Translation and romanization"
     "spotify" -> "Playback and connections"
-    "server" -> "Community lyrics and service status"
+    "server" -> "Optional lyrics and service verification"
     "small" -> "PiP and home-screen widgets"
     "perf" -> "Smoothness and power"
     "exp" -> "Optional experiments"

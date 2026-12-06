@@ -6,6 +6,7 @@ import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
 import android.net.Uri
 import android.util.LruCache
+import io.github.bozkow.vibevisualizer.core.readBounded
 import io.github.bozkow.vibevisualizer.core.Net
 import io.github.bozkow.vibevisualizer.core.Vibe
 import java.nio.ByteBuffer
@@ -36,14 +37,40 @@ object Images {
     /** Why the last picture didn't load (for the debug info). */
     var lastError = ""; private set
 
+    private val flights = mutableMapOf<String, kotlinx.coroutines.Deferred<Bitmap?>>()
+    private val flightGuard = kotlinx.coroutines.sync.Mutex()
     suspend fun load(url: String, max: Int = 1000, fresh: Boolean = false): Bitmap? {
+        if (!fresh) mem.get("$url@$max")?.let { return it }
+        val requestContext = kotlin.coroutines.coroutineContext[io.github.bozkow.vibevisualizer.core.SpeculativeRequest.Key] ?: kotlin.coroutines.EmptyCoroutineContext
+        val key = "$url@$max" + if (fresh) "!fresh" else ""
+        val task = flightGuard.withLock {
+            flights.getOrPut(key) { Vibe.scope.async(Dispatchers.IO + requestContext) {
+                try { loadOnce(url,max,fresh) }
+                finally { flightGuard.withLock { flights.remove(key) } }
+            } }
+        }
+        return task.await()
+    }
+
+    /** Player-provided media URI may expose embedded art even when it publishes no artwork URI. */
+    suspend fun embedded(uri: String): Bitmap? = withContext(Dispatchers.IO) {
+        if (!uri.startsWith("content://") && !uri.startsWith("file://")) return@withContext null
+        val data = runCatching {
+            android.media.MediaMetadataRetriever().use { retriever ->
+                retriever.setDataSource(Vibe.app, Uri.parse(uri)); retriever.embeddedPicture
+            }
+        }.getOrNull() ?: return@withContext null
+        decode(data,1600)
+    }
+
+    private suspend fun loadOnce(url: String, max: Int, fresh: Boolean): Bitmap? {
         if (url.isEmpty()) { lastError = "no address"; return null }
         if (url.startsWith("vv-artwork:")) return if (max > 128) mem.get("$url@full") ?: mem.get("$url@128") else mem.get("$url@128")
         if (!fresh) mem.get("$url@$max")?.let { return it }
         val bytes: ByteArray = if (url.startsWith("content:") || url.startsWith("file:") || url.startsWith("android.resource:"))
-            withContext(Dispatchers.IO) { runCatching { Vibe.app.contentResolver.openInputStream(Uri.parse(url))?.use { it.readBytes() } }.getOrNull() } ?: run { lastError = "couldn’t open it"; return null }
+            withContext(Dispatchers.IO) { runCatching { Vibe.app.contentResolver.openInputStream(Uri.parse(url))?.use { it.readBounded(16 * 1024 * 1024) } }.getOrNull() } ?: run { lastError = "couldn’t open it"; return null }
         else try {
-            val r = Net.fetch(url, noCache = fresh)
+            val r = Net.fetch(url, "artwork", noCache = fresh, timeoutMs = 8000)
             if (!r.ok) { lastError = "HTTP ${r.code}"; return null }
             r.body
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
@@ -57,7 +84,7 @@ object Images {
         runCatching {
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
-            var s = 1; while (o.outWidth / (s * 2) >= max && o.outHeight / (s * 2) >= max) s *= 2
+            var s = 1; while (maxOf(o.outWidth, o.outHeight) / (s * 2) >= max) s *= 2
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = s; inPreferredConfig = Bitmap.Config.ARGB_8888 })
                 // on to the graphics card now, in the background: else it went there in the first frame that drew it, and the
                 // song change stuttered
@@ -69,17 +96,22 @@ object Images {
         override fun sizeOf(key: String, value: ByteArray) = value.size
     }
     private val avatarFlights = mutableMapOf<String, kotlinx.coroutines.Deferred<ByteArray?>>()
+    private val avatarFailures = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val avatarGuard = kotlinx.coroutines.sync.Mutex()
 
     /** Share in-flight downloads between compact credits and the details sheet. */
     private suspend fun avatarBytes(url: String): ByteArray? {
         avatarData.get(url)?.let { return it }
+        if (android.os.SystemClock.elapsedRealtime() < (avatarFailures[url] ?: 0L)) return null
         val task = avatarGuard.withLock {
             avatarFlights.getOrPut(url) {
                 Vibe.scope.async(Dispatchers.IO) {
                     try {
                         kotlinx.coroutines.withTimeoutOrNull(12_000) {
-                            avatarData.get(url) ?: Net.fetch(url, "avatar").takeIf { it.ok }?.body?.also { avatarData.put(url, it) }
+                            avatarData.get(url) ?: Net.fetch(url, "avatar", timeoutMs = 6000).let { answer ->
+                                if (answer.ok) answer.body.also { avatarData.put(url,it); avatarFailures.remove(url) }
+                                else { avatarFailures[url] = android.os.SystemClock.elapsedRealtime() + if (answer.code == 404) 300_000 else 10_000; null }
+                            }
                         }
                     } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                     catch (_: Exception) { null }

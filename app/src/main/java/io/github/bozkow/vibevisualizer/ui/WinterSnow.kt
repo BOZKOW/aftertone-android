@@ -12,13 +12,10 @@ import io.github.bozkow.vibevisualizer.core.S
 import io.github.bozkow.vibevisualizer.core.now
 import io.github.bozkow.vibevisualizer.engine.E
 import io.github.bozkow.vibevisualizer.audio.Audio
-import java.time.LocalDate
 import kotlin.math.sin
 import kotlin.math.pow
 import io.github.bozkow.vibevisualizer.engine.Winter
 import kotlin.random.Random
-
-internal fun winterEnabled(mode: String, month: Int) = mode == "always" || mode == "december" && month == 12
 
 /** Seasonal background decoration inspired by Spicy Lyrics' winter mode, drawn on the existing frame clock. */
 @Composable
@@ -37,14 +34,14 @@ internal fun WinterSnow() {
         val energy = if (S.b("winterReact") && live) Audio.bgEnergy.coerceIn(0f,1f) else 0f
         response.step(dt,E.playingState,S.b("winterReact"),live,Audio.bgEnergy,Audio.bass,Audio.bgKick)
         if (E.playingState) { clock[1] += dt*response.fall; clock[2] += dt*response.wind }
-        val seconds = (clock[1]/1000).toFloat(); val wind = (clock[2]/1000).toFloat()
+        val seconds = (clock[1]/1000).toFloat(); val drift = clock[2] * .012 * density
         val count = (40 * 10.0.pow((S.i("winterAmount").coerceIn(25,200)-100)/100.0)).toInt().coerceIn(8,240)
         for (i in 0 until count) {
             val p = i*4
-            val x = ((flakes[p] + wind*.006f + sin(wind*.22f+flakes[p+3]*6.28f)*.025f + response.pulse*.018f*flakes[p+2] + 1f)%1f)*size.width
+            val x = snowX(flakes[p], drift, flakes[p+3], size.width, 48f * density)
             val y = ((flakes[p+1]+seconds*(.018f+flakes[p+2]*.025f))%1f)*size.height
             // Fade both ends; a flake never appears abruptly at the screen boundary.
-            val edge = minOf(y/48f,(size.height-y)/48f,1f).coerceAtLeast(0f)
+            val edge = minOf(y/48f,(size.height-y)/48f,x/(24f*density),(size.width-x)/(24f*density),1f).coerceIn(0f,1f)
             drawCircle(Color.White.copy(alpha = (.2f+flakes[p+2]*.3f+energy*.08f+response.pulse*.08f)*edge),
                 (1f+flakes[p+2]*1.3f)*density, Offset(x,y))
         }

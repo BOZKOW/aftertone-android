@@ -194,7 +194,7 @@ object E {
         if (!Net.online.value) out.add(Prob(100, "err", "offline", "No internet", "Lyrics and Spotify come back when you’re online.",
             steps = listOf("Check that Wi-Fi or mobile data is on, and Airplane mode is off.", "Your own files keep playing, with the lyrics already found; the rest comes back by itself once you're online.")))
         else {
-            if (Ping.serverDown) out.add(Prob(90, "err", "server", "Can’t reach the lyrics service", "Other lyrics sources still work.",
+            if (S.lyrics && Ping.serverDown) out.add(Prob(90, "err", "server", "Can’t reach the lyrics service", "Other lyrics sources still work.",
                 Act("Service status") { runCatching { activity?.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(io.github.bozkow.vibevisualizer.core.HostedBackend.STATUS))) } },
                 listOf("Check your Wi-Fi or mobile connection.", "Open Service status below to check for an outage.", "The app retries automatically; your own files and other lyrics sources remain available.")))
             if (src == "media" && MediaApps.recovering) out.add(Prob(85, "wait", "media-recovery", "Waiting for Spotify", "Last-known song shown; playback timing is paused.",
@@ -328,7 +328,11 @@ object E {
             if (tok != coverTok || mediaArt) return@launch
             // no picture with it, but its address (the Spotify app's spotify:image:…, read as Spicy Lyrics reads it): covers
             // went missing in 0.57.0, the owner's report
-            MediaApps.artUrl()?.let { u -> if (setCover(u, "From " + MediaApps.appName(), tok, canApply = { !mediaArt })) { mediaArt = true; return@launch } }
+            for (u in MediaApps.artUrls()) if (setCover(u, "From " + MediaApps.appName(), tok, canApply = { !mediaArt })) { mediaArt = true; return@launch }
+            MediaApps.mediaFileUri?.let { uri ->
+                val art = Images.embedded(uri)
+                if (tok == coverTok && !mediaArt && setCoverBitmap(art, "From " + MediaApps.appName(), tok)) { mediaArt = true; return@launch }
+            }
             if (tok != coverTok || mediaArt) return@launch
             // Nothing found: take any artwork that arrived meanwhile, else the defaults.
             val last = { if (!mediaArt) { val b = MediaApps.cover(); if (b != null) setCoverBitmap(b, "From " + MediaApps.appName(), tok) else resetCover(holdLast = true) } }
@@ -370,7 +374,13 @@ object E {
         val u = MediaApps.artUrl() ?: return
         if (u == mediaArtUrl) return
         mediaArtUrl = u; val tok = coverTok
-        Vibe.scope.launch { if (tok == coverTok && setCover(u, "From " + MediaApps.appName(), tok, canApply = { MediaApps.artUrl() == u && !MediaApps.hasCover() })) mediaArt = true }
+        Vibe.scope.launch {
+            for (address in MediaApps.artUrls()) {
+                if (tok != coverTok || MediaApps.hasCover()) return@launch
+                if (setCover(address, "From " + MediaApps.appName(), tok, canApply = { MediaApps.artUrl() == u && !MediaApps.hasCover() })) { mediaArt = true; return@launch }
+            }
+            if (tok == coverTok) mediaArtUrl = "" // A failed/denied URI must not permanently suppress later metadata retries.
+        }
     }
     fun sharpenCoverForBreak() { upgradeMediaArtwork(coverTok) }
 
@@ -846,7 +856,7 @@ object E {
     }
 
     @Suppress("UNUSED_PARAMETER") fun show(s: String) { poke() }   // (one screen: a shortcut or a key just wakes it)
-    fun lyricsVisible() = inPip || (ambient && S.b("aAmbLyrics")) || ((wide || screen == "lyrics") && (settingsPage == null || !S.low) && !wizard)   // they go on under Settings' blur   // they go on behind Settings' blur
+    fun lyricsVisible() = S.lyrics && (inPip || (ambient && S.b("aAmbLyrics")) || ((wide || screen == "lyrics") && (settingsPage == null || !S.low) && !wizard))   // they go on under Settings' blur   // they go on behind Settings' blur
     fun goHome() { settingsPage = null; screen = "player" }
 
     /** Settings, on [page], or on the list of pages to pick from ("" while it's open on the list). */
@@ -945,6 +955,7 @@ object E {
         visible = v
         Audio.applyCapture()
         if (v) {
+            Vibe.scope.launch { io.github.bozkow.vibevisualizer.core.HostedConfig.refresh(force = true) }
             SpotifyApp.refresh(Vibe.app); MediaApps.refresh(Vibe.app)
             if (!dj) {
                 val current = if (src == "media") mediaMeta else if (src == "spotify") Spotify.meta else null
@@ -977,6 +988,7 @@ object E {
     fun onSetting(k: String) {
         if (k.startsWith("aWg") || k == "lfont") io.github.bozkow.vibevisualizer.widget.Widgets.refresh()
         when (k) {
+            "lyricsEnabled" -> { if (S.lyrics) Lyr.reloadCurrent() else Lyr.disable(); io.github.bozkow.vibevisualizer.widget.Widgets.refresh() }
             "theme", "c1", "c2" -> Visuals.palDirty = true
             "bars" -> { Audio.setupBands(); Visuals.palDirty = true }
             "bgblur", "bri", "sat" -> { Visuals.palDirty = true; bakeJob?.cancel(); bakeJob = Vibe.scope.launch { delay(150); Visuals.bake(false); Background.applyStill() } }   // once the slider rests

@@ -13,6 +13,7 @@ import java.security.SecureRandom
 import java.security.Signature
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
+import kotlinx.coroutines.sync.withLock
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /** Anonymous installation credentials; private signing keys never leave Android Keystore. */
@@ -84,7 +85,7 @@ object HostedBackend {
         val u = url.toHttpUrl()
         if (u.host != "vibe.bozkow.cz") return emptyMap()
         require(u.scheme == "https")
-        if (!ready() || method != "GET" || u.encodedPath !in setOf("/api/lyrics", "/v1/renew")) return emptyMap()
+        if (!ready() || method != "GET" || u.encodedPath !in setOf("/api/lyrics", "/api/spotify-lyrics", "/v1/renew")) return emptyMap()
         val timestamp = (System.currentTimeMillis()/1000).toString()
         val nonce = b64(SecureRandom().generateSeed(24))
         val emptyHash = b64(java.security.MessageDigest.getInstance("SHA-256").digest(ByteArray(0)))
@@ -94,10 +95,11 @@ object HostedBackend {
         return mapOf("Authorization" to "Bearer ${prefs.getString("credential", "")}", "X-VV-Time" to timestamp,
             "X-VV-Nonce" to nonce, "X-VV-Signature" to b64(rawSignature(signer.sign())))
     }
-    suspend fun renewIfNeeded() {
+    private val renewGuard = kotlinx.coroutines.sync.Mutex()
+    suspend fun renewIfNeeded() = renewGuard.withLock {
         val credential = prefs.getString("credential", "") ?: return
         if (!ready() || payload(credential).getLong("exp")-System.currentTimeMillis()/1000 > 3600) return
-        val response = Net.fetch("$BASE/v1/renew")
+        val response = Net.fetch("$BASE/v1/renew", "spicy", timeoutMs = 5000)
         if (response.ok) response.json()?.optString("credential")?.takeIf { it.isNotBlank() }?.let { prefs.edit().putString("credential",it).apply() }
     }
 }

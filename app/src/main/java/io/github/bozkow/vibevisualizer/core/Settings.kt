@@ -32,6 +32,7 @@ private fun navLang(): String {
 
 object Defaults {
     val S: Map<String, Any> = linkedMapOf(
+        "lyricsEnabled" to false,
         "lstyle" to "spicy",    // the lyrics' style: spicy, simple (lsimple) or focus (xFocus), one of them (kept in step)
         "xFocus" to false, "bgStyle" to "dynamic", "lfont" to "vv", "lsimple" to false, "lminimal" to false,
         "lhover" to true, "lduet" to true, "lcredLast" to false, "lsmooth" to true, "learly" to false, "learlyMs" to 250,
@@ -120,7 +121,7 @@ class Settings(ctx: Context) {
     var onChange: ((String) -> Unit)? = null
 
     init {
-        sp.getString("S", null)?.let { runCatching { fromJson(JSONObject(it), emptySet(), notify = false) } }
+        sp.getString("S", null)?.let { runCatching { val saved = JSONObject(it); fromJson(saved, emptySet(), notify = false); if (!saved.has("lyricsEnabled")) v.getValue("lyricsEnabled").value = true } }
         // once, for settings saved by 0.0.7 or older: 60 fps unless a frame rate was chosen (120 Hz heats the phone up),
         // and the bars in every view
         if (sp.getInt("mig", 0) < 1) {
@@ -141,6 +142,7 @@ class Settings(ctx: Context) {
         if (sp.getInt("mig", 0) < 4) {
             sp.edit().putString("S", toJson().toString()).putInt("mig", 4).apply()
         }
+        if (s("winterMode") == "always") v.getValue("winterMode").value = "december"
         if (s("aDesign") != "glass") v.getValue("aDesign").value = "glass"   // Glass only since 0.50.0 (saved settings or a backup may say "android")
         v.getValue("lstyle").value = style()   // from Simple lyrics mode and Focus mode as they are (older settings, a backup)
         // the Lyrics and Visualizer buttons are gone with their screens (0.38.0): the bars and Lyrics timing instead

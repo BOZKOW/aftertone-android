@@ -1,0 +1,68 @@
+package io.github.bozkow.vibevisualizer.core
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONObject
+import java.time.Instant
+
+/** Public, small, centrally controlled capabilities. No credentials or song metadata are sent. */
+object HostedConfig {
+    private var window: EventWindow? = null
+    var winterAvailable by mutableStateOf(false); private set
+    var spotifyLyricsAvailable by mutableStateOf(false); private set
+    private var job: Job? = null
+    private var fetchedAt = 0L
+    private val refreshGuard = kotlinx.coroutines.sync.Mutex()
+    private val prefs get() = Vibe.app.getSharedPreferences("hosted-config", android.content.Context.MODE_PRIVATE)
+    private fun date(value: String): Long = Instant.parse(value).toEpochMilli()
+    private fun accept(text: String, persist: Boolean) {
+        val now = System.currentTimeMillis()
+        runCatching {
+            val json = JSONObject(text)
+            require(json.optInt("schemaVersion") == 1)
+            val winter = json.getJSONObject("events").getJSONObject("winter")
+            val end = if (winter.isNull("endsAt")) null else date(winter.getString("endsAt"))
+            val next = EventWindow.valid(winter.getBoolean("enabled"), date(winter.getString("startsAt")), end, date(json.getString("expiresAt")), now)
+            require(next != null)
+            window = next
+            spotifyLyricsAvailable = json.optJSONObject("lyricsProviders")?.optBoolean("spotify", false) == true
+            if (persist) prefs.edit().putString("config", text).apply()
+        }
+        update()
+    }
+    private fun update() {
+        val before = winterAvailable
+        winterAvailable = window?.available(System.currentTimeMillis()) == true
+        if (window?.expiresAt?.let { it <= System.currentTimeMillis() } == true) spotifyLyricsAvailable = false
+        if (before != winterAvailable && S.lyrics) io.github.bozkow.vibevisualizer.engine.Lyr.relayout()
+    }
+    fun start() {
+        if (job?.isActive == true) return
+        prefs.getString("config", null)?.let { accept(it, false) }
+        job = Vibe.scope.launch {
+            while (true) {
+                refresh()
+                update()
+                val deadline = window?.let { minOf(it.expiresAt, it.endsAt ?: Long.MAX_VALUE) } ?: Long.MAX_VALUE
+                delay(minOf(60_000L, (deadline - System.currentTimeMillis()).coerceAtLeast(1000L)))
+            }
+        }
+    }
+    suspend fun refresh(force: Boolean = false) = refreshGuard.withLock {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (fetchedAt != 0L && now - fetchedAt in 0 until (if (force) 30_000L else 15 * 60_000L)) return
+        if (!io.github.bozkow.vibevisualizer.engine.E.visible || !Net.online.value) return
+        fetchedAt = now
+        try {
+            val response = Net.fetch(HostedBackend.BASE + "/v1/app-config", "appconfig", timeoutMs = 5000)
+            if (response.ok) accept(response.text, true)
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { } // Last valid lease, never an indefinite local override.
+        update()
+    }
+}

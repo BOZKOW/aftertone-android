@@ -84,7 +84,7 @@ fun SetupWizard() {
     var useFile by remember { mutableStateOf(true) }
     var useSp by remember { mutableStateOf(true) }
     // (no Spotify login step since 0.57.0: the Spotify app is followed through Android, with notification access in "sound")
-    val steps = listOf("welcome", "server") + listOf("lyrics", "sound", "finish")
+    val steps = listOf("welcome", "server") + (if (S.lyrics) listOf("lyrics") else emptyList()) + listOf("sound", "finish")
     var i by remember { mutableIntStateOf(0) }
     val cur = steps[i.coerceIn(0, steps.size - 1)]
     val done = { Vibe.cfg.saveSetup(true); E.wizard = false }
@@ -156,8 +156,8 @@ private fun Welcome(f: Boolean, s: Boolean, setF: (Boolean) -> Unit, setS: (Bool
 
 @Composable
 private fun ServerStep() {
-    H("Optional community lyrics")
-    P("Music visualization works without this step. Enable Spicy Lyrics through our shared HTTPS service with a quick browser verification. No login or API key needed; you can also do this later.")
+    H("Optional lyrics")
+    P("Music visualization works without this step. Enable Lyrics if you want them, then verify this installation for the shared service. No login or API key needed; you can also do this later.")
     HostedSettings()
 }
 
@@ -165,7 +165,7 @@ private fun ServerStep() {
 private fun LyricsStep() {
     H("Lyrics sources")
     P("Your source order sets the preference. A slow source does not have to hold back another answer, and better word timing can replace it. Choose sources and optional source merging in Settings → Lyrics.")
-    Step(1, "Spicy Lyrics: enable community lyrics in Server & connection. No account or personal server is needed.", ok = io.github.bozkow.vibevisualizer.core.HostedBackend.ready())
+    Step(1, "Spicy Lyrics: verify this installation in Enable Lyrics. No account or personal server is needed.", ok = io.github.bozkow.vibevisualizer.core.HostedBackend.ready())
     Step(2, "LRCLIB and NetEase Cloud Music: no setup. AMLL TTML DB too. You can also add your own .lrc or .ttml files.", ok = true)
     Step(3, "Translation and romanization: extra buttons appear when available. Choose your language and service in Settings → Translation.", ok = true)
     Step(4, "Timing follows Android’s player position, including pause and seek. Adjust a song, music app or audio output in Settings → Lyrics timing.", ok = true)

@@ -51,6 +51,8 @@ internal class LookupRequestTrace(val primary: Boolean = false) : kotlin.corouti
 object Net {
     lateinit var http: OkHttpClient
         private set
+    private lateinit var artworkHttp: OkHttpClient
+    private lateinit var avatarHttp: OkHttpClient
     private lateinit var cm: ConnectivityManager
     val stats = mutableStateMapOf<String, NetStat>()     // ping meter: service -> its last request
     val online = mutableStateOf(true)
@@ -61,6 +63,8 @@ object Net {
             .connectTimeout(10, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).callTimeout(35, TimeUnit.SECONDS)
             .cache(Cache(File(ctx.cacheDir, "http"), 30L * 1024 * 1024))
             .build()
+        artworkHttp = http.newBuilder().dispatcher(okhttp3.Dispatcher().apply { maxRequests = 8; maxRequestsPerHost = 4 }).build()
+        avatarHttp = http.newBuilder().dispatcher(okhttp3.Dispatcher().apply { maxRequests = 4; maxRequestsPerHost = 2 }).build()
         cm = ctx.getSystemService(ConnectivityManager::class.java)
         firstLook()
         // what the callback is told, not cm.activeNetwork read again: for an app started in the background (the
@@ -105,6 +109,7 @@ object Net {
     /** A request, timed for the ping meter under [name] (when given). Throws [NetError] when nothing came back. */
     private val gateLock = Any()
     private val requestGate = RequestGate(120, 60_000)
+    private val hostCooldowns = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val hostGates = java.util.concurrent.ConcurrentHashMap<String, RequestGate>()
     fun allowanceInfo(): String = "${requestGate.count(SystemClock.elapsedRealtime())}/120 requests in last minute; 40 protected from fallback searches; avatars leave 20 for preferred lyrics and Canvas"
     private suspend fun pace(url: String, priority: RequestPriority) {
@@ -113,7 +118,7 @@ object Net {
         while (true) {
             val wait = synchronized(gateLock) {
                 val now = SystemClock.elapsedRealtime()
-                val remaining = maxOf(requestGate.waitMs(now, false, priority.globalReserve), gate.waitMs(now, false, priority.hostReserve))
+                val remaining = maxOf(requestGate.waitMs(now, false, priority.globalReserve), gate.waitMs(now, false, priority.hostReserve), ((hostCooldowns[host] ?: 0L) - now).coerceAtLeast(0L))
                 if (remaining == 0L) { requestGate.waitMs(now); gate.waitMs(now) }
                 remaining
             }
@@ -124,7 +129,7 @@ object Net {
 
     suspend fun fetch(
         url: String, name: String? = null, method: String = "GET", headers: Map<String, String> = emptyMap(),
-        body: ByteArray? = null, contentType: String? = null, noCache: Boolean = false,
+        body: ByteArray? = null, contentType: String? = null, noCache: Boolean = false, timeoutMs: Long = 20_000,
     ): Resp {
         val hostedTrace = io.github.bozkow.vibevisualizer.BuildConfig.BUILD_TYPE == "debug" && url.startsWith(HostedBackend.BASE + "/")
         if (hostedTrace) android.util.Log.d("VV-hosted", "request: pacing")
@@ -153,10 +158,20 @@ object Net {
             // the answer read (and closed) off the main thread, wherever it was asked from: reading an https answer is network work
             return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 trace?.phase = "waiting for HTTP response"
-                http.newCall(req).await().use { r ->
+                val client = when (name) { "avatar" -> avatarHttp; "artwork", "canvas" -> artworkHttp; else -> http }
+                val call = client.newCall(req)
+                call.timeout().timeout(timeoutMs, TimeUnit.MILLISECONDS)
+                call.await().use { r ->
                     if (hostedTrace) android.util.Log.d("VV-hosted", "request: HTTP ${r.code}")
                     trace?.phase = "reading HTTP ${r.code} body"
-                    val bytes = r.body.bytes()
+                    val maxBody = 16L * 1024 * 1024 // Also permits existing opt-in dance assets; never read unbounded bodies.
+                    require(r.body.contentLength() <= maxBody) { "Response too large" }
+                    val bytes = r.body.byteStream().readBounded(maxBody.toInt())
+                    if (bytes.size > maxBody) throw NetError("Response too large")
+                    if (r.code == 429 || r.code == 503) retryAfterMs(r.header("Retry-After"),System.currentTimeMillis())?.let {
+                        val host=req.url.host; val until=SystemClock.elapsedRealtime()+it
+                        hostCooldowns.compute(host) { _, old -> maxOf(old ?: 0L,until) }
+                    }
                     val ms = SystemClock.elapsedRealtime() - t0
                     if (name != null) mark(name, ms, r.code)
                     trace?.phase = "processing HTTP ${r.code} response"

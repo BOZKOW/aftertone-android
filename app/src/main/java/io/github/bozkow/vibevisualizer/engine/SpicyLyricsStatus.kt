@@ -28,7 +28,7 @@ object SpicyStatus {
     private var askedAt = 0L
 
     /** Spicy Lyrics is one of the enabled sources with hosted access. */
-    fun used() = HostedBackend.ready() && Lyr.provList().any { it.k == "spicy" && it.on }
+    fun used() = io.github.bozkow.vibevisualizer.core.S.lyrics && HostedBackend.ready() && Lyr.provList().any { it.k == "spicy" && it.on }
 
     /** Every few frames: read again when it's been 10 minutes. */
     fun tick() {
@@ -45,6 +45,7 @@ object SpicyStatus {
     fun fresh() { if (wall() - askedAt > 2 * 60_000) check() }
 
     fun check() {
+        if (!io.github.bozkow.vibevisualizer.core.S.lyrics) return
         askedAt = wall()
         Vibe.scope.launch {
             val page = runCatching { Net.fetch(PAGE, "spicystatus").takeIf { it.ok }?.text }.getOrNull() ?: return@launch

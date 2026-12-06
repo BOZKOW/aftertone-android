@@ -247,7 +247,7 @@ private fun NowPlaying(noLyricsNote: Boolean = false) {
             if (!(CanvasVideo.cvmode && S.b("cvNoArt"))) CoverArt(Modifier.aspectRatio(bigCoverShape(), matchHeightConstraintsFirst = true).canvasShrink(), corner = 22.dp, tall = true)
         }
         if (S.view == "both") ExtraBars(Modifier.fillMaxWidth().height(visualizerHeight()).padding(bottom = 6.dp))   // (48 dp tall until 0.46.1; edge to edge in 0.46.2 only, the owner preferred it inside the margins)
-        SongInfo(big = true, note = noLyricsNote, name = false)
+        SongInfo(big = true, note = noLyricsNote && S.lyrics, name = false)
         AnimatedVisibility(!hidden, enter = expandVertically(expandFrom = Alignment.Top, clip = false) + fadeIn(), exit = shrinkVertically(shrinkTowards = Alignment.Top, clip = false) + fadeOut()) {
             Column { Transport(big = true); if (S.b("volshow")) VolumeRow(); BottomBar() }
         }
@@ -285,7 +285,7 @@ private fun LyricsWithLyrics() {
     var nameAt by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }   // the moving name/artist block (in the root)
     // a long break: the cover in the lyrics' place, gone 2 s before the next line (not while you scroll them)
     val rest = restCover()
-    val rk by animateFloatAsState(if (rest) 1f else 0f, if (S.low || E.reduceMotion()) tween(0) else spring(.85f, if (rest) Spring.StiffnessVeryLow else Spring.StiffnessLow), label = "rest")
+    val rk by animateFloatAsState(if (rest) 1f else 0f, if (S.low || E.reduceMotion()) tween(0) else if (rest) spring(.85f, Spring.StiffnessVeryLow) else tween(360, easing = FastOutSlowInEasing), label = "rest")
     LaunchedEffect(rest, E.trackVer) {
         if (rest) E.sharpenCoverForBreak()
     }
@@ -323,7 +323,7 @@ private fun LyricsWithLyrics() {
             }
             Spacer(Modifier.height(hiddenGap))
         }
-        if (withCover && slot.width > 0f) MovingCover(slot, area, rk, origin, nameAt.bottom)
+        if (withCover && slot.width > 0f) MovingCover(slot, area, rk, origin, nameAt.bottom, rest)
         // The cover travels behind the readable header, never across the first letters of a moving title.
         // Record once in its real layout and draw once here; its controls keep their original hit areas.
         if (liftHeader) Canvas(Modifier.fillMaxSize()) {
@@ -338,7 +338,7 @@ private fun LyricsWithLyrics() {
  *  grows into the middle of the lyrics' [area], as big as the break's cover was, and flows back as the next line comes
  *  (the owner: "make the cover get bigger, the text would stay"). Positions are in the root; [origin] is this layer's. */
 @Composable
-private fun MovingCover(slot: androidx.compose.ui.geometry.Rect, area: androidx.compose.ui.geometry.Rect, k0: Float, origin: Offset, nameBottom: Float = 0f) {
+private fun MovingCover(slot: androidx.compose.ui.geometry.Rect, area: androidx.compose.ui.geometry.Rect, k0: Float, origin: Offset, nameBottom: Float = 0f, inBreak: Boolean = false) {
     val dens = androidx.compose.ui.platform.LocalDensity.current
     val cvk by animateFloatAsState(if (CanvasVideo.cvmode && S.b("cvShrink")) .56f else 1f, if (S.low || E.reduceMotion()) tween(0) else spring(.85f, Spring.StiffnessVeryLow), label = "cvcover")
     val k = k0.coerceIn(0f, 1f)
@@ -355,7 +355,8 @@ private fun MovingCover(slot: androidx.compose.ui.geometry.Rect, area: androidx.
     val scale = pose.scale.coerceAtLeast(.001f)
     val corner = (pose.corner / scale).dp
     val shape = RoundedCornerShape(corner)
-    Box(Modifier.size(with(dens) { surface.toDp() }).graphicsLayer {
+    // The returning artwork must never occlude a newly due lyric after a seek or clock correction.
+    Box(Modifier.zIndex(if (!inBreak && k > .01f) -1f else 0f).size(with(dens) { surface.toDp() }).graphicsLayer {
         transformOrigin = TransformOrigin(0f, 0f)
         translationX = pose.x - origin.x; translationY = pose.y - origin.y
         scaleX = scale; scaleY = scale
@@ -1253,8 +1254,8 @@ private val LocalBarCapsule = androidx.compose.runtime.staticCompositionLocalOf 
  *  always last (Settings → Player screen → Buttons under the controls). */
 @Composable
 private fun BottomBar(big: Boolean = true, mid: Boolean = false, lyricsToggles: Boolean = false) {
-    val picks = (1..4).map { i -> S.str("aBar$i").let { k -> when (k) { "lyrics" -> "bars"; "viz" -> "timing"; else -> k } } }
-    val first = if (!lyricsToggles) emptyList() else listOfNotNull("tr".takeIf { Lyr.needTr && "tr" !in picks }, "rom".takeIf { Lyr.needRom && "rom" !in picks })
+    val picks = (1..4).map { i -> S.str("aBar$i").let { k -> when (k) { "lyrics" -> "bars"; "viz" -> "timing"; else -> k } } }.filter { S.lyrics || it !in setOf("resync","timing","tr","rom","addlyr","again") }
+    val first = if (!S.lyrics || !lyricsToggles) emptyList() else listOfNotNull("tr".takeIf { Lyr.needTr && "tr" !in picks }, "rom".takeIf { Lyr.needRom && "rom" !in picks })
     val count = picks.size + first.size + 1
     BoxWithConstraints(Modifier.fillMaxWidth().then(if (count > 5 && lyricsToggles) Modifier.bleedX(16.dp) else Modifier)
         .padding(top = if (E.wide) 6.dp else 16.dp, bottom = if (E.wide) 4.dp else 12.dp)) {
@@ -1276,6 +1277,7 @@ private fun BottomBar(big: Boolean = true, mid: Boolean = false, lyricsToggles: 
 /** One of the bottom row's buttons you pick (the keys of BAR_CHOICES in Settings). */
 @Composable
 private fun BarButton(k: String, d: Dp) {
+    if (!S.lyrics && k in setOf("resync","timing","tr","rom","addlyr","again")) return
     val sp = E.src == "spotify"
     when (k) {
         "where" -> if (sp) BarIcon(Icons.Rounded.Cast, Spotify.device?.let { "Playing on ${it.name}" } ?: "Choose where Spotify plays", false, d) { E.openSheet("devices") }
@@ -1652,9 +1654,7 @@ private fun CanvasBackdrop(wide: Boolean, centred: Boolean, stage: LandscapeStag
     val view = androidx.compose.ui.platform.LocalView.current
     // Compose insets can be consumed or hidden with the status bar. Keep the physical cutout bounds.
     val composeCutoutTop = WindowInsets.displayCutout.getTop(d)
-    val cameraBounds = view.rootWindowInsets?.displayCutout?.boundingRects.orEmpty().firstOrNull {
-        it.top == 0 && kotlin.math.abs(it.exactCenterX()-view.width/2f) < view.width*.15f
-    }
+    val cameraBounds = rememberCameraCutout()
     val cutoutHeight = maxOf(composeCutoutTop, cameraBounds?.bottom ?: 0).toFloat()
     val centredCutout = cameraBounds != null
     val cameraFadeEnd = if (S.b("cvCameraSoft") && !wide && !lyricsCanvasBlur() && !S.low && centredCutout && cutoutHeight > 0f)
@@ -1798,11 +1798,11 @@ private fun CanvasView() {
 
 /** A long break on the upright Lyrics screen: the cover takes the lyrics' place (not while you scroll them, nor while a
  *  Canvas plays with the cover hidden). */
-private fun lyricBreakCover() = Lyr.view.rest && !(Lyr.view.allsung && S.credPos == "lyrics" && S.b("xRefCred")) && !Lyr.view.lyFree
+private fun lyricBreakCover() = S.lyrics && Lyr.view.rest && !(Lyr.view.allsung && S.credPos == "lyrics" && S.b("xRefCred")) && !Lyr.view.lyFree
 private fun restCover() = lyricBreakCover() && !(CanvasVideo.cvmode && S.b("cvNoArt"))
 
 /** The lookup is done and found no lyrics: the cover takes their place (what's wrong, if anything, is at the top). */
-private fun noLyrics() = Lyr.empty && Lyr.lines == 0
+private fun noLyrics() = !S.lyrics || Lyr.empty && Lyr.lines == 0
 
 /** Side by side with no lyrics (and not the Visualizer): the song alone, in the middle. */
 private fun soloWide() = noLyrics() && E.screen != "viz"
@@ -1854,4 +1854,4 @@ fun toggleRom() {
 @Suppress("unused") private val keep = listOf(Server, ColumnScope::class)
 
 /** Same condition for the displayed video and the shared glass/ambient sources. */
-internal fun lyricsCanvasBlur() = !E.wide && !S.low && !lyricBreakCover() && Lyr.lines > 0 && (E.screen == "lyrics" || E.inPip)
+internal fun lyricsCanvasBlur() = S.lyrics && !E.wide && !S.low && !lyricBreakCover() && Lyr.lines > 0 && (E.screen == "lyrics" || E.inPip)

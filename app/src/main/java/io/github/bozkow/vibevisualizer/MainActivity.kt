@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         androidx.core.content.ContextCompat.registerReceiver(this, pipReceiver, android.content.IntentFilter(PIP_ACTION), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         window.isNavigationBarContrastEnforced = false
+        window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS }
         E.attach(this)
         FilePicker.audio = {
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) askNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -121,7 +122,8 @@ class MainActivity : ComponentActivity() {
         if (Visuals.cover == null) Visuals.setCover(null)
         Audio.setupBands()
         Ping.loop()
-        Lyr.refreshCounts()
+        io.github.bozkow.vibevisualizer.core.HostedConfig.start()
+        if (S.lyrics) Lyr.refreshCounts()
         Updates.whatsNew()
         Updates.auto()
         when {
@@ -139,9 +141,10 @@ class MainActivity : ComponentActivity() {
         when {
             i.action == Intent.ACTION_VIEW && data?.scheme == "vibevisualizer" && data.host == "backend" -> {
                 if (io.github.bozkow.vibevisualizer.core.HostedBackend.callback(data)) {
-                    E.toast("Community lyrics enabled", "ok")
+                    S.set("lyricsEnabled", true)
+                    E.toast("Lyrics enabled", "ok")
                     io.github.bozkow.vibevisualizer.engine.Lyr.reloadCurrent()
-                } else E.toast("Verification expired. Try again in Server & connection.")
+                } else E.toast("Verification expired. Try again in Enable Lyrics.")
             }
             i.action == Intent.ACTION_VIEW && data?.scheme == "vibevisualizer" -> lifecycleScope.launch { if (Spotify.callback(data)) { E.wizard = false; Vibe.cfg.saveSetup(true); E.setSource("spotify") } }
             i.action == Intent.ACTION_VIEW && data != null -> E.openFiles(listOf(data))

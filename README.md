@@ -2,7 +2,7 @@
 
 # Vibe Visualizer for Android
 
-Vibe Visualizer is a native Android **music visualizer**, with audio-reactive bars, animated backgrounds, Spotify Canvas, and album artwork. Synced lyrics, romanization, and translation are additional features you can use alongside the visualizer.
+Vibe Visualizer is a native Android **music visualizer**, with audio-reactive bars, animated backgrounds, Spotify Canvas, and album artwork. Lyrics are off by default on new installations. Enable them if you want synced words, romanization and translation alongside the visualizer.
 
 It follows music from Spotify and other Android music apps, or plays your own local files. Normal use requires no account. The visualizer reacts to audio available on this phone; when Spotify plays on another device, the bars switch off while available song information, timing, lyrics, and controls continue through Android’s media session.
 
@@ -14,12 +14,12 @@ The older web and desktop projects live in [BOZKOW/vibe-visualizer](https://gith
 
 ## In this update
 
-- Spotify controllers stay connected when Android marks their session inactive, so surviving paused and remote sessions keep their metadata, timing and controls. A destroyed session holds its last-known song with a frozen clock and offers to reopen Spotify. No Spotify login is added.
-- Error history is stored locally on the phone, with bounded storage and token redaction. Imported or old personal-helper addresses are no longer contacted; community lyrics continue through the shared HTTPS service.
-- Winter effects have an icy glow on their Settings glass. Local bass hits produce a faster, visible snowfall response; remote playback without local audio uses steady snow.
-- Opening and closing credits preserves hidden playback controls. Typing in Settings and reports no longer activates player shortcuts. Existing scrolling fades and linked contributor details remain.
+- Lyrics are optional, with a single Enable Lyrics switch and related settings hidden while off.
+- Faster, independent loading for artwork, Canvas and credit pictures, with bounded searches and fewer duplicate requests.
+- Smoother instrumental-break cover returns, better separation behind spaced visualizer bars and improved artwork support for other music players.
+- Winter effects follow the shared service’s event schedule. Snow moves continuously, and the camera-cutout Canvas blur stays confined to portrait.
 
-Winter-song detection uses title and album matching; Spicy’s private winter catalog is not available. Android recovery cannot recover metadata or control a remote device after Spotify exposes no usable session; opening Spotify restores its native connection when available.
+Winter-song detection uses title and album matching; Spicy’s private winter catalog is not available. Seasonal availability and hosted-provider capabilities require the matching backend configuration. Android recovery cannot recover metadata or control a remote device after Spotify exposes no usable session.
 
 ## Install
 
@@ -30,7 +30,7 @@ Android 12 or newer. The app is a beta.
    first, as it does with any app from outside the Play Store: that's fine to allow.
 2. Give Vibe Visualizer **notification access** when it asks. That's how it sees what the Spotify app and other music
    apps are playing and controls them; it never reads your notifications.
-3. To enable community lyrics, use **Settings → Server & connection → Enable community lyrics**. Complete the browser verification and return to the app. No login is required. Other supported sources and local TTML/LRC files remain available without this step.
+3. Lyrics are optional. Turn on **Settings → Enable Lyrics** to reveal sources, timing, translation and lyric appearance. Verify this installation there to use Spicy Lyrics through the shared service; no account or personal server is needed. Other supported sources and local TTML/LRC files do not require browser verification. Existing installations retain their previous lyric behavior.
 
 Older releases used a personal helper server; the instructions above describe the new shared-service version.
 

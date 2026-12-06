@@ -174,9 +174,7 @@ private fun AudioSheet() {
 private fun NetSheet() {
     DisposableEffect(Unit) { Ping.open = true; Ping.kick(); onDispose { Ping.open = false } }
     E.sec.intValue
-    SheetTitle("Ping meter", if (Server.set) "updates every 3 s" else "")
-    val h = Ping.health
-    val T = h?.optJSONObject("timing")
+    SheetTitle("Ping meter", "updates every 3 s")
     @Composable
     fun row(name: String, detail: String, v: String, lvl: String) {
         Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -190,14 +188,10 @@ private fun NetSheet() {
         }
     }
     SheetCard {
-    if (Server.set) {
-        Net.stats["app"].let { n -> if (n == null) row("App server", "nginx on your server · checking…", "–", "") else { val ok = n.status != null && n.status < 500; row("App server", "nginx on your server · " + if (ok) "live" else "not answering", if (ok && n.ms != null) "${n.ms} ms" else "—", if (ok) Ping.lvl(n.ms) else "bad") } }
-        Net.stats["helper"].let { n -> if (n == null) row("Server helper", "lyrics, Canvas, settings · checking…", "–", "") else { val ok = n.status != null && n.status < 500; row("Server helper", "lyrics, Canvas, settings · " + if (ok) "live" else "not answering", if (ok && n.ms != null) "${n.ms} ms" else "—", if (ok) Ping.lvl(n.ms) else "bad") } }
-        if (h != null && !h.optBoolean("spicy_key")) row("Spicy Lyrics API", "no API key on the server yet", "off", "")
-        else T?.optJSONObject("spicy").let { sp -> if (sp == null) row("Spicy Lyrics API", "via your server · not used yet", "–", "") else { val ok = sp.optInt("status") in 1..499 && sp.optInt("status") != 429; row("Spicy Lyrics API", "via your server · last request " + ago(System.currentTimeMillis() - sp.optLong("age_s") * 1000), "${sp.optLong("ms")} ms", if (ok) Ping.lvl(sp.optLong("ms")) else "bad") } }
-        if (h != null && !h.optBoolean("logged_in")) row("Spotify Canvas", "guest session (no sp_dc cookie), Canvas off", "off", "")
-        else T?.optJSONObject("canvas").let { cv -> if (cv == null) row("Spotify Canvas", "via your server · not used yet", "–", "") else { val ok = cv.optInt("status") in 1..499; row("Spotify Canvas", "via your server · last request " + ago(System.currentTimeMillis() - cv.optLong("age_s") * 1000), "${cv.optLong("ms")} ms", if (ok) Ping.lvl(cv.optLong("ms")) else "bad") } }
-    } else row("Your server", "not set: Spicy Lyrics, Canvas and Spotify’s lyrics need it", "–", "")
+    Net.stats["helper"].let { n ->
+        val ok = n?.status?.let { it in 200..299 } == true
+        row("Vibe service", "vibe.bozkow.cz · " + if (n == null) "checking…" else if (ok) "online" else "not answering", n?.ms?.let { "$it ms" } ?: "—", if (ok) Ping.lvl(n?.ms) else "bad")
+    }
     @Composable
     fun lastRow(k: String, name: String, desc: String, idle: String) {
         val n = Net.stats[k]
@@ -207,12 +201,17 @@ private fun NetSheet() {
     }
     lastRow("spotify", "Spotify Web API", "now playing", if (Spotify.connected) "waiting for the first check" else "not connected")
     if (SpotifyApp.connected.value) row("Spotify app on this phone", "exact timing and controls, no requests", "live", "good")
-    lastRow("lrclib", "LRCLIB", "lyrics", "not used yet")
-    if (Server.set) { lastRow("spotifylyr", "Spotify lyrics", "via your server", "not used yet"); lastRow("netease", "NetEase Cloud Music", "via your server", "not used yet") }
-    lastRow("google", "Google Translate", "translation & romanization", if (S.tr || S.romMode != "off") "not used yet" else "off")
+    lastRow("canvas", "Spotify Canvas", "video lookup", "not used yet")
+    if (S.lyrics) {
+        lastRow("spicy", "Spicy Lyrics", "shared HTTPS service", "not used yet")
+        lastRow("spotifylyr", "Spotify lyrics", "shared HTTPS service", "not used yet")
+        lastRow("lrclib", "LRCLIB", "lyrics", "not used yet")
+        lastRow("netease", "NetEase Cloud Music", "lyrics", "not used yet")
+        lastRow("google", "Google Translate", "translation & romanization", if (S.tr || S.romMode != "off") "not used yet" else "off")
+    }
     }
     Spacer(Modifier.height(6.dp))
-    Hint("Your server is pinged live. Outside services are timed on real requests only, so they show the last one.")
+    Hint("The shared HTTPS service is checked live. Other services show timings from their last real request.")
 }
 
 /* ---- where Spotify plays ---- */

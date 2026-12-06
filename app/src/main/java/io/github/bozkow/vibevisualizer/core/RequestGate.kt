@@ -24,7 +24,7 @@ internal enum class RequestPriority(val globalReserve: Int, val hostReserve: Int
     companion object {
         fun select(speculative: Boolean, primary: Boolean, service: String?): RequestPriority = when {
             speculative -> SPECULATIVE
-            primary || service == "canvas" -> PRIMARY
+            primary || service in setOf("canvas", "artwork", "appconfig") -> PRIMARY
             service == "avatar" -> AVATAR
             service != null -> FALLBACK
             else -> SPECULATIVE
