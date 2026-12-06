@@ -60,6 +60,13 @@ internal fun SpectrumBars(modifier: Modifier = Modifier) {
             }
             return p
         }
+        // Feather the combined bar shapes rather than drawing a rectangular background.
+        // Reuse the path for three cheap passes; gaps and bar geometry remain unchanged.
+        if (!S.low) clipRect(0f, 0f, W, H) {
+            drawPath(pass(vals, max(1f, bw * .32f)), Color.Black, alpha = .06f)
+            drawPath(pass(vals, max(.7f, bw * .22f)), Color.Black, alpha = .10f)
+            drawPath(pass(vals, max(.5f, bw * .12f)), Color.Black, alpha = .22f)
+        }
         if (glassy) {
             val p = pass(vals, 0f)
             if (paintFrost != null) clipPath(p) { paintFrost(this, at) }
@@ -77,7 +84,6 @@ internal fun SpectrumBars(modifier: Modifier = Modifier) {
             for (k in 1 until st.hist.size) { if (a < .03f) break; drawPath(pass(st.hist[st.hist.size - 1 - k], 0f), brush, alpha = a); a *= keep }
         } else st.hist.clear()
         if (!S.low) clipRect(0f, 0f, W, H) {
-            drawPath(pass(vals, max(1f, bw * .14f)), Color.Black, alpha = .3f)
             if (glow) drawPath(pass(vals, bw * .4f), brush, alpha = .16f)
         }
         drawPath(pass(vals, 0f), brush)
