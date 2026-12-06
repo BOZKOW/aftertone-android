@@ -60,9 +60,6 @@ internal fun SpectrumBars(modifier: Modifier = Modifier) {
             }
             return p
         }
-        // A feathered neutral scrim sits behind the spaced bars, including the gaps. The bar geometry stays untouched.
-        drawRect(Brush.verticalGradient(0f to Color.Transparent, .2f to Color.Black.copy(alpha = .08f),
-            .8f to Color.Black.copy(alpha = .2f), 1f to Color.Transparent), size = size)
         if (glassy) {
             val p = pass(vals, 0f)
             if (paintFrost != null) clipPath(p) { paintFrost(this, at) }
