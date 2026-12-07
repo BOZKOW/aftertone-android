@@ -4,6 +4,8 @@ Aftertone is an unofficial project. It is not made by, endorsed by, or affiliate
 
 Made by [BOZKOW](https://github.com/BOZKOW), [Claude Code](https://claude.com/claude-code), [NikkiHonzulu](https://github.com/NikkiHonzulu) and [Codex](https://openai.com/codex/).
 
+Codex-assisted changes can also be identified by their Codex co-author attribution in the Git commit history.
+
 The lyrics animation (word and letter springs, fill gradient, line dimming and blur), the instrumental-break dots, the
 credits layout and the way romanization is done are adapted from [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics)
 by Spikerko and the Spicy Lyrics contributors (GNU AGPL-3.0). Its spring model is itself a port of
