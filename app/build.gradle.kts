@@ -1,4 +1,4 @@
-// Vibe Visualizer for Android. Built by .github/workflows/android.yml; signed with the release key when it's given
+// Aftertone for Android. Built by .github/workflows/android.yml; signed with the release key when it's given
 // (the same key as the old app, so this installs over it), otherwise with a debug key.
 plugins {
     id("com.android.application")

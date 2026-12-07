@@ -139,7 +139,7 @@ object Widgets {
             if (p != rowAt) continue
             v.setViewVisibility(id("song"), if (songOn) View.VISIBLE else View.INVISIBLE)   // kept in place, so the buttons stay on the right
             v.setViewVisibility(id("cover"), if (songOn) View.VISIBLE else View.GONE)
-            v.setTextViewText(id("title"), E.title.ifEmpty { "Vibe Visualizer" })
+            v.setTextViewText(id("title"), E.title.ifEmpty { "Aftertone" })
             v.setTextViewText(id("artist"), if (E.src == "none") "Open the app to play something" else E.artist)
             thumb?.let { v.setImageViewBitmap(id("cover"), it) } ?: v.setImageViewResource(id("cover"), R.drawable.widget_cover)
             v.setViewVisibility(id("toggle"), if (ctlOn) View.VISIBLE else View.GONE)

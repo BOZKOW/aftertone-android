@@ -72,7 +72,7 @@ internal fun troubleshootingDetails(): ProblemReport.Details {
         if (e.wide) "landscape" else "portrait", if (liquidOn()) "Liquid" else "Frosted", S.str("fpscap"), S.low, S.bgStyle,
         lyricsCanvasBlur(), "automatic", S.bgblur,
         song=e.title, artist=e.artist, source=e.src,
-        musicApp=when(e.src) { "media"->io.github.bozkow.vibevisualizer.media.MediaApps.appName(); "spotify"->"Spotify"; "file"->"Vibe Visualizer local player"; else->"none" },
+        musicApp=when(e.src) { "media"->io.github.bozkow.vibevisualizer.media.MediaApps.appName(); "spotify"->"Spotify"; "file"->"Aftertone local player"; else->"none" },
         provider=Lyr.credit?.let { c->c.source?.let { Lyr.PROVIDERS[it] ?: it } } ?: "none",
         playing=e.playing(), remote=audio.away, online=net.online.value,
         serviceReachable=io.github.bozkow.vibevisualizer.engine.Ping.health?.optBoolean("ready",false)==true,

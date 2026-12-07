@@ -190,7 +190,7 @@ private fun NetSheet() {
     SheetCard {
     Net.stats["helper"].let { n ->
         val ok = n?.status?.let { it in 200..299 } == true
-        row("Vibe service", "vibe.bozkow.cz · " + if (n == null) "checking…" else if (ok) "online" else "not answering", n?.ms?.let { "$it ms" } ?: "—", if (ok) Ping.lvl(n?.ms) else "bad")
+        row("Aftertone service", "vibe.bozkow.cz · " + if (n == null) "checking…" else if (ok) "online" else "not answering", n?.ms?.let { "$it ms" } ?: "—", if (ok) Ping.lvl(n?.ms) else "bad")
     }
     @Composable
     fun lastRow(k: String, name: String, desc: String, idle: String) {

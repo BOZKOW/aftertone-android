@@ -22,7 +22,7 @@ object Crashes {
             runCatching {
                 val sw = StringWriter(); e.printStackTrace(PrintWriter(sw))
                 f.writeText(listOf(
-                    "Vibe Visualizer for Android " + BuildConfig.VERSION_NAME + " · Android " + Build.VERSION.RELEASE + " · " + Build.MANUFACTURER + " " + Build.MODEL,
+                    "Aftertone for Android " + BuildConfig.VERSION_NAME + " · Android " + Build.VERSION.RELEASE + " · " + Build.MANUFACTURER + " " + Build.MODEL,
                     java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date()) + " · thread " + t.name +
                         " · " + runCatching { E.src + (if (E.title.isNotEmpty()) " · " + E.title else "") + (E.settingsPage?.let { " · Settings: $it" } ?: "") }.getOrDefault(""),
                     "",
@@ -40,6 +40,6 @@ object Crashes {
         if (text.isNullOrBlank()) return
         val what = text.substringAfter("\n\n", "").lineSequence().firstOrNull()?.trim().orEmpty()
         Reports.report("crash", what.ifEmpty { "crash" }, text.lineSequence().drop(1).firstOrNull().orEmpty(), text.substringAfter("\n\n", text))
-        E.snack(E.Snack("Vibe Visualizer closed unexpectedly last time", "err", E.Act("Copy details") { Lyr.copy(text); E.copied("Details") }, long = true))
+        E.snack(E.Snack("Aftertone closed unexpectedly last time", "err", E.Act("Copy details") { Lyr.copy(text); E.copied("Details") }, long = true))
     }
 }

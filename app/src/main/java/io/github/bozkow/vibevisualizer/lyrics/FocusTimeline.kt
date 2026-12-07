@@ -29,3 +29,7 @@ internal fun focusSlotOffsets(primary: Int, following: List<Int>, tops: List<Flo
         }
     }
 }
+
+/** Hold the focused line in viewport coordinates, independent of collapsing dot rows above it. */
+internal fun focusHeldScroll(targetY: Float, primaryTop: Float, heldViewportTop: Float): Float =
+    minOf(targetY + primaryTop, heldViewportTop) - primaryTop

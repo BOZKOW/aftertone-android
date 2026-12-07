@@ -1,5 +1,4 @@
-// Vibe Visualizer for Android: a native app (Kotlin, Jetpack Compose) that uses your Vibe Visualizer server for the
-// parts that need it (Spicy Lyrics, Spotify lyrics and Canvas, NetEase) and does everything else on the phone.
+// Aftertone for Android. The application ID and storage remain compatible with earlier releases.
 pluginManagement {
     repositories {
         google()
@@ -14,5 +13,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "VibeVisualizer"
+rootProject.name = "Aftertone"
 include(":app")

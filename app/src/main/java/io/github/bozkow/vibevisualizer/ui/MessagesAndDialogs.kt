@@ -255,7 +255,7 @@ fun UpdatedCard() {
             Column(Modifier.statusBarsSpace().navBarsSpace().padding(24.dp).widthIn(max = 460.dp).fillMaxWidth().glass(RoundedCornerShape(28.dp), strong = true)
                 .clickable(androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}.padding(24.dp)) {
                 Text("App updated", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = .6f), letterSpacing = 1.sp)
-                Text("Vibe Visualizer $v", Modifier.padding(top = 4.dp), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Text("Aftertone $v", Modifier.padding(top = 4.dp), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                 if (pts.isNotEmpty()) Column(Modifier.padding(top = 12.dp).weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     pts.forEach { NotePoint(it, 14.sp) }
                 }

@@ -942,11 +942,11 @@ object Lyr {
 
     fun copy(text: String) {
         val cm = Vibe.app.getSystemService(ClipboardManager::class.java)
-        cm?.setPrimaryClip(ClipData.newPlainText("Vibe Visualizer", text))
+        cm?.setPrimaryClip(ClipData.newPlainText("Aftertone", text))
     }
 
     fun debugInfo(): String = listOf(
-        "Vibe Visualizer debug info",
+        "Aftertone debug info",
         "app: Android ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
         "device: Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER} ${Build.MODEL}",
         "service: https://vibe.bozkow.cz" + " · " + Ping.label,

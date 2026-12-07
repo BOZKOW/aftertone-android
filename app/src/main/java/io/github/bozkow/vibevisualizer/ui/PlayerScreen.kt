@@ -611,7 +611,7 @@ private fun TopBar(modifier: Modifier = Modifier, home: Boolean = false, side: B
     // your own files playing with Spotify connected: the line says so and is the way back (a tap: Spotify again, 0.46.0)
     val back = E.src == "file" && Spotify.connected
     val toSpotify: (() -> Unit)? = if (back) ({ E.setSource("spotify") }) else null
-    val top = when (E.src) { "spotify" -> "SPOTIFY"; "file" -> if (back) "THIS PHONE · ⇄ SPOTIFY" else "THIS PHONE"; "media" -> app; else -> "VIBE VISUALIZER" }
+    val top = when (E.src) { "spotify" -> "SPOTIFY"; "file" -> if (back) "THIS PHONE · ⇄ SPOTIFY" else "THIS PHONE"; "media" -> app; else -> "AFTERTONE" }
     val topIcon = when (E.src) { "spotify" -> VIcons.spotify; "file" -> Icons.Rounded.PhoneAndroid; "media" -> Icons.Rounded.MusicNote; else -> null }
     val sd = Spotify.device
     val dev = when (E.src) { "spotify" -> sd?.name ?: if (Spotify.meta == null) "NOTHING PLAYING" else ""; "file" -> Local.position(); else -> "" }.uppercase()

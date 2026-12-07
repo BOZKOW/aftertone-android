@@ -574,6 +574,7 @@ class LyricsRenderer {
             if (key != d.key) { val fresh = d.key.isEmpty() && focus; d.key = key; d.dirty = true; targets(d, t, focus, fresh) }
         }
         if (focus && lfi >= 0) {
+            tops(t) // Slots and scrolling must use the same dot/background-vocal geometry.
             val gap = (lv.getOrNull(lfi + 1)?.top?.minus(lv[lfi].top + lv[lfi].h) ?: F * .3f).coerceAtLeast(0f)
             val offsets = focusSlotOffsets(lfi, lfnSet.toList(), lv.map { it.top }, lv.map { it.h }, gap)
             for ((j, offset) in offsets) {
@@ -837,8 +838,10 @@ class LyricsRenderer {
         if (lyFree) return
         var y = targetY
         if (S.xFocus && lfi >= 0 && !focusTimeline.ended(lfi, posNow)) {
-            if (focusHoldIndex != lfi) { focusHoldIndex = lfi; focusHoldY = y }
-            y = min(y, focusHoldY); focusHoldY = y
+            val primaryTop = lv.getOrNull(lfi)?.top ?: 0f
+            if (focusHoldIndex != lfi) { focusHoldIndex = lfi; focusHoldY = y + primaryTop }
+            y = focusHeldScroll(y, primaryTop, focusHoldY)
+            focusHoldY = y + primaryTop
         } else focusHoldIndex = -1
         if (S.calm && !S.low) {   // Motion sickness: no scroll; a soft fade out and in around the move (draw)
             if (gliding) { lyY.snap(lyG.value(t)); gliding = false }

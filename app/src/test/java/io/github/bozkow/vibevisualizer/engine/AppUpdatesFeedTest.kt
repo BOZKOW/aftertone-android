@@ -43,6 +43,14 @@ animate&lt;/li&gt;
         assertTrue(f[0].points.isEmpty())
     }
 
+    @Test fun renamedAndHistoricalReleaseTitlesRemainReadable() {
+        val renamed = feed.replace("Vibe Visualizer for Android", "Aftertone for Android")
+        val entry = Updates.parseFeed(renamed).last()
+        assertEquals("Aftertone for Android 0.19.3 beta", entry.title)
+        assertEquals(Updates.parseFeed(feed).last().tag, entry.tag)
+        assertEquals(Updates.parseFeed(feed).last().points, entry.points)
+    }
+
     @Test fun nothing() = assertTrue(Updates.parseFeed("<html>not a feed</html>").isEmpty())
 
     @Test
@@ -55,7 +63,7 @@ animate&lt;/li&gt;
     @Test fun publishedReleaseWithMissingAssetMetadataStillOffersUploadedApk() = kotlinx.coroutines.runBlocking {
         var probed = ""
         val url = Updates.resolveDownload("android-v0.66.5", "") { probed = it; true }
-        assertEquals("https://github.com/BOZKOW/vibe-visualizer-android/releases/download/android-v0.66.5/vibe-visualizer-android.apk", url)
+        assertEquals("https://github.com/BOZKOW/aftertone-android/releases/download/android-v0.66.5/vibe-visualizer-android.apk", url)
         assertEquals(url, probed)
     }
     @Test fun publishingOrUnreachableApkIsNotOfferedAsReady() = kotlinx.coroutines.runBlocking {

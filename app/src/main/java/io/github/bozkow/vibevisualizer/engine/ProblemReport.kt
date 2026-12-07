@@ -4,7 +4,7 @@ import java.net.URLEncoder
 
 /** Deliberately typed/limited diagnostics. Never accept a full preferences dump, lookup log, crash log or server config. */
 object ProblemReport {
-    const val ISSUES = "https://github.com/BOZKOW/vibe-visualizer-android/issues"
+    const val ISSUES = "https://github.com/BOZKOW/aftertone-android/issues"
     data class Details(val version: String, val device: String, val android: String, val orientation: String,
         val glass: String, val fps: String, val low: Boolean, val background: String,
         val canvasBlur: Boolean, val controlsBackdrop: String, val blurAmount: Int,

@@ -388,32 +388,25 @@ private fun CompactCredits(c: Credit, modifier: Modifier = Modifier, right: Bool
         if (c.writers.isNotEmpty()) Text("Written by " + c.writers.joinToString(", "), color = Color.White.copy(alpha = .8f), fontSize = 13.sp,
             modifier = Modifier.fillMaxWidth().pingPong(Int.MAX_VALUE, fadeStart = 12.dp, fadeEnd = 18.dp), fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             textAlign = if (right) TextAlign.End else TextAlign.Start)
-        Row(Modifier.fillMaxWidth().pingPong(Int.MAX_VALUE, fadeStart = 12.dp, fadeEnd = 18.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Provider and directly linked contributors share one scrolling attribution line.
+        // The detail sheet supplements it, rather than hiding required credits behind a tap.
+        Row(Modifier.fillMaxWidth().pingPong(Int.MAX_VALUE, fadeStart = 12.dp, fadeEnd = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             val name = c.source?.let { Lyr.PROVIDERS[it] ?: it } ?: "Unknown source"
-            Text(if (c.source == "spicy_lyrics") "Spicy Lyrics · Community lyrics" else name + (c.via?.let { " · $it" } ?: ""),
-                color = soft, fontSize = 12.sp, fontWeight = FontWeight.Normal,
-                modifier = Modifier)
-        }
-        // Contributor attribution belongs beside the lyrics, with direct profile links.
-        // Keep the detail sheet as an extra action, never as the only way to find the credits.
-        @Composable
-        fun contributor(person: Person, role: String) {
-            Row(Modifier.fillMaxWidth().pingPong(Int.MAX_VALUE, fadeStart = 12.dp, fadeEnd = 18.dp),
-                horizontalArrangement = if (right) Arrangement.End else Arrangement.Start) {
-                Who(person, role)
+            Text(if (c.source == "spicy_lyrics") "Spicy Lyrics" else name + (c.via?.let { " · $it" } ?: ""),
+                color = soft, fontSize = 12.sp, fontWeight = FontWeight.Normal)
+            if (c.source == "spicy_lyrics") {
+                val maker = c.maker
+                val uploader = c.uploader
+                val same = maker != null && uploader != null && maker.username == uploader.username && profileUrl(maker) == profileUrl(uploader)
+                if (same) { Text("·", color = soft); Who(maker!!, "Made & uploaded by") }
+                else {
+                    maker?.let { Text("·", color = soft); Who(it, "Made by") }
+                    uploader?.let { Text("·", color = soft); Who(it, "Uploaded by") }
+                }
             }
+            if (c.source == "unison") c.uploader?.let { Text("·", color = soft); Who(it, "Synced by") }
         }
-        if (c.source == "spicy_lyrics") {
-            val maker = c.maker
-            val uploader = c.uploader
-            val same = maker != null && uploader != null && maker.username == uploader.username && profileUrl(maker) == profileUrl(uploader)
-            if (same) contributor(maker!!, "Made & uploaded by")
-            else {
-                maker?.let { contributor(it, "Made by") }
-                uploader?.let { contributor(it, "Uploaded by") }
-            }
-        }
-        if (c.source == "unison") c.uploader?.let { contributor(it, "Synced by") }
     }
 }
 

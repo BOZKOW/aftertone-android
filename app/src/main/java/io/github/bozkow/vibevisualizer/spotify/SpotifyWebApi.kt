@@ -190,8 +190,8 @@ object Spotify {
             val ra = r.header("Retry-After")?.filter { it.isDigit() }?.toLongOrNull() ?: 0L
             val wait = if (ra > 0) ra.toDouble() else min(300.0, 10.0 * 2.0.pow(spRateN - 1))   // known wait, or 10, 20, 40, 80, 160, 300 s
             backoff = wall() + (wait * 1000).toLong(); waitKnown = if (ra > 0) wait else 0.0
-            throw SpotifyError(if (ra > 0) "Spotify asked Vibe Visualizer to wait ${fmtWait(ra.toDouble())} before asking again. It will carry on by itself then; the lyrics keep running meanwhile."
-                else "Spotify asked Vibe Visualizer to slow down, so it waits a little longer each time until Spotify answers again. The lyrics keep running meanwhile.", rate = true)
+            throw SpotifyError(if (ra > 0) "Spotify asked Aftertone to wait ${fmtWait(ra.toDouble())} before asking again. It will carry on by itself then; the lyrics keep running meanwhile."
+                else "Spotify asked Aftertone to slow down, so it waits a little longer each time until Spotify answers again. The lyrics keep running meanwhile.", rate = true)
         }
         if (!r.ok) throw SpotifyError("Spotify error (HTTP ${r.code}).")
         return r.json() ?: r.jsonArray()

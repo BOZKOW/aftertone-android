@@ -12,7 +12,7 @@ fun HostedSettings() {
         VSwitch(io.github.bozkow.vibevisualizer.core.S.lyrics, { io.github.bozkow.vibevisualizer.core.S.set("lyricsEnabled", it) })
     }
     if (!io.github.bozkow.vibevisualizer.core.S.lyrics) return
-    Hint("Lyrics use Vibe Visualizer’s shared service over HTTPS. No account or personal server is needed. Provider keys stay on the server.")
+    Hint("Lyrics use Aftertone’s shared service over HTTPS. No account or personal server is needed. Provider keys stay on the server.")
     VButton(onClick = { HostedBackend.verify(context) }) {
         Text(if (HostedBackend.ready()) "Verify this installation again" else "Verify this installation")
     }

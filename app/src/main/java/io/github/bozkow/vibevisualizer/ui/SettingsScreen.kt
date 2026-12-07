@@ -199,22 +199,22 @@ private fun pages(): List<Page> = listOf(
         Item.Sw("volshow", "Volume slider"),
         Item.Sw("aLike", "Like button", "The heart beside a Spotify song’s name, to save it to your Liked Songs."),
         Item.Sub("Buttons under the controls"),
-        Item.Txt("The round buttons under play and pause. Settings is always the last one. Grouped controls and the glass timeline are experimental, following Spicy Lyrics."),
+        Item.Txt("The round buttons under play and pause. Settings is always the last one. Grouped controls and the glass timeline are experimental, adapted from Spicy Lyrics."),
         Item.Ch("aBar1", "First button", BAR_CHOICES),
         Item.Ch("aBar2", "Second button", BAR_CHOICES),
         Item.Ch("aBar3", "Third button", BAR_CHOICES),
         Item.Ch("aBar4", "Fourth button", BAR_CHOICES),
         Item.Sub("Song name and seek bar"),
         Item.Ch("aTitle", "Song name size", listOf("s" to "Small", "m" to "Medium", "l" to "Large")),
-        Item.Sw("aYear", "Release year", "Beside the artist, when the song’s year is known. From Spicy Lyrics Mobile 0.18."),
+        Item.Sw("aYear", "Release year", "Beside the artist, when the song’s year is known. Adapted from Spicy Lyrics Mobile 0.18."),
         Item.Sw("aMarquee", "Scroll long names", "A song name too long for its row scrolls through, fading at the sides. Off, it ends in “…”."),
         Item.Ch("aSeek", "Seek bar", listOf("thin" to "Thin", "normal" to "Normal", "thick" to "Thick")),
     ), sub = "Playback buttons, song text and timeline", group = 0),
     Page("artwork", "Cover artwork", Icons.Rounded.Movie, listOf(
-        Item.Sw("aLyrCover", "Cover at the top", "On the Lyrics screen with the phone upright, a big cover beside the song’s name at the top, as Spicy Lyrics Mobile has it. With the Focus style’s Cover in long breaks it grows into the lyrics’ place in a break and goes back as the next line comes. Off: the name and artist alone up there."),
+        Item.Sw("aLyrCover", "Cover at the top", "On the Lyrics screen with the phone upright, a big cover beside the song’s name at the top, in a layout adapted from Spicy Lyrics Mobile. With the Focus style’s Cover in long breaks it grows into the lyrics’ place in a break and goes back as the next line comes. Off: the name and artist alone up there."),
         Item.Sub("Cover"),
         Item.Sl("aCoverR", "Cover corners", 0, 40, 2, "How round the cover’s corners are (0: square).", fmt = { if (it == 0) "Square" else "$it" }),
-        Item.Sw("aMotionCover", "Animated covers", "Where an album has one on Apple Music, its looping video plays over the still cover, including beside the song and in long breaks. A Canvas can play in the background at the same time. On its side, Canvas keeps its own layout without a cover. No account or key is needed: the artist and album go to Apple to find it, and a loop is a few MB, kept on the phone. From Spicy Lyrics Mobile."),
+        Item.Sw("aMotionCover", "Animated covers", "Where an album has one on Apple Music, its looping video plays over the still cover, including beside the song and in long breaks. A Canvas can play in the background at the same time. On its side, Canvas keeps its own layout without a cover. No account or key is needed: the artist and album go to Apple to find it, and a loop is a few MB, kept on the phone. Adapted from Spicy Lyrics Mobile."),
         Item.Sw("online", "Search cover online for your own files"),
         Item.Custom("Choose cover image", onTap = { FilePicker.image?.invoke() }) { Buttons("Choose cover image…" to { FilePicker.image?.invoke() }) },
         Item.Sw("aCoverLine", "Cover outline", "A thin light line around the cover, so it stands out from the background."),
@@ -257,7 +257,7 @@ private fun pages(): List<Page> = listOf(
         Item.Sw("cvShrink", "Smaller cover while a Canvas plays", "The cover glides to a smaller size in the middle, so more of the Canvas shows around it."),
         Item.Txt("Portrait: sharp without lyrics, blurred with lyrics (Colours & background → Blur). Landscape keeps its sharp Canvas stage."),
         Item.Sw("cvCameraSoft", "Soften Canvas behind camera", "A soft blur behind a centred camera cutout in portrait, while Canvas is sharp."),
-        Item.Sl("cvLyrA", "Canvas behind the lyrics", 0, 80, 5, "How much of the video shows behind the lyrics, dimmed so they stay readable. 0: only its soft glow. From Spicy Lyrics Mobile 0.17.", fmt = pct),
+        Item.Sl("cvLyrA", "Canvas behind the lyrics", 0, 80, 5, "How much of the video shows behind the lyrics, dimmed so they stay readable. 0: only its soft glow. Adapted from Spicy Lyrics Mobile 0.17.", fmt = pct),
         Item.Sub("Where it comes from"),
         Item.Sw("cvSpicy", "Spicy Lyrics’ Canvas service", "Look up Spotify Canvas videos through Spicy Lyrics’ Canvas service. Only the Spotify track ID is sent. Unofficial and experimental: availability may change."),
         Item.Custom("Choose canvas video", onTap = { FilePicker.video?.invoke() }) { Buttons("Choose canvas video…" to { FilePicker.video?.invoke() }) },
@@ -284,32 +284,32 @@ private fun pages(): List<Page> = listOf(
         Item.Sub("Sources"),
         Item.Custom("Sources, in priority order Spicy Lyrics LRCLIB NetEase AMLL Spotify your lyrics files") { Sources() },
         Item.Sw("lmerge", "Merge lyrics from sources", "Keep the preferred source’s words and credits, and borrow matching word timing from other enabled sources. Different versions and uncertain matches are kept separate. Off by default."),
-        Item.Sw("lbetter", "Word timing over your order", "A source lower in your list is used over a higher one when it has word-by-word timing and the higher one only has line timing (as Spicy Lyrics Mobile does). Off: your order decides; a source lower down is only used when the ones above it have nothing synced."),
+        Item.Sw("lbetter", "Word timing over your order", "A source lower in your list is used over a higher one when it has word-by-word timing and the higher one only has line timing (adapted from Spicy Lyrics Mobile). Off: your order decides; a source lower down is only used when the ones above it have nothing synced."),
         Item.Sub("Your lyrics files"),
         Item.Custom("Add lyrics files use a file for this song remove all import lrc ttml") { MyFiles() },
         Item.Sub("Looking for lyrics"),
-        Item.Sw("lkeep30", "Keep lyrics longer", "Found lyrics are kept on this phone for 30 days instead of 7, so songs you play often don't look them up again. From Spicy Lyrics Mobile 0.20."),
-        Item.Ch("lstatic", "Auto-scroll for lyrics without timing", listOf("basic" to "Basic", "off" to "Off"), "Basic: lyrics without timing move with the song and hold still through quiet parts (3 s or more of silence the bars hear). Off: they stay where you leave them. From Spicy Lyrics Mobile 0.20."),
+        Item.Sw("lkeep30", "Keep lyrics longer", "Found lyrics are kept on this phone for 30 days instead of 7, so songs you play often don't look them up again. Adapted from Spicy Lyrics Mobile 0.20."),
+        Item.Ch("lstatic", "Auto-scroll for lyrics without timing", listOf("basic" to "Basic", "off" to "Off"), "Basic: lyrics without timing move with the song and hold still through quiet parts (3 s or more of silence the bars hear). Off: they stay where you leave them. Adapted from Spicy Lyrics Mobile 0.20."),
         Item.Sw("lnotice", "No lyrics notice", "Say so when a song has no lyrics."),
         Item.Sw("aPreload", "Get the next songs ready", "A few seconds into a song, the next ones in the queue (the next five in Spotify’s, the next one in the music app’s or your files’) have their lyrics, Canvas and cover looked up, so they show the moment one starts, also when you skip a few. One more request to Spotify a song."),
-        Item.Sw("aUpNext", "Up next (experimental)", "In a song’s last 30 seconds, the song that comes after it shows: on the Lyrics screen upright, a small line under the artist; elsewhere quietly at the top, where notices go, its cover beside its name and artist. Not on repeat-one. The queue is read once more as those 30 seconds begin (one more request to Spotify a song). From Spicy Lyrics 6.5.0."),
+        Item.Sw("aUpNext", "Up next (experimental)", "In a song’s last 30 seconds, the song that comes after it shows: on the Lyrics screen upright, a small line under the artist; elsewhere quietly at the top, where notices go, its cover beside its name and artist. Not on repeat-one. The queue is read once more as those 30 seconds begin (one more request to Spotify a song). Adapted from Spicy Lyrics 6.5.0."),
         Item.Sub("Text"),
         Item.Sl("lsize", "Text size", 60, 200),
-        Item.Ch("lfont", "Lyrics font", listOf("vv" to "Vibe Visualizer", "spicy" to "Spicy Lyrics", "system" to "System font"), "Spicy Lyrics: the display cut Spicy Lyrics shows lyrics in."),
+        Item.Ch("lfont", "Lyrics font", listOf("vv" to "Aftertone", "spicy" to "Spicy Lyrics", "system" to "System font"), "Spicy Lyrics: the display cut Spicy Lyrics shows lyrics in."),
         Item.Sub("Style"),
         Item.Ch("lstyle", "Lyrics style", listOf("spicy" to "Spring", "simple" to "Bloom", "focus" to "Focus"),
-            "Spring: every word fills, grows, lifts and glows as it's sung (Spicy Lyrics' own). Bloom: the sung part fades in behind one soft edge, words float up as they're sung, and the letters of a short held word swell, spread, lift and glow (Spicy Lyrics' Simple, refreshed). Focus: the line being sung sharp in the middle until it's sung to the end; the next one flies in from the bottom 200 ms before it's sung, finished ones fly up and away. Spring and Bloom as Spicy Lyrics 6.5.0 names them."),
-        Item.Sw("lspace", "Increased line spacing (experimental)", "With Spring, the lines are spaced by the text size, as Bloom spaces them (a little tighter). From Spicy Lyrics 6.5.0."),
-        Item.Sw("xBgPop", "Background vocal pop-out (experimental)", "Background vocals stay tucked under their line until it’s sung, then slide out while the lines below make room. With Bloom. From Spicy Lyrics 6.4.70."),
+            "Spring: every word fills, grows, lifts and glows as it's sung (adapted from Spicy Lyrics). Bloom: the sung part fades in behind one soft edge, words float up as they're sung, and the letters of a short held word swell, spread, lift and glow (adapted from Spicy Lyrics’ Simple style). Focus: the line being sung sharp in the middle until it's sung to the end; the next one flies in from the bottom 200 ms before it's sung, finished ones fly up and away. Spring and Bloom as Spicy Lyrics 6.5.0 names them."),
+        Item.Sw("lspace", "Increased line spacing (experimental)", "With Spring, the lines are spaced by the text size, as Bloom spaces them (a little tighter). Adapted from Spicy Lyrics 6.5.0."),
+        Item.Sw("xBgPop", "Background vocal pop-out (experimental)", "Background vocals stay tucked under their line until it’s sung, then slide out while the lines below make room. With Bloom. Adapted from Spicy Lyrics 6.4.70."),
         Item.Ch("ljoinMode", "Join split words", listOf("off" to "Off", "full" to "All words", "steady" to "Steadily sung", "held" to "Held words"),
-            "A word sung in syllables shown as one word. All words: every one that's a word (no space inside, not in a script written without spaces). Steadily sung: only those sung without a gap and at an even pace. Held words: only those held long enough to be drawn letter by letter. A dash or a slash between parts ends a word there (“tea|ry-|eyed” is “teary-” then “eyed”). From Spicy Lyrics 6.5.0."),
-        Item.Sw("ljoinPace", "Keep syllable pace", "A joined held word still reads as one word, but each syllable’s letters fill at that syllable’s own speed, so a long “per” and a quick “fect” keep their timing. From Spicy Lyrics Mobile 0.18."),
+            "A word sung in syllables shown as one word. All words: every one that's a word (no space inside, not in a script written without spaces). Steadily sung: only those sung without a gap and at an even pace. Held words: only those held long enough to be drawn letter by letter. A dash or a slash between parts ends a word there (“tea|ry-|eyed” is “teary-” then “eyed”). Adapted from Spicy Lyrics 6.5.0."),
+        Item.Sw("ljoinPace", "Keep syllable pace", "A joined held word still reads as one word, but each syllable’s letters fill at that syllable’s own speed, so a long “per” and a quick “fect” keep their timing. Adapted from Spicy Lyrics Mobile 0.18."),
         Item.Sw("lminimal", "Fade away previous lines", "Hide lines that have already been sung (Minimal lyrics mode before)."),
-        Item.Sw("xKeep", "Keep overlapping lines (experimental)", "With Fade away previous lines, a line that ends while one above it is still being sung stays on screen, dimmed. From Spicy Lyrics 6.4.50."),
+        Item.Sw("xKeep", "Keep overlapping lines (experimental)", "With Fade away previous lines, a line that ends while one above it is still being sung stays on screen, dimmed. Adapted from Spicy Lyrics 6.4.50."),
         Item.Sw("lblur", "Blur inactive lines"),
         Item.Sw("lhover", "Highlight on press", "Show a soft box behind a line while your finger is on it."),
         Item.Sw("lduet", "Duet line padding", "Indent each singer’s lines toward their side, so duets read as two columns."),
-        Item.Sw("lbgBr", "Background vocals in brackets", "Show background vocals as (like this), as Spicy Lyrics Mobile can."),
+        Item.Sw("lbgBr", "Background vocals in brackets", "Show background vocals as (like this), using an option adapted from Spicy Lyrics Mobile."),
         Item.Sub("With the Focus style"),
         Item.Sw("aRestCover", "Cover in long breaks", "When nothing is sung for 5 s or more, the cover takes the lyrics’ place, until the next line comes in."),
         Item.Sub("Scrolling"),
@@ -317,7 +317,7 @@ private fun pages(): List<Page> = listOf(
         Item.Sw("learly", "Early scroll", "Start scrolling to the next line just before it’s sung."),
         Item.Sl("learlyMs", "Early scroll time (ms)", 0, 800, 10, "How far ahead of the line the scroll starts.", fmt = { "$it ms" }),
         Item.Sub("Credits"),
-        Item.Sw("xRefCred", "Refined credits (experimental)", "Quiet credits right below the last line: the songwriters, then the source, dim until the last line is sung, scrolled into view as the song ends. Turning it on moves the credits under the lyrics (below); off, they go back to the corner. From Spicy Lyrics 6.4.50."),
+        Item.Sw("xRefCred", "Refined credits (experimental)", "Quiet credits right below the last line: the songwriters, then the source, dim until the last line is sung, scrolled into view as the song ends. Turning it on moves the credits under the lyrics (below); off, they go back to the corner. Adapted from Spicy Lyrics 6.4.50."),
         Item.Ch("credPos", "Lyrics credits", listOf("corner" to "Bottom-left corner", "lyrics" to "Under the lyrics"), "The provider, maker and uploader are always shown while lyrics are on screen (required by Spicy Lyrics)."),
         Item.Sw("lcredLast", "Credits follow the last singer", "With credits under the lyrics: when a song ends on a line sung from the right, the credits move to the right too."),
     ), sub = "Sources, your lyrics files, size, font, the lyrics style, scrolling, credits", group = 1),
@@ -358,10 +358,10 @@ private fun pages(): List<Page> = listOf(
     Page("small", "Small window & widget", Icons.Rounded.PictureInPictureAlt, listOf(
         Item.Sub("Picture-in-picture"),
         Item.Sw("aPip", "Picture-in-picture", "Leaving the app while music plays keeps the lyrics in a small window over your other apps."),
-        Item.Sw("aPipTop", "Current line at the top", "In the small window, the line being sung sits just under its top edge instead of its middle, so the room goes to the lines coming next. From Spicy Lyrics Mobile 0.17."),
+        Item.Sw("aPipTop", "Current line at the top", "In the small window, the line being sung sits just under its top edge instead of its middle, so the room goes to the lines coming next. Adapted from Spicy Lyrics Mobile 0.17."),
         Item.Sl("aPipSize", "Lyrics size in picture-in-picture", 60, 200, 10, "The small window’s own size, so big lyrics on the full screen don’t leave one word per row there."),
         Item.Sub("Home screen widget"),
-        Item.Txt("Touch and hold your home screen, then Widgets → Vibe Visualizer. It follows the song line by line while the app runs. Each widget has its own settings: touch and hold it → Settings, or pick it here."),
+        Item.Txt("Touch and hold your home screen, then Widgets → Aftertone. It follows the song line by line while the app runs. Each widget has its own settings: touch and hold it → Settings, or pick it here."),
         Item.Custom("widget settings lines around romanization translation size song controls progress background darker centred") { WidgetList() },
     ), sub = "Picture-in-picture, home screen widgets", group = 2),
     Page("perf", "Performance & battery", VIcons.bolt, listOf(
@@ -378,8 +378,8 @@ private fun pages(): List<Page> = listOf(
     Page("exp", "Experiments", Icons.Rounded.Science, listOf(
         Item.Txt("Ideas being tried out. They may change, or go away, in a later version. The lyrics ones (the Focus style, Refined credits, Background vocal pop-out, Keep overlapping lines) are in Lyrics, beside what they go with."),
         Item.Sub("Player previews"),
-        Item.Sw("xScrub", "Scrub preview", "While you drag the seek bar, a bubble above your finger shows the time it would jump to (and the volume slider, the level). Off, the times show where the song is until you let go. From Spicy Lyrics 6.4.50."),
-        Item.Sw("xSkeleton", "Lyrics loading skeleton (experimental)", "While lyrics load, faint placeholder lines and a small “Loading lyrics” label instead of the big message. From Spicy Lyrics 6.4.0."),
+        Item.Sw("xScrub", "Scrub preview", "While you drag the seek bar, a bubble above your finger shows the time it would jump to (and the volume slider, the level). Off, the times show where the song is until you let go. Adapted from Spicy Lyrics 6.4.50."),
+        Item.Sw("xSkeleton", "Lyrics loading skeleton (experimental)", "While lyrics load, faint placeholder lines and a small “Loading lyrics” label instead of the big message. Adapted from Spicy Lyrics 6.4.0."),
         Item.Sub("Dancing visualizer"),
         Item.Sw("xDance", "Dancing visualizer", "Shigure Ui stays in the bottom-right landscape corner, including with lyrics. Looks up this recording’s BPM from ReccoBeats, without setup or audio capture. Slides out when BPM is unavailable and returns when a match arrives. Animation by ががめ; web version by Guyutongxue. Downloads and prepares the full animations on first use. Pauses with playback and under Settings."),
         Item.Custom("Dance animation parts sequence", shown = { S.b("xDance") }) { DancePartSettings() },
@@ -405,7 +405,7 @@ private fun pages(): List<Page> = listOf(
         Item.Sub("This phone"),
         Item.Custom("Notification access battery app info permissions") { PhoneLinks() },
         Item.Sub("Start over"),
-        Item.Custom("Open setup guide forget this device") { Buttons("Open setup guide" to { E.settingsPage = null; E.wizard = true }, "Forget this device" to { E.ask = E.Ask("Forget this device?", "Deletes Vibe Visualizer’s settings, saved lyrics and imported lyrics files from this phone.",
+        Item.Custom("Open setup guide forget this device") { Buttons("Open setup guide" to { E.settingsPage = null; E.wizard = true }, "Forget this device" to { E.ask = E.Ask("Forget this device?", "Deletes Aftertone’s settings, saved lyrics and imported lyrics files from this phone.",
             listOf(E.Act("Cancel"), E.Act("Forget", pri = true) { Sync.forget { E.settingsPage = null; E.wizard = true } })) }) },
         Item.Custom("Reset all settings") { Buttons("Reset all settings" to { Vibe.settings.resetAll(); E.toast("Settings reset", "ok") }) },
         Item.Sub("About"),
@@ -1113,7 +1113,7 @@ private fun Backup() {
                 val cm = Vibe.app.getSystemService(android.content.ClipboardManager::class.java)
                 val t = cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(Vibe.app)?.toString() ?: ""
                 val n = Sync.restore(t)
-                if (n < 0) E.toast("That isn’t a copy of Vibe Visualizer’s settings", "warn") else E.toast("$n settings restored", "ok")
+                if (n < 0) E.toast("That isn’t a copy of Aftertone’s settings", "warn") else E.toast("$n settings restored", "ok")
             })
     }
 }
@@ -1122,9 +1122,9 @@ private fun Backup() {
 private fun About() {
     Column(Modifier.padding(top = 12.dp)) {
         HorizontalDivider(color = Color.White.copy(alpha = .1f))
-        Text("Vibe Visualizer for Android " + io.github.bozkow.vibevisualizer.BuildConfig.VERSION_NAME, Modifier.padding(top = 12.dp), fontWeight = FontWeight.Bold, color = Color.White)
-        Hint("Vibe Visualizer is free software under the GNU AGPL-3.0. Its lyrics animation is ported from Spicy Lyrics by Spikerko and contributors. Vibe Visualizer is an unofficial project, not made by or affiliated with Spicy Lyrics. Inter font by Rasmus Andersson (OFL). Japanese readings by kuromoji (Apache 2.0).")
-        Row { TextButton(onClick = { openUrl("https://github.com/BOZKOW/vibe-visualizer-android") }) { Text("Source code") }; TextButton(onClick = { openUrl("https://www.gnu.org/licenses/agpl-3.0.html") }) { Text("License") }; TextButton(onClick = { openUrl("https://github.com/Spikerko/spicy-lyrics") }) { Text("Spicy Lyrics") } }
+        Text("Aftertone for Android " + io.github.bozkow.vibevisualizer.BuildConfig.VERSION_NAME, Modifier.padding(top = 12.dp), fontWeight = FontWeight.Bold, color = Color.White)
+        Hint("Aftertone is free software under the GNU AGPL-3.0. Its lyrics animation and related features are adapted from Spicy Lyrics by Spikerko and contributors, and Spicy Lyrics Mobile by TheX24 and contributors. Aftertone is an unofficial project, not made by or affiliated with Spicy Lyrics. Inter font by Rasmus Andersson (OFL). Japanese readings by kuromoji (Apache 2.0).")
+        Row { TextButton(onClick = { openUrl("https://github.com/BOZKOW/aftertone-android") }) { Text("Source code") }; TextButton(onClick = { openUrl("https://www.gnu.org/licenses/agpl-3.0.html") }) { Text("License") }; TextButton(onClick = { openUrl("https://github.com/Spikerko/spicy-lyrics") }) { Text("Spicy Lyrics") } }
     }
     @Suppress("unused") val keep = listOf(Defaults, Net)
 }
@@ -1262,7 +1262,7 @@ private fun WidgetList() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var ids by remember { mutableStateOf(io.github.bozkow.vibevisualizer.widget.Widgets.placed()) }
     LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(2000); val n = io.github.bozkow.vibevisualizer.widget.Widgets.placed(); if (!n.contentEquals(ids)) ids = n } }   // placed while you look
-    if (ids.isEmpty()) { Hint("No Vibe Visualizer widget on your home screen yet."); return }
+    if (ids.isEmpty()) { Hint("No Aftertone widget on your home screen yet."); return }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ids.forEachIndexed { i, id ->
             val (w, h) = io.github.bozkow.vibevisualizer.widget.Widgets.sizeDp(id)

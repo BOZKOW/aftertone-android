@@ -40,4 +40,21 @@ class FocusTimelineTest {
         assertEquals(0f, next[0]!!, 0f)
         assertEquals(tops[1] + first[1]!!, tops[2] + next[2]!!, 0f)
     }
+    @Test fun collapsingBreakDotsCannotPullTheFocusedLineUnderTheHeader() {
+        val viewportTop = 36f
+        val beforeDotsCollapse = 500f
+        val afterDotsCollapse = 367f // The 133 px dot row has disappeared.
+        val before = focusHeldScroll(viewportTop - beforeDotsCollapse, beforeDotsCollapse, viewportTop)
+        val after = focusHeldScroll(viewportTop - afterDotsCollapse, afterDotsCollapse, before + beforeDotsCollapse)
+        assertEquals(viewportTop, before + beforeDotsCollapse, .001f)
+        assertEquals(viewportTop, after + afterDotsCollapse, .001f)
+    }
+    @Test fun heldLineStillMovesUpForOverlapButDoesNotDipWhenSecondaryLineEnds() {
+        val top = 500f
+        val movedUp = focusHeldScroll(20f - top, top, 36f)
+        assertEquals(20f, movedUp + top, .001f)
+        val held = focusHeldScroll(36f - top, top, movedUp + top)
+        assertEquals(20f, held + top, .001f)
+    }
+
 }

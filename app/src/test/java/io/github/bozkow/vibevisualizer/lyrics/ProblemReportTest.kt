@@ -22,7 +22,7 @@ class ProblemReportTest {
         val title = "歌詞 & blur? #1"; val body = ProblemReport.body("Step 1\nA+B & C?", details)
         val uri = URI(ProblemReport.draftUrl(title, body)!!)
         assertEquals("github.com", uri.host)
-        assertEquals("/BOZKOW/vibe-visualizer-android/issues/new", uri.path)
+        assertEquals("/BOZKOW/aftertone-android/issues/new", uri.path)
         val fields = uri.rawQuery.split('&').associate { val p = it.split('=', limit = 2); p[0] to URLDecoder.decode(p[1], "UTF-8") }
         assertEquals(title, fields["title"]); assertEquals(body, fields["body"])
         assertEquals(setOf("title", "body"), fields.keys)

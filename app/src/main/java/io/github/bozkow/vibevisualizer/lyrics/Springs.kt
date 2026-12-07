@@ -12,7 +12,7 @@ import kotlin.math.sqrt
 /* ==== Lyrics animation, ported from Spicy Lyrics ====
    Source: https://github.com/Spikerko/spicy-lyrics (src/utils/Lyrics/Animator/Lyrics/LyricsAnimator.ts,
    src/modules/Spring.ts, src/utils/Lyrics/Applyer/Utils/Emphasize.ts, src/css/Lyrics/Mixed.css)
-   Copyright (c) Spikerko and the Spicy Lyrics contributors, licensed AGPL-3.0; ported to Kotlin for Vibe Visualizer,
+   Copyright (c) Spikerko and the Spicy Lyrics contributors, licensed AGPL-3.0; ported to Kotlin for Aftertone,
    which is AGPL-3.0 as well (through its web app's JavaScript port). The Spring is itself a port of Fraktality's spr (MIT). */
 
 private const val SL_SLEEP_OFFSET_SQ = (1.0 / 3840) * (1.0 / 3840)

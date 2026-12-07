@@ -1,12 +1,14 @@
-<p align="center"><img src="docs/logo.svg" width="96" alt="Vibe Visualizer logo"></p>
+<p align="center"><img src="docs/logo.svg" width="96" alt="Aftertone logo"></p>
 
-# Vibe Visualizer for Android
+# Aftertone for Android
 
-Vibe Visualizer is a native Android **music visualizer**, with audio-reactive bars, animated backgrounds, Spotify Canvas, and album artwork. Lyrics are off by default on new installations. Enable them if you want synced words, romanization and translation alongside the visualizer.
+Existing Vibe Visualizer installations update to Aftertone in place. Your settings, saved lyrics and imported files stay on the phone; no uninstall is needed.
+
+Aftertone (formerly Vibe Visualizer) is a native Android **music visualizer**, with audio-reactive bars, animated backgrounds, Spotify Canvas, and album artwork. Lyrics are off by default on new installations. Enable them if you want synced words, romanization and translation alongside the visualizer.
 
 It follows music from Spotify and other Android music apps, or plays your own local files. Normal use requires no account. The visualizer reacts to audio available on this phone; when Spotify plays on another device, the bars switch off while available song information, timing, lyrics, and controls continue through Android’s media session.
 
-> **Unofficial.** Vibe Visualizer is not made by, endorsed by, or affiliated with Spicy Lyrics. Its lyrics animation and seasonal features are adapted from [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics). Community lyrics use the [Spicy Lyrics API](https://developers.spicylyrics.org) through Vibe Visualizer’s shared service. See [Credits](#credits) and [License](#license).
+> **Unofficial.** Aftertone is not made by, endorsed by, or affiliated with Spicy Lyrics. Its lyrics animation and seasonal features are adapted from [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics). Community lyrics use the [Spicy Lyrics API](https://developers.spicylyrics.org) through Aftertone’s shared service. See [Credits](#credits) and [License](#license).
 
 The [dedicated backend](backend/README.md) runs on its own server through Cloudflare Tunnel at **https://vibe.bozkow.cz**. Service availability: [status.bozkow.cz](https://status.bozkow.cz). Provider secrets stay on the server. Users do not need to self-host or supply an API key. An anonymous browser verification protects community-lyrics access without creating an account; installation signing keys stay in Android Keystore.
 
@@ -14,21 +16,21 @@ The older web and desktop projects live in [BOZKOW/vibe-visualizer](https://gith
 
 ## In this update
 
-- Lyrics are optional, with a single Enable Lyrics switch and related settings hidden while off.
-- Faster, independent loading for artwork, Canvas and credit pictures, with bounded searches and fewer duplicate requests.
-- Smoother instrumental-break cover returns, better separation behind spaced visualizer bars and improved artwork support for other music players.
-- Winter effects follow the shared service’s event schedule. Snow moves continuously, and the camera-cutout Canvas blur stays confined to portrait.
+- Vibe Visualizer is now **Aftertone**, including the launcher name, setup, widgets and troubleshooting details.
+- Existing installations update in place, keeping settings, saved lyrics and imported files.
+- Source code and issue reports move to **BOZKOW/aftertone-android**. Legacy update download links remain compatible.
+- Compact credits keep the songwriter line and one scrolling provider/contributor line, with direct profile links.
+- Correct Focus lyric placement when the instrumental dots disappear.
 
-Winter-song detection uses title and album matching; Spicy’s private winter catalog is not available. Seasonal availability and hosted-provider capabilities require the matching backend configuration. Android recovery cannot recover metadata or control a remote device after Spotify exposes no usable session.
 
 ## Install
 
 Android 12 or newer. The app is a beta.
 
-1. Download `vibe-visualizer-android.apk` from the newest release on the [Releases page](../../releases) on the phone
+1. Download `aftertone-android.apk` from the newest release on the [Releases page](../../releases) on the phone
    and open it (allow installing from your browser when Android asks). Google Play Protect may offer to check the app
    first, as it does with any app from outside the Play Store: that's fine to allow.
-2. Give Vibe Visualizer **notification access** when it asks. That's how it sees what the Spotify app and other music
+2. Give Aftertone **notification access** when it asks. That's how it sees what the Spotify app and other music
    apps are playing and controls them; it never reads your notifications.
 3. Lyrics are optional. Turn on **Settings → Enable Lyrics** to reveal sources, timing, translation and lyric appearance. Verify this installation there to use Spicy Lyrics through the shared service; no account or personal server is needed. Other supported sources and local TTML/LRC files do not require browser verification. Existing installations retain their previous lyric behavior.
 
@@ -86,24 +88,23 @@ build number comes from the version (0.24.0 is 124000), so every release counts 
 In **Settings → Help & about → Report a problem**, describe what happened and how to reproduce it.
 Preview the report, optionally include basic device/display details, then review and submit it on GitHub.
 A GitHub account is needed to submit; **Copy report** is available too. Reports stay in this repository's
-[issue tracker](https://github.com/BOZKOW/vibe-visualizer-android/issues) for later review, including in future
+[issue tracker](https://github.com/BOZKOW/aftertone-android/issues) for later review, including in future
 Codex sessions. There is no automatic upload or AI monitoring. Keys, server addresses, listening history and
 logs are not collected for the report. Keep private information out of the description.
 
 ## Credits
 
-Made by [BOZKOW](https://github.com/BOZKOW), built together with [Claude Code](https://claude.com/claude-code)
-(Anthropic's Claude).
+Made by [BOZKOW](https://github.com/BOZKOW), developed with assistance from [Claude Code](https://claude.com/claude-code) and [Codex](https://openai.com/codex/).
 
 The lyrics animation (word and letter springs, fill gradient, line dimming and blur), the instrumental-break dots, the
-credits layout and the way romanization is done are ported from [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics)
+credits layout and the way romanization is done are adapted from [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics)
 by Spikerko and the Spicy Lyrics contributors (GNU AGPL-3.0). Its spring model is itself a port of
 [spr](https://github.com/Fraktality/spr) by Fraktality (MIT).
 
-From [Spicy Lyrics Mobile](https://github.com/spicylyrics/mobile) by TheX24 (GNU AGPL-3.0): background vocals in
+Features adapted from [Spicy Lyrics Mobile](https://github.com/spicylyrics/mobile) by TheX24 (GNU AGPL-3.0): background vocals in
 brackets and a song's own lyrics delay, the lyric clock that reads music apps' position reports, the timing kept per
 audio output, the lookup order (the first source alone, then the rest at once, better timing winning), the back-off
-for failing sources, the 20-second limit per source, the song-change handling at the end of a track, the cleaning of
+for failing sources, independently bounded source requests, the song-change handling at the end of a track, the cleaning of
 file names, word timing in LRC lyrics and the translations under their lines, the delay per music app, the Canvas
 behind the lyrics, the small window's line at the top, the One UI widget size fix, Apple Music's animated covers, your
 own background color, Keep syllable pace, the language of the lyrics' own translations, the Unison, LRCMux, lrc.red,
@@ -124,6 +125,6 @@ The optional dance artwork is fetched from [Guyutongxue’s project](https://git
 
 ## License
 
-Vibe Visualizer for Android is free software, licensed under the [GNU Affero General Public License v3.0](LICENSE)
+Aftertone for Android is free software, licensed under the [GNU Affero General Public License v3.0](LICENSE)
 (AGPL-3.0), because it includes code ported from Spicy Lyrics and Spicy Lyrics Mobile. The app links to its source
 code under *Settings → Help & about*.

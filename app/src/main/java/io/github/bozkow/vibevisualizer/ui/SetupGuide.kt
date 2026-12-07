@@ -142,7 +142,7 @@ fun SetupWizard() {
 @Composable
 private fun Welcome(f: Boolean, s: Boolean, setF: (Boolean) -> Unit, setS: (Boolean) -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) { AppLogo(80.dp, Modifier.padding(top = 20.dp)) }
-    H("Welcome to Vibe Visualizer")
+    H("Welcome to Aftertone")
     P("Your music, brought to life with audio-reactive bars, moving backgrounds and album artwork. Add synced lyrics if you want them. No account or personal server needed.")
     @Composable fun opt(on: Boolean, t: String, d: String, set: (Boolean) -> Unit) {
         Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).choiceCard(on, RoundedCornerShape(20.dp), .06f).clickable { set(!on) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -180,7 +180,7 @@ private fun SoundStep() {
         if (!perm.value) VTonalButton(onClick = { Perms.mic { ok -> perm.value = ok; if (ok) S.set("aCap", "phone") } }, Modifier.padding(top = 6.dp)) { Text("Allow") }
     }
     val acc = SpotifyApp.access.value
-    Step(2, "Song detection, playback timing and controls: allow notification access to discover Android media sessions from Spotify and other music apps. Vibe Visualizer does not read notification contents. Available controls depend on the music app.", ok = acc) {
+    Step(2, "Song detection, playback timing and controls: allow notification access to discover Android media sessions from Spotify and other music apps. Aftertone does not read notification contents. Available controls depend on the music app.", ok = acc) {
         if (!acc) VTonalButton(onClick = { Perms.notificationAccess() }, Modifier.padding(top = 6.dp)) { Text("Open notification access") }
     }
     P("Playing on another device? The bars stay off without local audio. Lyrics, timing and controls can continue while Spotify exposes a usable Android session; otherwise open Spotify to reconnect.")

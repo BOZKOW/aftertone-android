@@ -199,7 +199,7 @@ object E {
                 listOf("Check your Wi-Fi or mobile connection.", "Open Service status below to check for an outage.", "The app retries automatically; your own files and other lyrics sources remain available.")))
             if (src == "media" && MediaApps.recovering) out.add(Prob(85, "wait", "media-recovery", "Waiting for Spotify", "Last-known song shown; playback timing is paused.",
                 Act("Open Spotify") { SpotifyApp.open(Vibe.app) },
-                listOf("Open Spotify to let it restore its Android controls, then return to Vibe Visualizer.", "The last artwork and lyrics stay visible while the connection recovers.", "For One UI, add Spotify to Battery → Background usage limits → Never sleeping apps.")))
+                listOf("Open Spotify to let it restore its Android controls, then return to Aftertone.", "The last artwork and lyrics stay visible while the connection recovers.", "For One UI, add Spotify to Battery → Background usage limits → Never sleeping apps.")))
             if (src == "spotify" && !Spotify.connected) out.add(Prob(80, "err", "spotify", "Spotify isn’t connected", "Log in again to follow what you play.", Act("Connect") { spLogin() },
                 listOf("Connect (below) and log in to Spotify.", "Its Client ID is in Settings → Music apps & Spotify.")))
             else if (sp && Spotify.errMsg.isNotEmpty()) out.add(Prob(70, "err", "spotify", "Spotify isn’t answering", Spotify.errMsg.substringBefore(". ").take(90), Act("Try again") { Spotify.poll() },

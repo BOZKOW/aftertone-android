@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Vibe Visualizer</string>
+    <string name="app_name">Aftertone</string>
     <string name="sc_lyrics">Lyrics</string>
     <string name="sc_lyrics_long">Open the lyrics</string>
     <string name="sc_viz">Visualizer</string>

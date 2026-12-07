@@ -16,7 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.core.app.NotificationManagerCompat
 import io.github.bozkow.vibevisualizer.media.LyricClock
 
-/** Only here so Android lists Vibe Visualizer under notification access: with it, the app can see the media
+/** Only here so Android lists Aftertone under notification access: with it, the app can see the media
  *  sessions of the music apps on this phone, the Spotify app's and the others' (what plays, where in the song, and
  *  their controls). No notification is read. */
 class SessionListener : NotificationListenerService() {

@@ -1,4 +1,4 @@
-# Hosted Vibe Visualizer service
+# Hosted Aftertone service
 
 Status: [backend/](../backend/README.md) is deployed and enabled at https://vibe.bozkow.cz, with a service-authenticated Cloudflare Tunnel to the dedicated PC. The Android preview has completed anonymous registration and a live Spicy lyrics lookup on the S21 FE. Remaining rollout and compatibility work is listed in the backend README.
 
