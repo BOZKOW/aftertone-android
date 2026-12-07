@@ -106,6 +106,18 @@ object Net {
         cont.invokeOnCancellation { runCatching { cancel() } }
     }
 
+    /** Remove old raw hosted lyric responses only. Other HTTP content, settings and logins stay intact. */
+    fun purgeHostedLyricsCache() {
+        runCatching {
+            val urls = http.cache?.urls() ?: return
+            while (urls.hasNext()) {
+                val u = java.net.URI(urls.next())
+                if ((u.host in setOf("vibe.bozkow.cz", "aftertone.bozkow.cz") && u.path == "/api/lyrics") ||
+                    u.host in setOf("translate.googleapis.com", "translate.google.com")) urls.remove()
+            }
+        }
+    }
+
     /** A request, timed for the ping meter under [name] (when given). Throws [NetError] when nothing came back. */
     private val gateLock = Any()
     private val requestGate = RequestGate(120, 60_000)
@@ -151,7 +163,8 @@ object Net {
             headers.forEach { (k, v) -> header(k, v) }
             installationHeaders.forEach { (k, v) -> header(k, v) }
             header("User-Agent", "VibeVisualizer-Android")
-            if (noCache) header("Cache-Control", "no-cache")
+            if (name in setOf("spicy", "google", "deepl", "libre", "ai")) header("Cache-Control", "no-store, no-cache")
+            else if (noCache) header("Cache-Control", "no-cache")
         }.build()
         if (hostedTrace) android.util.Log.d("VV-hosted", "request: sending")
         try {
@@ -180,9 +193,10 @@ object Net {
             }
         } catch (e: IOException) {
             if (name != null) mark(name, null, null)
+            if (name in setOf("spicy", "google", "deepl", "libre", "ai")) throw NetError("Service request failed (${e.javaClass.simpleName})")
             throw NetError(e.message ?: e.javaClass.simpleName, e)
         } catch (e: IllegalArgumentException) {
-            throw NetError("not a valid address: $url", e)
+            throw NetError("Invalid service address")
         }
     }
 

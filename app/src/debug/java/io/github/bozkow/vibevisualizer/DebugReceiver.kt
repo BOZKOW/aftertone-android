@@ -30,6 +30,7 @@ class DebugReceiver : BroadcastReceiver() {
             if (i.hasExtra("spicyFileProbe")) SpicyFileProbe.run()
             if (i.hasExtra("focusOverlapProbe")) FocusOverlapProbe.run()
             if (i.hasExtra("renderProbe")) RenderProbe.run()
+            if (i.hasExtra("localAudioProbe")) LocalAudioProbe.run()
             if (i.hasExtra("coverRecovery")) CoverRecoveryProbe.run()
             if (i.hasExtra("sessionRecovery")) SessionRecoveryProbe.run(c.applicationContext)
             if (set != null && to != null) Defaults.S[set]?.let { d ->

@@ -47,7 +47,7 @@ object CreditsPreview {
             val shown = io.github.bozkow.vibevisualizer.engine.Preload::class.java.getDeclaredField("shown\$delegate").apply { isAccessible = true }
                 .get(io.github.bozkow.vibevisualizer.engine.Preload) as androidx.compose.runtime.MutableState<io.github.bozkow.vibevisualizer.lyrics.SongMeta?>
             val oldShown = shown.value
-            val old = LyricsResult(Lyr.L, Lyr.lsync, Lyr.label, Lyr.credit)
+            val old = Lyr.presentationResult() ?: LyricsResult(Lyr.L, Lyr.lsync, Lyr.label, Lyr.credit)
             val bools = listOf("xFocus", "xRefCred", "aRestCover", "aLyrCover", "aMotionCover").associateWith { S.b(it) }
             val strings = listOf("credPos", "view", "romMode", "uiHide").associateWith { S.str(it) }
             restore = {
@@ -56,6 +56,7 @@ object CreditsPreview {
                 E.src = src; E.title = title; E.artist = artist; E.clockOverride = clock
                 io.github.bozkow.vibevisualizer.engine.Visuals.setCover(cover, quiet = true)
                 if (old.lines.isEmpty()) Lyr.clear("") else apply(old)
+                if (src == "media") E.onMediaTrack(force = true)
                 E.poke()
             }
         }
@@ -105,7 +106,12 @@ object CreditsPreview {
             else (0..2).map { Line(it * 2.0, it * 2.0 + 1.5, "Fixture lyric line ${it + 1}") }
         E.clockOverride = if (mode.startsWith("pipbg")) 11.0 else if (mode.startsWith("duet")) 2.0 else if (mode.endsWith("end")) 7.0 else 1.0
         apply(LyricsResult(lines, !static, "Spicy Lyrics", Credit("spicy_lyrics", writers = listOf("Fixture Writer"),
-            maker = Person("fixture-maker", null, null, null), uploader = Person("fixture-uploader", null, null, null))))
+            maker = Person("fixture-maker", null, "https://example.invalid/maker", null),
+            uploader = Person("fixture-uploader", null, "https://example.invalid/uploader", null)),
+            provenance = io.github.bozkow.vibevisualizer.lyrics.LyricsProvenance(
+                io.github.bozkow.vibevisualizer.lyrics.RetentionRuntime.now(),
+                io.github.bozkow.vibevisualizer.lyrics.RetentionRuntime.now() + 300_000,
+                io.github.bozkow.vibevisualizer.lyrics.RetentionRuntime.generation)))
         E.poke()
         Handler(Looper.getMainLooper()).postDelayed({
             if (roman) {

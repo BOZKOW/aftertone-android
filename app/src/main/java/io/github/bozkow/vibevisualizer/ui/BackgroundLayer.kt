@@ -148,7 +148,8 @@ half4 main(float2 fc) {
     q += 0.05 * float2(sin((p.x + p.y) * 4.3 + t * 0.9), cos((p.x - p.y) * 3.7 - t * 1.1));
     q += 0.025 * float2(sin(length(p) * 9.0 - t * 1.3), cos(length(p) * 7.0 + t));
     float2 st = clamp(q + 0.5, 0.0, 1.0) * 128.0;
-    half4 c = mix(prev.eval(st), img.eval(st), mixv);
+    half4 c = img.eval(st);
+    if (mixv < 1.0) c = mix(prev.eval(st), c, mixv);
     half l = dot(c.rgb, half3(0.213, 0.715, 0.072));
     c.rgb = clamp((mix(half3(l), c.rgb, sat) - 0.5) * 1.06 + 0.5, 0.0, 1.0);
     c.rgb *= (1.0 - dim);

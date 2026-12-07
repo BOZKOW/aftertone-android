@@ -1,5 +1,7 @@
 package io.github.bozkow.vibevisualizer.ui
 
+import androidx.compose.foundation.clickable
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.runtime.remember
 import androidx.compose.animation.core.MutableTransitionState
@@ -121,11 +123,17 @@ private fun PipScreen() {
     Column(Modifier.fillMaxSize()) {
         if (Lyr.lines > 0) {
             LyricsPane(Modifier.fillMaxWidth().weight(1f), compact = true, padStart = 12f, padEnd = 12f)
-            // where the lyrics are from, in one small line (the window has no corner for the credits)
+            // Attribution is visible in the window; Android's PiP menu supplies direct profile actions.
             Lyr.credit?.let { c ->
-                val who = when (c.source) { "spicy_lyrics" -> (c.maker ?: c.uploader)?.let { " · @" + it.username }; "unison" -> c.uploader?.let { " · " + it.username }; else -> null }
-                val from = if (c.source == "file") "From your file" else (c.source?.let { Lyr.PROVIDERS[it] ?: it } ?: "") + (who ?: "")
-                if (from.isNotEmpty()) Text(from, Modifier.padding(horizontal = 12.dp), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = .55f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val sources = io.github.bozkow.vibevisualizer.lyrics.attributionSources(c)
+                Text(if (c.source == "file") "From your file" else sources.joinToString(" + ") {
+                    io.github.bozkow.vibevisualizer.lyrics.providerName(it.source,Lyr.PROVIDERS)
+                }, Modifier.padding(horizontal = 12.dp), fontSize = 9.sp, color = Color.White.copy(alpha=.65f))
+                io.github.bozkow.vibevisualizer.lyrics.attributionPeople(c).forEach { (role, p) ->
+                    Text("$role ${p.username}", Modifier.padding(horizontal = 12.dp).then(
+                        io.github.bozkow.vibevisualizer.lyrics.contributorUrl(p)?.let { url -> Modifier.clickable { openUrl(url) } } ?: Modifier),
+                        fontSize = 9.sp, color = Color.White.copy(alpha=.7f))
+                }
             }
         }
         else Box(Modifier.fillMaxWidth().weight(1f).padding(12.dp), contentAlignment = Alignment.CenterStart) {

@@ -51,6 +51,8 @@ half4 main(float2 p) {
     float2 s = clamp(c + v * 0.92 - normal * (rim * 0.5 * t * t), float2(0.5), size - 0.5);
     float2 fringe = normal * min(1.25, rim * 0.035) * t * t;
     half4 g = content.eval(s);
+    // In the interior, fringe is exactly zero: the other two reads would return the same sample.
+    if (t <= 0.0) return half4(min(g.r, g.a), g.g, min(g.b, g.a), g.a);
     half4 red = content.eval(clamp(s + fringe, float2(0.5), size - 0.5));
     half4 blue = content.eval(clamp(s - fringe, float2(0.5), size - 0.5));
     return half4(min(red.r, g.a), g.g, min(blue.b, g.a), g.a);

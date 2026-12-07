@@ -130,10 +130,12 @@ fun LyricsPane(modifier: Modifier = Modifier, areaHeightPx: Float = 0f, compact:
     val prob = if (n == 0 && problems) E.problems(false).firstOrNull() else null
     val full = behind && !compact && (!S.xFocus || view.isStatic)
     var aboveArea by remember { mutableIntStateOf(0) }; var underArea by remember { mutableIntStateOf(0) }   // px of the screen
+    var areaBottom by remember { mutableStateOf(0f) }
+    val bleedBoundary = LocalLyricsBleedBoundary.current
     var leftOf by remember { mutableIntStateOf(0) }; var rightOf by remember { mutableIntStateOf(0) }
     // (Low performance mode: nothing shows out there, as they only fade: no bigger box, and no lines drawn there to be erased)
     val out = full && !S.low
-    val bleedT = if (out) aboveArea else 0; val bleedB = if (out) underArea else 0
+    val bleedT = if (out) aboveArea else 0; val bleedB = if (out) lyricBleedBelow(areaBottom, underArea.toFloat(), bleedBoundary?.bottom) else 0
     // room at the sides for the blur to fade by itself: on its side, cut off where this column ends, it showed as a sharp line
     // ([startRoom]: no further than the gap to what's on the left: on its side the blurred lines reached 20 dp over the cover)
     val sideRoom = with(dens) { 40.dp.roundToPx() }
@@ -143,10 +145,13 @@ fun LyricsPane(modifier: Modifier = Modifier, areaHeightPx: Float = 0f, compact:
     val softDone = rememberGraphicsLayer()
     androidx.compose.runtime.DisposableEffect(softDone) { onDispose { if (Frost.lyrics === softDone) Frost.lyrics = null } }
     val cheap = S.low || E.quiet   // (Low performance mode, and under Settings' blur: they only fade at the ends)
+    // Resolve dp using the stable composition density, not a mutable nested recording DrawScope.
+    val softFeatherPx = with(dens) { 64.dp.toPx() }
     val softFx = remember(dens) { val r = with(dens) { 14.dp.toPx() } / 8f; BlurEffect(r, r, TileMode.Decal) }
     BoxWithConstraints(modifier.onGloballyPositioned { c ->
         if (behind) {
             val at = c.positionInWindow(); val root = c.findRootCoordinates().size
+            areaBottom = at.y + c.size.height
             val y = at.y.roundToInt().coerceAtLeast(0); aboveArea = y; underArea = (root.height - y - c.size.height).coerceAtLeast(0)
             val x = at.x.roundToInt().coerceAtLeast(0); leftOf = x; rightOf = (root.width - x - c.size.width).coerceAtLeast(0)
         }
@@ -184,14 +189,20 @@ fun LyricsPane(modifier: Modifier = Modifier, areaHeightPx: Float = 0f, compact:
                         val rem = ((view.drawnY % f) + f) % f
                         soft.compositingStrategy = androidx.compose.ui.graphics.layer.CompositingStrategy.Offscreen
                         if (soft.renderEffect !== softFx) soft.renderEffect = softFx
-                        soft.record(IntSize(sw, sh)) {
+                        soft.record(dens, layoutDirection, IntSize(sw, sh)) {
                             scale(1f / f, 1f / f, pivot = Offset.Zero) { translate(0f, f - rem) { view.drawPlain(this, (a + rp) * h, (b - rp) * h) } }
                             // (.6: what's over them stays easy to read; the mask stays where it is on the screen)
                             val shh = sh.toFloat(); val up = (f - rem) / f / shh; val hk = h / f / shh
                             drawRect(Brush.verticalGradient(*bandStops(a * hk + up, b * hk + up, rp * hk, .6f, 0f)), blendMode = BlendMode.DstIn)
                         }
                         softDone.compositingStrategy = androidx.compose.ui.graphics.layer.CompositingStrategy.Offscreen
-                        softDone.record(IntSize(sw, sh)) { drawLayer(soft) }
+                        softDone.record(dens, layoutDirection, IntSize(sw, sh)) {
+                            drawLayer(soft)
+                            val edge = minOf(softFeatherPx / f, size.height * .25f).coerceAtLeast(1f)
+                            val end = ((h + f - rem) / f / size.height).coerceIn(0f, 1f)
+                            val start = (end - edge / size.height).coerceAtLeast(0f)
+                            drawRect(Brush.verticalGradient(0f to Color.Black, start to Color.Black, end to Color.Transparent, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                        }
                         translate(0f, rem - f) { scale(f, f, pivot = Offset.Zero) { drawLayer(softDone) } }
                         Frost.lyrics = softDone; Frost.lyricsY = rem - f
                     }
@@ -314,7 +325,7 @@ private fun EmptyLines(icon: ImageVector, title: String, sub: String, act: E.Act
 
 /* ---- credits, as Spicy Lyrics lays them out (its attribution rules want them on screen with the lyrics) ---- */
 
-fun profileUrl(x: Person): String? = if (x.url?.startsWith("https://") == true) x.url else x.id?.let { "https://spicylyrics.org/uid/" + java.net.URLEncoder.encode(it, "UTF-8") }
+fun profileUrl(x: Person): String? = io.github.bozkow.vibevisualizer.lyrics.contributorUrl(x)
 
 @Composable
 fun Avatar(url: String?, size: Int) {
@@ -392,20 +403,13 @@ private fun CompactCredits(c: Credit, modifier: Modifier = Modifier, right: Bool
         // The detail sheet supplements it, rather than hiding required credits behind a tap.
         Row(Modifier.fillMaxWidth().pingPong(Int.MAX_VALUE, fadeStart = 12.dp, fadeEnd = 18.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            val name = c.source?.let { Lyr.PROVIDERS[it] ?: it } ?: "Unknown source"
-            Text(if (c.source == "spicy_lyrics") "Spicy Lyrics" else name + (c.via?.let { " · $it" } ?: ""),
-                color = soft, fontSize = 12.sp, fontWeight = FontWeight.Normal)
-            if (c.source == "spicy_lyrics") {
-                val maker = c.maker
-                val uploader = c.uploader
-                val same = maker != null && uploader != null && maker.username == uploader.username && profileUrl(maker) == profileUrl(uploader)
-                if (same) { Text("·", color = soft); Who(maker!!, "Made & uploaded by") }
-                else {
-                    maker?.let { Text("·", color = soft); Who(it, "Made by") }
-                    uploader?.let { Text("·", color = soft); Who(it, "Uploaded by") }
-                }
+            io.github.bozkow.vibevisualizer.lyrics.attributionSources(c).forEachIndexed { index, source ->
+                if (index > 0) Text("+", color = soft)
+                Text(io.github.bozkow.vibevisualizer.lyrics.providerName(source.source, Lyr.PROVIDERS), color = soft, fontSize = 12.sp)
             }
-            if (c.source == "unison") c.uploader?.let { Text("·", color = soft); Who(it, "Synced by") }
+            io.github.bozkow.vibevisualizer.lyrics.attributionPeople(c).forEach { (role, person) ->
+                Text("·", color = soft); Who(person, role)
+            }
         }
     }
 }
@@ -417,9 +421,10 @@ internal fun CreditDetails() {
     val c = CreditDetail.selected ?: return
     Text("Credits", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
     if (c.writers.isNotEmpty()) Text("Written by " + c.writers.joinToString(", "), color = Color.White.copy(alpha = .8f))
-    Text(c.source?.let { Lyr.PROVIDERS[it] ?: it } ?: "Unknown source", color = Color.White)
-    c.maker?.let { Who(it, "Made by") }
-    c.uploader?.let { Who(it, "Uploaded by") }
+    Text(io.github.bozkow.vibevisualizer.lyrics.attributionSources(c).joinToString(" + ") {
+        io.github.bozkow.vibevisualizer.lyrics.providerName(it.source,Lyr.PROVIDERS)
+    }, color = Color.White)
+    io.github.bozkow.vibevisualizer.lyrics.attributionPeople(c).forEach { (role, person) -> Who(person, role) }
     c.via?.let { Text("Additional sources: $it", color = Color.White.copy(alpha = .7f)) }
 }
 

@@ -91,6 +91,9 @@ class MainActivity : ComponentActivity() {
                 pipParams(pl && pip)
             }
         }
+        lifecycleScope.launch {
+            snapshotFlow { Lyr.credit to Lyr.lines }.collect { pipParams(E.playingState && S.b("aPip")) }
+        }
         lifecycleScope.launch { snapshotFlow { S.b("aLock") }.collect { setShowWhenLocked(it) } }
         E.unlock = { go ->
             val km = getSystemService(android.app.KeyguardManager::class.java)
@@ -164,8 +167,8 @@ class MainActivity : ComponentActivity() {
         if (!isInPictureInPictureMode) { E.onVisible(false); CanvasVideo.onBackground() }
         Vibe.settings.flush()
     }
-    private var androidAnim = 1f
-    private fun readAndroidAnim() { androidAnim = runCatching { Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f) }
+    private val androidAnim get() = io.github.bozkow.vibevisualizer.core.SystemMotion.scale
+    private fun readAndroidAnim() { io.github.bozkow.vibevisualizer.core.SystemMotion.refresh() }
 
     override fun onResume() { super.onResume(); readAndroidAnim(); SpotifyApp.refresh(this); io.github.bozkow.vibevisualizer.media.MediaApps.refresh(this); Background.resume(); Updates.showConfirm() }
 
@@ -203,6 +206,15 @@ class MainActivity : ComponentActivity() {
         fun act(a: String, icon: Int, title: String, req: Int) = android.app.RemoteAction(android.graphics.drawable.Icon.createWithResource(this, icon), title, title,
             android.app.PendingIntent.getBroadcast(this, req, Intent(PIP_ACTION).setPackage(packageName).putExtra("a", a), android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT))
         val playing = E.playingState
+        val links = Lyr.credit?.let { c -> io.github.bozkow.vibevisualizer.lyrics.attributionPeople(c) }.orEmpty()
+            .distinctBy { it.second.url }.mapNotNull { (role, person) ->
+                val url = io.github.bozkow.vibevisualizer.lyrics.contributorUrl(person) ?: return@mapNotNull null
+                val label = "$role ${person.username}"
+                android.app.RemoteAction(android.graphics.drawable.Icon.createWithResource(this, if (role == "Uploaded by") R.drawable.pip_uploader else R.drawable.pip_maker), label, label,
+                    android.app.PendingIntent.getActivity(this, url.hashCode(), Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)),
+                        android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT))
+            }
+        if (links.isNotEmpty()) return links + act("toggle", if (playing) R.drawable.pip_pause else R.drawable.pip_play, if (playing) "Pause" else "Play", 2)
         return listOf(act("prev", R.drawable.pip_prev, "Previous", 1),
             act("toggle", if (playing) R.drawable.pip_pause else R.drawable.pip_play, if (playing) "Pause" else "Play", 2),
             act("next", R.drawable.pip_next, "Next", 3))

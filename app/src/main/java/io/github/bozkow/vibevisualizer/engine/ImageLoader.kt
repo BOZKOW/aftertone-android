@@ -129,14 +129,37 @@ object Images {
     suspend fun loadAvatar(url: String, max: Int): Bitmap? {
         cachedAvatar(url, max)?.let { return it }
         val address = avatarUrl(url, false)
-        val bytes = avatarBytes(address) ?: return null
-        val bitmap = decode(bytes, max) ?: return null
+        // Tiny still thumbnails survive process restarts independently of the shared HTTP cache.
+        val saved = withContext(Dispatchers.IO) { readAvatarThumbnail(address, max) }
+        val bitmap = saved ?: avatarBytes(address)?.let { decode(it, max) } ?: return null
+        if (saved == null) withContext(Dispatchers.IO) { saveAvatarThumbnail(address, bitmap) }
         mem.put("$address@$max", bitmap)
         withContext(Dispatchers.Main.immediate) {
             avatarVersions[address] = (avatarVersions[address] ?: 0) + 1
             while (avatarVersions.size > 64) avatarVersions.remove(avatarVersions.keys.first())
         }
         return bitmap
+    }
+
+    private fun avatarThumbnail(address: String): java.io.File {
+        val key = java.security.MessageDigest.getInstance("SHA-256").digest(address.toByteArray()).joinToString("") { "%02x".format(it) }
+        return java.io.File(java.io.File(Vibe.app.cacheDir, "avatar-thumbnails"), "$key.png")
+    }
+    private suspend fun readAvatarThumbnail(address: String, max: Int): Bitmap? = runCatching {
+        val file = avatarThumbnail(address)
+        if (!file.isFile || System.currentTimeMillis() - file.lastModified() !in 0L..7L*24*3600_000 || file.length() > 1024*1024) return@runCatching null
+        file.inputStream().use { decode(it.readBounded(1024*1024),max) }
+    }.getOrNull()
+    private fun saveAvatarThumbnail(address: String, bitmap: Bitmap) {
+        runCatching {
+            val file = avatarThumbnail(address); file.parentFile?.mkdirs()
+            val tmp = java.io.File.createTempFile("avatar-", ".part", file.parentFile)
+            try {
+                tmp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
+                if (!tmp.renameTo(file)) tmp.delete()
+            } finally { tmp.delete() }
+            file.parentFile?.listFiles()?.filter { it.extension == "png" }?.sortedByDescending { it.lastModified() }?.drop(64)?.forEach { it.delete() }
+        }
     }
 
     private val moving = LruCache<String, AnimatedImageDrawable>(4)   // each keeps its file in memory: at most two show at once

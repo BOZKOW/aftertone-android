@@ -1,18 +1,14 @@
 package io.github.bozkow.vibevisualizer.core
-
 import org.junit.Assert.*
 import org.junit.Test
-
 class LyricsStyleTest {
-    @Test fun retiredSpringAndUnknownSelectionsFallBackToBloom() {
-        assertEquals("simple", supportedLyricsStyle("spicy", false))
-        assertEquals("simple", supportedLyricsStyle("spicy", true))
-        assertEquals("simple", supportedLyricsStyle("unsupported", false))
-        assertEquals("simple", supportedLyricsStyle(null, false))
+    @Test fun allThreeExplicitStylesRemainSelectable() {
+        for (style in listOf("spicy", "simple", "focus")) assertEquals(style, supportedLyricsStyle(style, false))
     }
-    @Test fun bloomAndFocusSelectionsAndLegacyFocusArePreserved() {
-        assertEquals("simple", supportedLyricsStyle("simple", false))
-        assertEquals("focus", supportedLyricsStyle("focus", false))
-        assertEquals("focus", supportedLyricsStyle(null, true))
+    @Test fun olderSettingsPreserveTheirStyleWithoutChangingCurrentBloomUsers() {
+        assertEquals("focus", supportedLyricsStyle(null, true, false))
+        assertEquals("simple", supportedLyricsStyle(null, false, true))
+        assertEquals("spicy", supportedLyricsStyle(null, false, false))
+        assertEquals("simple", supportedLyricsStyle("simple", false, false))
     }
 }

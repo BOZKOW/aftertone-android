@@ -50,13 +50,12 @@ object FileTap : TeeAudioProcessor.AudioBufferSink {
         private set
     @Volatile var flushes = 0
         private set
-    @Volatile private var flushFrame = 0L
+    private val timeline = LocalAudioTimeline()
     private var channels = 2; private var encoding = C.ENCODING_PCM_16BIT
-    private var baseMs = 0.0; private var seenFlush = -1
 
     override fun flush(sampleRateHz: Int, channelCount: Int, enc: Int) {
         sampleRate = sampleRateHz; channels = max(1, channelCount); encoding = enc
-        flushFrame = ring.written; flushes++
+        timeline.flushed(ring.written, sampleRateHz); flushes++
     }
 
     override fun handleBuffer(buffer: ByteBuffer) {
@@ -71,12 +70,11 @@ object FileTap : TeeAudioProcessor.AudioBufferSink {
         }
     }
 
-    /** Main thread, every frame: a new stream (start, seek) begins at the player's position then. */
-    fun sync(posMs: Double) { val f = flushes; if (f != seenFlush) { seenFlush = f; baseMs = posMs } }
-    /** The next song of the queue started without a break: its samples follow straight after the last one's. */
-    fun nextItem(oldDurMs: Double) { flushFrame += ((oldDurMs - baseMs) * sampleRate / 1000).roundToInt(); baseMs = 0.0 }
+    fun positionChanged(posMs: Double) { timeline.positionChanged(posMs) }
+    /** Gapless items keep their samples in the same ring, rebased to the next item’s zero. */
+    fun nextItem(oldDurMs: Double) { timeline.nextItem(oldDurMs) }
+    fun read(posMs: Double, out: FloatArray) = ring.read(timeline.frameAt(posMs), out)
 
-    fun read(posMs: Double, out: FloatArray) = ring.read(flushFrame + ((posMs - baseMs) * sampleRate / 1000).toLong(), out)
 }
 
 /** Everything the phone plays (the Spotify app too), through Android's Visualizer on the output mix. It turns the

@@ -100,12 +100,12 @@ object Translators {
     }
 
     private fun aiError(service: String, code: Int, body: String, model: String): NetError {
-        val msg = runCatching { JSONObject(body).optJSONObject("error")?.optString("message") }.getOrNull()?.take(160)
+        // An upstream error can echo the prompt/song. Do not copy it into toasts, crash reports or diagnostics.
         return NetError(when (code) {
             401, 403 -> "$service didn’t accept your API key"
             404 -> "$service has no model called “$model”"
             429 -> "$service is busy or out of quota, try again later"
-            else -> "$service: HTTP $code" + (msg?.let { " · $it" } ?: "")
+            else -> "$service: HTTP $code"
         })
     }
 

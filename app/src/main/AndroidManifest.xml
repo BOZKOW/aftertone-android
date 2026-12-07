@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android reschedules expired-cache cleanup after reboot; no playback is started. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- observe connectivity so network requests recover when internet returns -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- bars for the Spotify app: Android's Visualizer reads the spectrum of what the phone plays (or the microphone,
@@ -143,6 +145,8 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/lyrics_widget_info" />
         </receiver>
+
+        <service android:name=".lyrics.LyricsRetentionJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
 
         <!-- app updates: Android's installer reports back here -->
         <receiver android:name=".engine.InstallReceiver" android:exported="false" />

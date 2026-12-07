@@ -147,7 +147,7 @@ object Audio {
         if (live) {
             val tau = .35.pow(dt / 16.7).toFloat()   // the analyser smooths once per read: scaled to the frame time, the same at 60 and 120 fps
             when {
-                fp -> { val pos = Local.positionMs(); FileTap.sync(pos); FileTap.read(pos, pcm); analyser.compute(pcm, tau, data) }
+                fp -> { val pos = Local.positionMs(); FileTap.read(pos, pcm); analyser.compute(pcm, tau, data) }
                 ml -> { mic.ring.read(mic.ring.written, pcm); analyser.compute(pcm, tau, data) }
                 else -> {   // Visualizer readings come 20-50 times a second: glide between them instead of jumping
                     phone.copy(frame)

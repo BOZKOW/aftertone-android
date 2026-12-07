@@ -435,7 +435,7 @@ object VIcons {
     val devices = svgIcon("M4 6h18V4H4a2 2 0 0 0 -2 2v11H0v3h14v-3H4V6zm19 2h-6a1 1 0 0 0 -1 1v10a1 1 0 0 0 1 1h6a1 1 0 0 0 1 -1V9a1 1 0 0 0 -1 -1zm-1 9h-4v-7h4v7z")
 }
 
-/** The logo: the web app's gradient tile with five bars. */
+/** Aftertone: the original gradient tile, with its five-bar mark inverted into an A-like peak. */
 @Composable
 fun AppLogo(size: Dp, modifier: Modifier = Modifier) {
     Canvas(modifier.size(size)) {
@@ -443,7 +443,7 @@ fun AppLogo(size: Dp, modifier: Modifier = Modifier) {
         drawRoundRect(Brush.linearGradient(listOf(Color(0xFF8B7CFF), Color(0xFFFF5FA2), Color(0xFF36C9FF)), Offset.Zero, Offset(this.size.width, this.size.height)), cornerRadius = CornerRadius(16 * s))
         drawRoundRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = .28f), Color.Transparent), 0f, this.size.height / 2), cornerRadius = CornerRadius(16 * s))
         val bars = listOf(floatArrayOf(9.5f, 13f, 20f, .78f), floatArrayOf(19f, 19f, 22f, .9f), floatArrayOf(28.75f, 25f, 26f, 1f), floatArrayOf(38.5f, 19f, 22f, .9f), floatArrayOf(48f, 13f, 20f, .78f))
-        bars.forEach { b -> drawRoundRect(Color.White.copy(alpha = b[3]), Offset(b[0] * s, b[1] * s), Size(6.5f * s, b[2] * s), CornerRadius(3.25f * s)) }
+        bars.forEach { b -> drawRoundRect(Color.White.copy(alpha = b[3]), Offset(b[0] * s, (60f - b[1] - b[2]) * s), Size(6.5f * s, b[2] * s), CornerRadius(3.25f * s)) }
     }
 }
 

@@ -14,6 +14,11 @@ object RenderProbe {
     }.toMap()
     fun run() {
         Thread({
+            val engine = io.github.bozkow.vibevisualizer.engine.E
+            val settings = io.github.bozkow.vibevisualizer.core.S
+            val startAt = android.os.SystemClock.elapsedRealtime()
+            val frames = engine.drawTick.longValue
+            Log.i("VV-renderprobe", "context cap=${settings.str("fpscap")} playing=${engine.playingState} source=${engine.src} liquid=${settings.b("xLiquid")} low=${settings.low} barGlass=${settings.b("barGlass")} blur=${settings.i("blur")} canvas=${io.github.bozkow.vibevisualizer.engine.CanvasVideo.cvlive}")
             val start = ticks(); val counts = HashMap<String, Int>(); val main = Looper.getMainLooper().thread
             repeat(400) {
                 val stack = main.stackTrace
@@ -23,6 +28,7 @@ object RenderProbe {
                 Thread.sleep(10)
             }
             val end = ticks()
+            Log.i("VV-renderprobe", "sample_ms=${android.os.SystemClock.elapsedRealtime()-startAt} engine_frames=${engine.drawTick.longValue-frames}")
             counts.entries.sortedByDescending { it.value }.take(14).forEach { Log.i("VV-renderprobe", "stack ${it.value}: ${it.key}") }
             end.mapNotNull { (id, value) -> start[id]?.let { Triple(id, value.first, value.second - it.second) } }
                 .sortedByDescending { it.third }.take(10).forEach { Log.i("VV-renderprobe", "cpu_ticks ${it.third}: ${it.second}") }

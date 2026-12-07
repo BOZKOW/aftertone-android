@@ -1,6 +1,10 @@
 package io.github.bozkow.vibevisualizer.engine
 
 import org.json.JSONObject
+import io.github.bozkow.vibevisualizer.lyrics.LyricsProvenance
+import io.github.bozkow.vibevisualizer.lyrics.RetentionRuntime
+import io.github.bozkow.vibevisualizer.lyrics.RetainedLyricsMap
+import io.github.bozkow.vibevisualizer.lyrics.spicyDerived
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -95,7 +99,7 @@ object Lyr {
 
     private class Cur(val m: SongMeta, val key: String, val skip: List<String>)
     private var cur by mutableStateOf<Cur?>(null)   // late recording IDs/tags also refresh metadata consumers
-    private val lcache = HashMap<String, LyricsResult>()
+    private val lcache = RetainedLyricsMap(RetentionRuntime::valid)
     private var lyAskAt = 0L
     private var loadJob: Job? = null
     private var loadT: Job? = null
@@ -109,8 +113,10 @@ object Lyr {
     private fun offS() = (S.loff + songOffMs + Outputs.lyricsOffMs(E.src) + PlayerDelays.ms()) / 1000.0 + lAdj
 
     fun curSong(): SongMeta? = cur?.m
+    fun presentationResult(): LyricsResult? = activeResult?.takeIf { activeToken == E.coverTok && RetentionRuntime.valid(it) }
 
-    init { view.durFn = { E.curDur() }; view.silentFn = { io.github.bozkow.vibevisualizer.audio.Audio.silentMs() }; view.reduceMotion = { E.reduceMotion() }; view.lineAtTop = { if (E.inPip) S.b("aPipTop") else !E.wide && !E.ambient }; view.softScroll = { E.wide && !E.inPip }; view.pipScroll = { E.inPip }; view.quiet = { E.quiet } }
+    init {
+        view.durFn = { E.curDur() }; view.silentFn = { io.github.bozkow.vibevisualizer.audio.Audio.silentMs() }; view.reduceMotion = { E.reduceMotion() }; view.lineAtTop = { if (E.inPip) S.b("aPipTop") else !E.wide && !E.ambient }; view.softScroll = { E.wide && !E.inPip }; view.pipScroll = { E.inPip }; view.quiet = { E.quiet } }
 
     /* ================= sources ================= */
 
@@ -168,7 +174,7 @@ object Lyr {
         hosted.renewIfNeeded()
         val base = hosted.BASE + "/api/lyrics"
         val ask = spicyQuery(m) ?: return null
-        suspend fun get(q: String) = try { Net.fetch("$base?$q", "spicy") } catch (e: NetError) { Ping.kick(); throw Exception("the lyrics service could not be reached; check status.bozkow.cz") }
+        suspend fun get(q: String) = try { Net.fetch("$base?$q", "spicy", headers = mapOf("Cache-Control" to "no-store, no-cache")) } catch (e: NetError) { Ping.kick(); throw Exception("the lyrics service could not be reached; check status.bozkow.cz") }
         val r = get(ask)
         val j = r.json()
         if (r.code == 404) return null
@@ -190,7 +196,12 @@ object Lyr {
             if (!io.github.bozkow.vibevisualizer.lyrics.SpicyRecording.matches(m, id, track))
                 throw SkipError("search result is a different recording")
         }
-        val result = parseSpicy(json, m.duration)
+        val parsed = try { parseSpicy(json, m.duration) } catch (_: Exception) { throw Exception("Unrecognized lyrics provider response") }
+        val provenance = LyricsProvenance.upstream(r.header("X-Aftertone-Provenance-Version"),
+            r.header("X-Aftertone-Upstream-Fetched-At"), r.header("X-Aftertone-Content-Expires-At"),
+            RetentionRuntime.now(), RetentionRuntime.generation, RetentionRuntime.days)
+            ?: throw SkipError("Spicy lyrics need verified cache-age information from the shared service; other sources remain available")
+        val result = LyricsResult(parsed.lines, parsed.sync, parsed.label, parsed.credit, parsed.srcDur, "spicy", provenance, listOf(r.text))
         if (m.file.isNotBlank() && !io.github.bozkow.vibevisualizer.lyrics.SpicyRecording.fitsDuration(result, m.duration))
             throw SkipError("lyrics timing does not fit this file")
         return result
@@ -485,7 +496,7 @@ object Lyr {
         var shown: LyricsResult? = cached
         var mergedSignature: String? = null          // on screen now (an early answer, or the best so far)
         // looked up ahead without the song's length: shown at once, and the usual lookup checks it
-        if (!fresh && skipS.isEmpty()) soft.remove(softKey(m))?.let { r -> shown = r; note(r.prov ?: "?", "looked up ahead"); apply(r) }
+        if (!fresh && skipS.isEmpty()) soft.remove(softKey(m))?.takeIf(RetentionRuntime::valid)?.let { r -> shown = r; note(r.prov ?: "?", "looked up ahead"); apply(r) }
         val place = order.withIndex().associate { it.value to it.index }
         fun usable(r: LyricsResult?) = r != null && r.lines.any { !it.dots } && !SourceParse.placeholder(r.lines)
         fun canBeat(p: String) = best.let { b -> b == null || (p != b.prov && (
@@ -561,7 +572,7 @@ object Lyr {
                         val base = best
                         if (base != null) {
                             val answers = order.mapNotNull { q -> (done[q]?.r ?: cached?.takeIf { it.prov == q })?.also { it.prov = q } }
-                                .filter { usable(it) }
+                                .filter { RetentionRuntime.valid(it) && usable(it) }
                             val words = answers.firstOrNull() ?: base
                             val merged = if (S.b("lmerge")) withContext(Dispatchers.Default) { LyricsMerge.merge(words, answers.filter { it !== words }, m.title, m.artist) } else null
                             if (tok != E.coverTok) break
@@ -617,7 +628,7 @@ object Lyr {
 
     private fun keyOf(m: SongMeta) = listOf(io.github.bozkow.vibevisualizer.lyrics.onlineLyricsIdentity(m), provList().filter { it.on }.joinToString(",") { it.k } + (if (S.b("lbetter")) "+w" else "+o") + (if (S.b("lmerge")) "+merge1" else "")).joinToString("|").let { if (m.file.isNotBlank()) it else it.lowercase() }
     private fun softKey(m: SongMeta) = if (m.file.isNotBlank()) io.github.bozkow.vibevisualizer.lyrics.onlineLyricsIdentity(m) else (m.artist + "|" + m.title).lowercase()
-    private val soft = HashMap<String, LyricsResult>()   // looked up ahead for a song whose length wasn't known yet
+    private val soft = RetainedLyricsMap(RetentionRuntime::valid)   // looked up ahead for a song whose length wasn't known yet
 
     /** The next song's lyrics, looked up ahead while this one plays and kept (in memory and on this phone), so they show
      *  the moment it starts. Quietly: nothing on screen changes, no source is rested for failing here, and a failure
@@ -631,7 +642,7 @@ object Lyr {
         if (order.isEmpty()) return
         var best: LyricsResult? = null; var bestAt = 99; var errs = false
         fun take(p: String, r: LyricsResult?) {
-            if (r == null || r.lines.none { !it.dots } || SourceParse.placeholder(r.lines)) return
+            if (r == null || !RetentionRuntime.valid(r) || r.lines.none { !it.dots } || SourceParse.placeholder(r.lines)) return
             val i = order.indexOf(p); val b = best
             if (b == null || rank(r) > rank(b) || (rank(r) == rank(b) && i < bestAt)) { r.prov = p; best = r; bestAt = i }
         }
@@ -695,21 +706,49 @@ object Lyr {
 
     fun clear(m: String, sub: String = "", kind: String = "", actions: List<E.Act> = emptyList(), err: Boolean = false, always: Boolean = false) {
         loadT?.cancel(); view.freeEnd()
+        activeResult = null; activeToken = -1
         L = emptyList(); lsync = false; credit = null; label = ""; shownProv = null
         render(null, false)
         empty = kind == "none"
         msg = if (m.isEmpty() || (kind == "none" && !err && !always && !S.b("lnotice"))) null else Msg(m, sub, kind, actions, err)   // ([always]: the DJ's note, not a "no lyrics" one)
     }
 
+    private var activeResult: LyricsResult? = null
+    private var activeToken = -1
+    private var retentionSweepAt = 0L
+    private var retentionStarted = false
+    /** Called before drawing; also by an independent coroutine while paused/backgrounded. */
+    fun checkRetention() {
+        if (!retentionStarted) {
+            retentionStarted = true
+            Vibe.scope.launch { while (true) { delay(1000); checkRetention() } }
+            Vibe.scope.launch(Dispatchers.IO) {
+                if (LyricsCache.prune() > 0) io.github.bozkow.vibevisualizer.lyrics.LyricsRetentionJob.schedule(Vibe.app)
+                Net.purgeHostedLyricsCache()
+            }
+        }
+        if (activeResult?.let { !RetentionRuntime.valid(it) } == true) {
+            decorateJob?.cancel(); romJob?.cancel(); creditPrefetchJob?.cancel(); trTok++
+            // No leave/fade: an expired line must not remain in the renderer's outgoing presentation.
+            clear("Saved lyrics expired", "Connect to look up this song again.", "expired", always = true)
+        }
+        val elapsed = android.os.SystemClock.elapsedRealtime()
+        if (elapsed - retentionSweepAt >= 1000) {
+            retentionSweepAt = elapsed; lcache.prune(); soft.prune()
+            trCache.entries.removeAll { !RetentionRuntime.valid(it.value.provenance) }
+        }
+    }
+
     private fun apply(r: LyricsResult) {
-        if (!S.lyrics) return
+        if (!S.lyrics || !RetentionRuntime.valid(r)) return
+        activeResult = r; activeToken = E.coverTok
         loadT?.cancel(); view.freeEnd(); songOffLoad(); Outputs.refresh()
         lPace = checkPace(r, E.curDur())
         Desync.song()
         creditPrefetchJob?.cancel()
         creditPrefetchJob = Vibe.scope.launch {
             kotlinx.coroutines.supervisorScope {
-                listOfNotNull(r.credit?.uploader?.avatar, r.credit?.maker?.avatar).distinct().forEach { url ->
+                r.credit?.let { io.github.bozkow.vibevisualizer.lyrics.attributionPeople(it).mapNotNull { p -> p.second.avatar } }.orEmpty().distinct().forEach { url ->
                     launch { Images.loadAvatar(url,96) }
                 }
             }
@@ -719,7 +758,7 @@ object Lyr {
         val vocalLines = io.github.bozkow.vibevisualizer.lyrics.parenthesizedVocals(r)
         L = (if (r.sync) interludes(vocalLines) else vocalLines.filter { !it.dots }).map { it.copy() }
         lsync = r.sync
-        romDone = false; romJob = null
+        romJob?.cancel(); romDone = false; romJob = null
         msg = null; empty = false
         render(r.label, false)
         view.enter()
@@ -735,6 +774,7 @@ object Lyr {
 
     private fun render(lbl: String?, quiet: Boolean) {
         if (!quiet && lbl != null) label = lbl
+        if (activeResult?.let { !RetentionRuntime.valid(it) } == true) { checkRetention(); return }
         view.set(L, lsync, quiet)
         lines = L.size
         updNeed()
@@ -756,12 +796,15 @@ object Lyr {
     private var decorateJob: Job? = null
     private var creditPrefetchJob: Job? = null
     private var trTok = 0
-    private val trCache = HashMap<String, Google.Res>()
+    // Keys are hashes, not retained copies of the song text.
+    private val trCache = HashMap<String, io.github.bozkow.vibevisualizer.lyrics.RetainedTranslation<Google.Res>>()
     private var romDone = false
     private var romJob: Deferred<Unit>? = null
 
     fun decorate(fresh: Boolean = false) {
         if (!S.lyrics) return
+        checkRetention()
+        val source = activeResult ?: return
         val tok = ++trTok
         decorateJob?.cancel()
         decorateJob = Vibe.scope.launch {
@@ -776,12 +819,12 @@ object Lyr {
             // tell, they're taken for English
             val skip0 = skipLangs()
             val ownL = if (wantTr) ownLang(ls.filter { it.apiTr != null && it.apiTrLang == null }.joinToString("\n") { it.apiTr!! })?.split('-')?.get(0) else null
-            if (tok != trTok) return@launch
+            if (tok != trTok || !RetentionRuntime.valid(source)) return@launch
             fun trOk(l: Line) = l.apiTr != null && S.trTo.split('-')[0] == (l.apiTrLang ?: ownL ?: "en")
             if (wantRom && !romDone) {
                 val job = romJob ?: Vibe.scope.async { runCatching { Romanizer.romanizeLyrics(ls) }; romDone = true }.also { romJob = it }
                 render(null, true)   // show the lyrics right away; the romanization follows
-                job.await(); if (tok != trTok) return@launch
+                job.await(); if (tok != trTok || !RetentionRuntime.valid(source)) return@launch
             }
             ls.forEach { l ->
                 l.romSyl = false
@@ -799,16 +842,20 @@ object Lyr {
             // Google gives the translation and the romanization in one; another service translates, and Google only fills
             // romanization the phone couldn't do
             val svc = S.str("aTrSvc").takeIf { needTr } ?: "google"
-            val key = svc + "|" + S.trTo + "|" + texts.joinToString("\n")
-            val res = trCache[key] ?: try {
+            val rawKey = svc + "|" + S.trTo + "|" + texts.joinToString("\n") + "|" + source.provenance
+            val key = java.security.MessageDigest.getInstance("SHA-256").digest(rawKey.toByteArray()).joinToString("") { "%02x".format(it) }
+            val res = trCache[key]?.takeIf { RetentionRuntime.valid(it.provenance) }?.value ?: try {
                 (if (svc == "google") Google.all(texts, S.trTo)
                 else {
                     val o = Translators.translate(svc, texts, S.trTo)
                     val rom = if (needRom) runCatching { Google.all(ls.map { it.text }, S.trTo).rom }.getOrDefault(emptyList()) else emptyList()
                     Google.Res(o.tr, rom, o.lang)
-                }).also { trCache[key] = it }
+                }).also { if (RetentionRuntime.valid(source)) {
+                    if (trCache.size >= 128) trCache.remove(trCache.keys.first())
+                    trCache[key] = io.github.bozkow.vibevisualizer.lyrics.RetainedTranslation(it, source.provenance)
+                } }
             } catch (e: Exception) { if (tok == trTok && Net.online.value) E.toast("Translation isn’t available: " + (e.message ?: "try again later"), "warn"); render(null, true); return@launch }   // (offline: "No internet" says it already)
-            if (tok != trTok) return@launch
+            if (tok != trTok || !RetentionRuntime.valid(source)) return@launch
             val skip = skipLangs()
             ls.forEachIndexed { i, l ->
                 val rom = res.rom.getOrNull(i); val tr = res.tr.getOrNull(i)

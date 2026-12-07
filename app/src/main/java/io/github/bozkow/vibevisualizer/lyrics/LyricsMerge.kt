@@ -23,14 +23,16 @@ object LyricsMerge {
                 line.background.map { b -> Bg(BlendText.syllablesText(b.syllables), null, words(b)) }.takeIf { it.isNotEmpty() } ?: old?.bg,
                 line.oppositeAligned, apiRom = old?.apiRom, apiTr = old?.apiTr, apiTrLang = old?.apiTrLang)
         }
-        // A Spicy timing donor still requires its linked maker/uploader, even when another source supplies words.
-        val c = if (base.credit?.source == "spicy_lyrics") base.credit else usable.firstOrNull {
-            it.credit?.source == "spicy_lyrics" && outcome.via.contains(cleanCreditVia(it.label) ?: it.label)
-        }?.credit ?: base.credit
+        // Preserve the words' provider identity and every contributing source's original linked credits.
+        val c = base.credit
+        val usedCredits = usable.filter { outcome.via.contains(cleanCreditVia(it.label) ?: it.label) }.mapNotNull { it.credit }
         val credit = Credit(c?.source, c?.name, c?.uploader, c?.maker,
             (c?.writers.orEmpty() + outcome.doc.songwriters).distinct(),
-            listOfNotNull(c?.via, outcome.via).distinct().joinToString(" · "))
-        return LyricsResult(lines, true, "${cleanCreditVia(base.label) ?: base.label} · merged timing", credit, base.srcDur, base.prov)
+            listOfNotNull(c?.via, outcome.via).distinct().joinToString(" · "),
+            (c?.additional.orEmpty() + usedCredits).flatMap(::attributionSources).distinctBy {
+                listOf(it.source,it.maker?.username,it.maker?.url,it.uploader?.username,it.uploader?.url)
+            })
+        return LyricsResult(lines, true, "${cleanCreditVia(base.label) ?: base.label} · merged timing", credit, base.srcDur, base.prov, derivedProvenance(listOf(base) + usable), (listOf(base) + usable).flatMap { it.originalSpicyResponses }.distinct())
     }
 
     private fun words(g: BlendGroup) = g.syllables.map { Word(it.start, it.end, it.text, !it.partOfWord) }

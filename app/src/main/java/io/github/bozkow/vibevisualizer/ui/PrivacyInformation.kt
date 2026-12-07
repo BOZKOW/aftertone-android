@@ -1,0 +1,25 @@
+package io.github.bozkow.vibevisualizer.ui
+
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+
+/** Describes the actual native/server implementation, not the Spicy browser SDK. */
+@Composable
+fun PrivacyInformation() {
+    Text("Privacy & online services", color = androidx.compose.ui.graphics.Color.White,
+        fontSize = androidx.compose.ui.unit.TextUnit(22f, androidx.compose.ui.unit.TextUnitType.Sp),
+        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+    Hint("Visualization analyzes audio on this device. Audio is not uploaded for lyrics lookup. Imported LRC/TTML files stay on the phone; online matching can still send the audio track’s title, artist, album, duration, Spotify ID or recording code to find a matching song.")
+    Hint("Hosted lyrics: Aftertone’s shared HTTPS service receives the lookup identifiers/metadata and forwards the required query to its providers. Its server keeps provider secret keys. Approval for Spicy access is pending; browser verification is not provider approval.")
+    Hint("Installation verification: Android creates a signing key in Keystore. The private key stays there. Your public key, its installation identifier, signed requests, timestamps and nonces identify and protect this installation’s service requests without an account. Existing credentials remain until normal renewal or removal of app data.")
+    Hint("The verification page uses Aftertone’s custom Cloudflare Turnstile enrollment, not the Spicy client SDK. Your browser connects to the service and Cloudflare; they receive your IP address and technical browser/connection information for verification and delivery. Their own privacy policies apply. We have not verified or promised their data-retention periods.")
+    Hint("Canvas and video: the phone can contact Spicy’s Canvas service directly using the Spotify track ID, then download video from the returned host/CDN. Apple artwork lookups contact Apple using song metadata and load returned streams. These hosts receive your IP address and request details. Canvas permission is a separate unresolved question; availability is not approval.")
+    Hint("Optional translation: depending on your selected service, lyric text goes to Google Translate, DeepL, your configured LibreTranslate server, an OpenAI-compatible endpoint, or Gemini. DeepL receives song text as context. OpenAI-compatible and Gemini prompts include the whole song for context as well as the lines being translated. Custom endpoints are operated by whoever controls that address; they are not necessarily OpenAI.")
+    Hint("Romanization: supported scripts are processed on-device first. Missing readings can fall back to Google even when translation is off; another translation provider may still use Google for missing readings. Provider-supplied translations/readings are reused where suitable. Permission to send Spicy-derived text to these external services is unresolved; enabling a setting is not evidence of provider permission. A source-aware restriction is prepared for review, not silently enabled.")
+    Hint("Downloaded Spicy-derived lyrics and derivatives keep the original verified upstream fetch deadline, at most 30 days; the shorter cache option caps them at 7 days. Cache hits, merges, translations and repeated saves do not renew it. Missing provenance, expiry or clock rollback causes rejection/deletion, including offline. This preview needs the agreed server provenance headers before accepting Spicy responses.")
+    Hint("Expired entries cannot be reused or displayed in the running app. A background cleanup job also removes expired downloaded files; Android may delay physical deletion during Doze or while the phone is off. Cleanup resumes when Android runs the app/job. Imported local lyrics are separate and kept until you remove them. Clear stored lyrics removes downloaded lyrics and in-process translation caches without removing imports, settings or installation credentials.")
+    Hint("Home-screen lyric snapshots have a separate maximum of seven days, capped by any earlier source deadline. After expiry the widget changes to “Play a song” until new valid playback updates it. Its deadline is persisted and repeated redraws do not renew it. Android may defer the scheduled replacement during Doze or while powered off; this is a platform timing limitation, not a promise of exact background deletion.")
+    Hint("Diagnostic copying includes song/device/provider/settings details, not lyric text or timing data. Reports are shown for review before you share them publicly on GitHub. Downloaded API lyrics have no export, copy-as-lyrics or share-as-file feature. Android backups exclude downloaded lyrics and credentials; device transfer may include your imported local lyric files.")
+    VOutlinedButton(onClick = { openUrl("https://www.cloudflare.com/privacypolicy/") }) { Text("Cloudflare privacy policy") }
+    VOutlinedButton(onClick = { openUrl("https://developers.spicylyrics.org/terms") }) { Text("Spicy API terms") }
+}

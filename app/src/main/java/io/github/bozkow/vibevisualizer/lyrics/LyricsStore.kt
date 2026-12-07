@@ -51,43 +51,22 @@ fun nameKeys(name: String): List<String> {
 /** Lyrics saved on this device, so a song's lyrics aren't fetched again every time: found lyrics for 7 days,
  *  "no lyrics" for 1 day. Spicy Lyrics allows keeping its responses for up to 30 days; expired ones are deleted. */
 object LyricsCache {
-    // 7 days, or 30 with Keep lyrics longer (Spicy Lyrics Mobile 0.20; Spicy Lyrics' terms allow 30 at most)
-    private val HIT get() = (if (io.github.bozkow.vibevisualizer.core.S.b("lkeep30")) 30 else 7) * 86_400_000L
-    private const val MISS = 86_400_000L
-    private val dir by lazy { File(Vibe.app.filesDir, "lyrics").apply { mkdirs() } }
-
+    private val storage by lazy { LyricsDiskCache(File(Vibe.app.filesDir,"lyrics"), RetentionRuntime::now,
+        { RetentionRuntime.generation }, { RetentionRuntime.days }) }
     sealed class Got { object Absent : Got(); object Miss : Got(); class Hit(val r: LyricsResult) : Got() }
-
-    private fun file(key: String): File {
-        val h = MessageDigest.getInstance("SHA-1").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
-        return File(dir, "$h.json")
-    }
-    private fun fresh(o: JSONObject) = wall() - o.optLong("at") < (if (o.isNull("r")) MISS else HIT)
-
     suspend fun get(key: String): Got = withContext(Dispatchers.IO) {
-        val f = file(key)
-        if (!f.exists()) return@withContext Got.Absent
-        runCatching {
-            val o = JSONObject(f.readText())
-            if (!fresh(o)) { f.delete(); Got.Absent } else if (o.isNull("r")) Got.Miss else Got.Hit(resultFrom(o.getJSONObject("r")))
-        }.getOrElse { f.delete(); Got.Absent }
-    }
-
-    suspend fun put(key: String, r: LyricsResult?) = withContext(Dispatchers.IO) {
-        runCatching { file(key).writeText(JSONObject().put("at", wall()).put("r", r?.toJson() ?: JSONObject.NULL).toString()) }
-    }
-
-    suspend fun del(key: String) = withContext(Dispatchers.IO) { file(key).delete() }
-    suspend fun clear() = withContext(Dispatchers.IO) { dir.listFiles()?.forEach { it.delete() } }
-
-    /** Drops what's out of date; returns how many songs' lyrics are saved. */
-    suspend fun prune(): Int = withContext(Dispatchers.IO) {
-        var n = 0
-        dir.listFiles()?.forEach { f ->
-            runCatching { val o = JSONObject(f.readText()); if (!fresh(o)) f.delete() else if (!o.isNull("r")) n++ }.onFailure { f.delete() }
+        when (val value = storage.get(key)) {
+            CachedLyrics.Absent -> Got.Absent
+            CachedLyrics.Miss -> Got.Miss
+            is CachedLyrics.Hit -> Got.Hit(value.result)
         }
-        n
     }
+    suspend fun put(key: String, r: LyricsResult?) = withContext(Dispatchers.IO) {
+        runCatching { storage.put(key,r); if (r != null) LyricsRetentionJob.schedule(Vibe.app) }; Unit
+    }
+    suspend fun del(key: String) = withContext(Dispatchers.IO) { storage.delete(key) }
+    suspend fun clear() = withContext(Dispatchers.IO) { storage.clear() }
+    suspend fun prune(): Int = withContext(Dispatchers.IO) { storage.prune() }
 }
 
 /** Your own TTML or LRC files, kept on this phone and used for the songs they belong to. A file is found by the

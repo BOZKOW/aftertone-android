@@ -33,7 +33,8 @@ private fun navLang(): String {
 object Defaults {
     val S: Map<String, Any> = linkedMapOf(
         "lyricsEnabled" to false,
-        "lstyle" to "simple",   // Bloom or Focus; legacy Spring selections migrate to Bloom.
+        "lspace" to true,
+        "lstyle" to "simple",   // Bloom by default; Spring and Focus remain selectable.
         "xFocus" to false, "bgStyle" to "dynamic", "lfont" to "vv", "lsimple" to true, "lminimal" to false,
         "lhover" to true, "lduet" to true, "lcredLast" to false, "lsmooth" to true, "learly" to false, "learlyMs" to 250,
         "lseekFade" to true, "lnotice" to true, "aRestCover" to true, "aPreload" to true, "aCoverLine" to true, "volshow" to true, "fpscap" to "60", "credPos" to "corner", "cvNoArt" to false, "cvShrink" to true, "cvSpicy" to true,
@@ -143,14 +144,13 @@ class Settings(ctx: Context) {
         }
         if (s("winterMode") == "always") v.getValue("winterMode").value = "december"
         if (s("aDesign") != "glass") v.getValue("aDesign").value = "glass"   // Glass only since 0.50.0 (saved settings or a backup may say "android")
-        v.getValue("lsimple").value = !b("xFocus")
         v.getValue("lstyle").value = style()   // from Simple lyrics mode and Focus mode as they are (older settings, a backup)
         // the Lyrics and Visualizer buttons are gone with their screens (0.38.0): the bars and Lyrics timing instead
         for (k in listOf("aBar1", "aBar2", "aBar3", "aBar4", "aBar5")) v.getValue(k).let { st -> when (st.value) { "lyrics" -> st.value = "bars"; "viz" -> st.value = "timing" } }
     }
 
     /** The lyrics' style as Simple lyrics mode and Focus mode make it (Focus wins when both were on). */
-    private fun style() = if (b("xFocus")) "focus" else "simple"
+    private fun style() = if (b("xFocus")) "focus" else if (b("lsimple")) "simple" else "spicy"
     private var syncing = false
 
     operator fun get(k: String): Any = v[k]?.value ?: Defaults.S.getValue(k)
@@ -161,7 +161,7 @@ class Settings(ctx: Context) {
 
     fun set(k: String, value: Any) {
         val d = Defaults.S[k] ?: return
-        val x: Any = when { k == "lstyle" -> supportedLyricsStyle(value as? String, b("xFocus")); d is Int -> (value as Number).toInt(); else -> value }
+        val x: Any = when { k == "lstyle" -> supportedLyricsStyle(value as? String, b("xFocus"), b("lsimple")); d is Int -> (value as Number).toInt(); else -> value }
         if (k == "lstyle" && !syncing) {
             syncing = true
             set("xFocus", x == "focus"); set("lsimple", x == "simple")
@@ -204,7 +204,7 @@ class Settings(ctx: Context) {
         }
         if (listOf("lstyle", "xFocus", "lsimple").any { it !in skip && o.has(it) }) {
             val explicit = if ("lstyle" !in skip && o.has("lstyle")) o.optString("lstyle") else null
-            val chosen = supportedLyricsStyle(explicit, b("xFocus"))
+            val chosen = supportedLyricsStyle(explicit, b("xFocus"), b("lsimple"))
             if (notify) set("lstyle", chosen) else {
                 v.getValue("lstyle").value = chosen
                 v.getValue("xFocus").value = chosen == "focus"

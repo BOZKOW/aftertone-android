@@ -234,7 +234,7 @@ object E {
     fun byLine() = if (S.b("aYear") && year.isNotEmpty()) listOf(artist, year).filter { it.isNotEmpty() }.joinToString(" · ") else artist
 
     fun reduceMotion(): Boolean = S.calm || S.str("anim") == "off" || (S.str("anim") != "on" && systemAnimOff())   // (Motion sickness: always)
-    private fun systemAnimOff() = runCatching { Settings.Global.getFloat(Vibe.app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
+    private fun systemAnimOff() = io.github.bozkow.vibevisualizer.core.SystemMotion.scale == 0f
 
     /* ================= sources ================= */
 
@@ -382,32 +382,40 @@ object E {
             if (tok == coverTok) mediaArtUrl = "" // A failed/denied URI must not permanently suppress later metadata retries.
         }
     }
-    fun sharpenCoverForBreak() { upgradeMediaArtwork(coverTok) }
+    fun sharpenCoverForBreak() { upgradeMediaArtwork(coverTok, important = true) }
 
-    private fun upgradeMediaArtwork(tok: Int) {
+    private var artworkUpgradeJob: kotlinx.coroutines.Job? = null
+    private var artworkUpgradeKey = ""
+    private var artworkUpgradeAt = -60_000L
+
+    private fun upgradeMediaArtwork(tok: Int, important: Boolean = false) {
         if (dj || !S.b("online") || (Visuals.cover?.width ?: 0) >= 1200) return
         val source = src
         val original = if (source == "media") MediaApps.artUrl() else if (source == "spotify") Spotify.meta?.takeIf { it.title == title && it.artist == artist }?.cover?.takeIf { it.isNotBlank() } ?: SpotifyApp.artUrl() else null
         val want = (if (source == "media") mediaMeta else Lyr.curSong())?.takeIf { it.title == title && it.artist == artist } ?: return
         val current = Visuals.cover ?: return
         val signature = picSig(current)
-        val key = original ?: "search:${want.artist}|${want.title}|${want.album}"
-        if (mediaArtUrl == key) return
-        mediaArtUrl = key
-        Vibe.scope.launch {
-            if (quickChange) { delay(700); if (tok != coverTok) return@launch }
-            fun stillCurrent() = tok == coverTok && src == source && (source != "media" || mediaArt && MediaApps.artUrl() == original)
-            fun improve(image: android.graphics.Bitmap?): Boolean {
-                if (image == null || !stillCurrent() || !samePic(picSig(image), signature) || image.width <= (Visuals.cover?.width ?: 0)) return false
-                keepPic(image)
-                Visuals.upgradeCover(image)   // identical artwork, sharper: no colour extraction or transition restart
-                return true
-            }
-            if (original != null) improve(Images.load(io.github.bozkow.vibevisualizer.spotify.fullArtworkAddress(original), 1600))
-            if (!stillCurrent() || (Visuals.cover?.width ?: 0) >= 1200 || want.artist.isBlank()) return@launch
-            // A native bitmap may be the only address the player supplies. Search the exact release,
-            // then require the same picture as well as matching metadata before accepting a sharper copy.
+        val key = "$tok|$source|${signature?.contentHashCode()}|${original ?: "${want.artist}|${want.title}|${want.album}"}"
+        val at = android.os.SystemClock.elapsedRealtime()
+        if (key == artworkUpgradeKey && (artworkUpgradeJob?.isActive == true || at - artworkUpgradeAt < if (important) 10_000 else 60_000)) return
+        artworkUpgradeJob?.cancel()
+        artworkUpgradeKey = key; artworkUpgradeAt = at
+        artworkUpgradeJob = Vibe.scope.launch {
             try {
+                if (quickChange) { delay(700); if (tok != coverTok) return@launch }
+                fun stillCurrent() = tok == coverTok && src == source && (source != "media" || mediaArt && MediaApps.artUrl() == original)
+                fun improve(image: android.graphics.Bitmap?): Boolean {
+                    if (image == null || !stillCurrent() || !samePic(picSig(image), signature) || image.width <= (Visuals.cover?.width ?: 0)) return false
+                    keepPic(image)
+                    Visuals.upgradeCover(image)
+                    return true
+                }
+                if (original != null) {
+                    try { improve(Images.load(io.github.bozkow.vibevisualizer.spotify.fullArtworkAddress(original), 1600, fresh = important)) }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { } // A failed player URI must not prevent the exact-release fallback.
+                }
+                if (!stillCurrent() || (Visuals.cover?.width ?: 0) >= 1200 || want.artist.isBlank()) return@launch
                 val q = firstArtist(want.artist) + " " + want.title
                 val results = Net.getJson("https://itunes.apple.com/search?media=music&entity=song&limit=5&term=" + URLEncoder.encode(q, "UTF-8")).optJSONArray("results") ?: return@launch
                 val hits = (0 until results.length()).map { results.getJSONObject(it) }.filter {
@@ -419,7 +427,7 @@ object E {
                     if (url.isNotBlank() && improve(Images.load(url, 1600))) break
                 }
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (_: Exception) { }   // retain the player's valid artwork on any lookup failure
+            catch (_: Exception) { } // Keep valid artwork, and permit a later bounded retry.
         }
     }
 
@@ -885,6 +893,7 @@ object E {
     private var secAt = 0L
 
     fun frame(t: Double) {
+        Lyr.checkRetention()
         Perf.tick(t)
         // Limit frame rate: time adds up between screen refreshes and a frame is drawn once a whole frame's worth has
         // passed, so 60 on a 120 Hz screen really gives 60
@@ -1014,7 +1023,7 @@ object E {
             "lprov", "lbetter", "lmerge" -> { Lyr.cacheClear(); Lyr.reloadCurrent() }
             "tr", "trTo", "trSkip", "aTrSvc" -> Lyr.decorate()
             "lnotice" -> Lyr.noticeChanged()
-            "lsize", "xFocus", "xBgPop", "lduet", "view", "credPos", "xRefCred", "lcredLast", "lminimal", "xKeep" -> Lyr.relayout()
+            "lsize", "xFocus", "xBgPop", "lduet", "view", "credPos", "xRefCred", "lcredLast", "lminimal", "xKeep", "lspace" -> Lyr.relayout()
         }
         if (k == "romMode") Lyr.decorate()
         if (k == "lsimple") Lyr.relayout()   // Background Vocal Pop-Out and the line spacing depend on it: the rows change height

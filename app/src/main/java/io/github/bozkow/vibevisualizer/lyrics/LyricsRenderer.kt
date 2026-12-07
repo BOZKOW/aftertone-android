@@ -374,7 +374,7 @@ class LyricsRenderer {
     }
 
     // Bloom and Focus retain their existing spacing.
-    private fun linePad() = if (S.low || S.xFocus) .2f else .32f
+    private fun linePad() = if (S.low || S.xFocus) .2f else if (S.lsimple) .32f else if (S.b("lspace")) .27f else .2f
 
     private fun layoutAll() {
         if (W <= 0 || F <= 0) return
@@ -454,7 +454,7 @@ class LyricsRenderer {
                     // its room comes and goes at once for where the lyrics are placed; on screen the lines after it slide
                     // over (they jumped by its height in one frame: 133 px at a break's end on a phone on its side)
                     val nh = if (d.a && !d.longBreak) d.hText else 0f
-                    if (nh != d.h && S.lsmooth && !S.low && !S.calm) { d.dotOff.snap(d.dotOff.value(now) + d.h - nh); d.dotOff.set(0f, now, 550.0, Ease.ease) }
+                    if (nh != d.h && S.lsmooth && !S.low && !S.calm) { d.dotOff.snap(d.dotOff.value(now) + d.h - nh); d.dotOff.set(0f, now, 550.0, breakGeometryEase(pipScroll())) }
                     nh
                 }
                 S.xBgPop && !isStatic && d.bgH > 0 -> d.hText - d.bgH * (1 - d.bgOpen.value(now))

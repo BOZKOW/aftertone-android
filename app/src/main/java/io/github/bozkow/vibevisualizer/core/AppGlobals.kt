@@ -24,6 +24,7 @@ object Vibe {
         app = ctx.applicationContext
         settings = Settings(app)
         cfg = Config(app)
+        SystemMotion.init()
         Net.init(app)
         io.github.bozkow.vibevisualizer.media.Outputs.init(app)
     }
@@ -72,7 +73,7 @@ object S {
      *  bouncing words or flying lines, names end in "…", the background holds still, the screens change without sliding. */
     val calm get() = s.b("aCalm")
     val glass get() = true   // Glass is the app's one design since 0.50.0 (the Android design was removed)
-    val credPos get() = s.s("credPos")
+    val credPos get() = effectiveCreditPosition(xFocus, s.s("credPos"))
     val canvasOn get() = s.b("canvasOn")
 }
 

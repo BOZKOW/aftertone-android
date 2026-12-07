@@ -148,7 +148,7 @@ fun ThickSeek(frac: () -> Float, onDrag: (Float) -> Unit, onDone: (Float) -> Uni
         Canvas(Modifier.matchParentSize()) {
             val h = thick.toPx(); val y = (size.height - h) / 2; val r = CornerRadius(h / 2)
             val x = frac().coerceIn(0f, 1f) * size.width
-            if (x > 0f) drawRoundRect(Color.White, Offset(0f, y), Size(maxOf(x, h), h), r)
+            if (x > 0f) drawRoundRect(Color.White, Offset(0f, y), Size(x, h), r)
         }
     }
 }

@@ -49,6 +49,7 @@ class Credit(
     val maker: Person? = null,
     val writers: List<String> = emptyList(),
     via: String? = null,
+    val additional: List<Credit> = emptyList(),
 ) {
     val via: String? = cleanCreditVia(via)
 }
@@ -69,6 +70,8 @@ class LyricsResult(
     var credit: Credit?,
     val srcDur: Double? = null,
     var prov: String? = null,
+    val provenance: LyricsProvenance? = null,
+    val originalSpicyResponses: List<String> = emptyList(),
 )
 
 /* ---- saved on this device as JSON (the lyrics cache and your lyrics files) ---- */
@@ -103,20 +106,26 @@ fun personFrom(o: JSONObject?): Person? = o?.let { val u = it.optStr("username")
 fun Credit.toJson(): JSONObject = JSONObject().apply {
     put("source", source ?: JSONObject.NULL); name?.let { put("name", it) }; uploader?.let { put("uploader", it.toJson()) }
     maker?.let { put("maker", it.toJson()) }; put("writers", JSONArray(writers)); via?.let { put("via", it) }
+    if (additional.isNotEmpty()) put("additional", JSONArray().also { a -> additional.forEach { a.put(it.toJson()) } })
 }
 
 fun creditFrom(o: JSONObject?): Credit? = o?.let {
     Credit(it.optStr("source"), it.optStr("name"), personFrom(it.optJSONObject("uploader")), personFrom(it.optJSONObject("maker")),
-        it.optJSONArray("writers")?.let { a -> (0 until a.length()).map { i -> a.optString(i) } } ?: emptyList(), it.optStr("via"))
+        it.optJSONArray("writers")?.let { a -> (0 until a.length()).map { i -> a.optString(i) } } ?: emptyList(), it.optStr("via"), it.optJSONArray("additional")?.let { a ->
+            (0 until a.length()).mapNotNull { i -> creditFrom(a.optJSONObject(i)) }
+        } ?: emptyList())
 }
 
 fun LyricsResult.toJson(): JSONObject = JSONObject().apply {
     put("lines", JSONArray().also { a -> lines.forEach { a.put(it.toJson()) } }); put("sync", sync); put("label", label)
+    provenance?.let { put("retention", it.json()) }
+    if (originalSpicyResponses.isNotEmpty()) put("originalSpicyResponses", JSONArray(originalSpicyResponses))
     credit?.let { put("credit", it.toJson()) }; srcDur?.let { put("srcDur", it) }; prov?.let { put("prov", it) }
 }
 
 fun resultFrom(o: JSONObject): LyricsResult {
     val a = o.getJSONArray("lines")
     return LyricsResult((0 until a.length()).map { lineFrom(a.getJSONObject(it)) }, o.optBoolean("sync"), o.optString("label"),
-        creditFrom(o.optJSONObject("credit")), o.optD("srcDur"), o.optStr("prov"))
+        creditFrom(o.optJSONObject("credit")), o.optD("srcDur"), o.optStr("prov"), LyricsProvenance.read(o.optJSONObject("retention")),
+        o.optJSONArray("originalSpicyResponses")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList())
 }

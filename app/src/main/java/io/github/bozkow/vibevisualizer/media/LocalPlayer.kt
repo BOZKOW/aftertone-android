@@ -34,10 +34,14 @@ object Local {
         override fun onPlaybackStateChanged(state: Int) { E.onFileState() }
         override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) FileTap.nextItem(lastDur)
+            else FileTap.positionChanged(player?.currentPosition?.toDouble() ?: 0.0)
             val u = item?.localConfiguration?.uri ?: return
             if (u.toString() == curUri && reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) return   // only its tags changed
             curUri = u.toString()
             E.onFileItem(u, names[u.toString()] ?: Files.name(u))
+        }
+        override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+            if (reason != Player.DISCONTINUITY_REASON_AUTO_TRANSITION) FileTap.positionChanged(newPosition.positionMs.toDouble())
         }
         override fun onPlayerError(error: PlaybackException) { E.toast("This song can’t be played (its format may not be supported)", "warn") }
     }
@@ -66,6 +70,7 @@ object Local {
         names.clear(); curUri = null
         val items = uris.map { u -> val n = Files.name(u); names[u.toString()] = n
             MediaItem.Builder().setUri(u).setMediaId(u.toString()).setMediaMetadata(MediaMetadata.Builder().setTitle(Files.clean(n)).build()).build() }
+        FileTap.positionChanged(0.0)
         p.setMediaItems(items); p.prepare(); p.play()
     }
 

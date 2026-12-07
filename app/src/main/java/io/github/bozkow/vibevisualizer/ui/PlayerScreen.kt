@@ -22,6 +22,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.SizeTransform
@@ -192,6 +193,12 @@ private val dim = Color.White.copy(alpha = .68f)
  *  compact controls, or side by side on a wide screen (landscape, tablets, a foldable open). */
 @Composable
 fun PlayerScreen() {
+    val boundary = remember { LyricsBleedBoundary() }
+    androidx.compose.runtime.CompositionLocalProvider(LocalLyricsBleedBoundary provides boundary) { PlayerScreenContent() }
+}
+
+@Composable
+private fun PlayerScreenContent() {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // side by side: a big screen held wide (a tablet, an open foldable on its side), or a phone on its side; held
         // upright they get the phone's layout, no wider than 600 dp
@@ -272,7 +279,8 @@ private fun LyricsScreen() {
  *  alone up there, and a break's cover fades in over the lyrics as before. */
 @Composable
 private fun LyricsWithLyrics() {
-    val hidden = E.uiHidden
+    val browsing = Lyr.view.lyFree
+    val hidden = E.uiHidden || browsing
     val hiddenGap by androidx.compose.animation.core.animateDpAsState(if (hidden) 16.dp else 0.dp,
         if (Pop.calm) tween(0) else tween(300), label = "controlsGap")
     val withCover = S.b("aLyrCover")
@@ -317,7 +325,7 @@ private fun LyricsWithLyrics() {
                 if (Pop.calm) tween(0) else tween(300), label = "controlsBars")
             if (S.view == "both") ExtraBars(Modifier.fillMaxWidth().height(barsHeight).padding(horizontal = 24.dp))
             Column(Modifier.padding(horizontal = 24.dp)) { SongInfo(big = false, lyrics = true, name = false, restCover = rest) }
-            AnimatedVisibility(!hidden, enter = expandVertically(expandFrom = Alignment.Top, clip = false) + fadeIn(), exit = shrinkVertically(shrinkTowards = Alignment.Top, clip = false) + fadeOut()) {
+            AnimatedVisibility(!hidden, enter = expandVertically(expandFrom = Alignment.Top, clip = false) + fadeIn(), exit = shrinkVertically(shrinkTowards = Alignment.Top, clip = false) + slideOutVertically(tween(if (Pop.calm) 0 else 300)) { it * 2 } + fadeOut()) {
                 // (higher above the gesture bar: the owner found them too low)
                 Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp)) { Transport(big = false, mid = true); BottomBar(big = false, mid = true, lyricsToggles = true) }
             }
@@ -509,7 +517,7 @@ private fun barsInstead() = E.screen == "viz" || noLyrics()
  *  they hide after a few seconds. */
 @Composable
 private fun SideControls() {
-    AnimatedVisibility(!E.uiHidden, enter = showCtl, exit = hideCtl) {
+    AnimatedVisibility(!E.uiHidden && !Lyr.view.lyFree, enter = showCtl, exit = hideCtl) {
         Column(Modifier.fillMaxWidth()) { Transport(big = false); BottomBar(big = false) }
     }
 }
@@ -933,13 +941,20 @@ private fun visualizerHeight(): Dp {
 
 @Composable
 private fun ExtraBars(modifier: Modifier) {
-    AnimatedVisibility(!Audio.away, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) { BarsView(modifier) }
+    val boundary = LocalLyricsBleedBoundary.current
+    AnimatedVisibility(!Audio.away && !Lyr.view.lyFree, enter = fadeIn() + expandVertically(clip = false) + slideInVertically { it }, exit = fadeOut() + shrinkVertically(clip = false) + slideOutVertically(tween(if (Pop.calm) 0 else 300)) { it * 5 }) {
+        val owner = remember { Any() }
+        androidx.compose.runtime.DisposableEffect(boundary) { onDispose { boundary?.bars?.remove(owner) } }
+        BarsView(modifier.onGloballyPositioned {
+            boundary?.bars?.set(owner, visualizerMaximumTop(it.positionInWindow().y, it.size.height.toFloat()))
+        })
+    }
 }
 
 /** Where the bars were on the Visualizer: why they're gone (the music plays elsewhere), and how they could hear it. */
 @Composable
 private fun AwayNote(modifier: Modifier) {
-    AnimatedVisibility(Audio.away, modifier, enter = fadeIn(tween(600)), exit = fadeOut()) {
+    AnimatedVisibility(Audio.away && !Lyr.view.lyFree, modifier, enter = fadeIn(tween(600)), exit = fadeOut()) {
         val where = when (E.src) { "spotify" -> Spotify.device?.name ?: "another device"; else -> "another device" }
         Column(Modifier.widthIn(max = 360.dp).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Playing on $where", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -964,14 +979,22 @@ private fun SongInfo(big: Boolean, note: Boolean = false, toggles: Boolean = fal
         val c = Lyr.credit
         // on the Lyrics screen, Refined credits under the last line say it already while they're on screen (a break's
         // cover over the lyrics hides them; with the Canvas and no cover, or on its side, the lyrics stay and so do they)
-        val v = Lyr.view
-        val under by remember { derivedStateOf { v.creditsShown() } }
-        val refined = lyrics && S.credPos == "lyrics" && S.b("xRefCred") && !restCover &&
-            under
+        val refined = lyrics && S.credPos == "lyrics" && S.b("xRefCred") && !restCover
         AnimatedVisibility(c != null && Lyr.lines > 0 && !refined, enter = fadeIn(tween(600)) + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-            if (c != null) CreditsLine(c, Modifier.fillMaxWidth().padding(bottom = 4.dp))
+            val boundary = LocalLyricsBleedBoundary.current
+            val owner = remember { Any() }
+            androidx.compose.runtime.DisposableEffect(boundary, Lyr.view.lyFree) {
+                onDispose { boundary?.bars?.remove(owner) }
+            }
+            if (c != null) CreditsLine(c, Modifier.fillMaxWidth().padding(bottom = 4.dp).onGloballyPositioned {
+                if (Lyr.view.lyFree) boundary?.bars?.set(owner, it.positionInWindow().y + it.size.height)
+                else boundary?.bars?.remove(owner)
+            })
         }
-        if (seek) { Spacer(Modifier.height(if (big) 10.dp else 6.dp)); SeekRow() }
+        if (seek) AnimatedVisibility(!Lyr.view.lyFree, enter = expandVertically(clip = false) + slideInVertically { it } + fadeIn(),
+            exit = shrinkVertically(clip = false) + slideOutVertically(tween(if (Pop.calm) 0 else 300)) { it * 5 } + fadeOut()) {
+            Column { Spacer(Modifier.height(if (big) 10.dp else 6.dp)); SeekRow() }
+        }
     }
 }
 
@@ -1526,7 +1549,7 @@ private fun LyricsCredits() {
     val c = Lyr.credit
     // in the corner, unless Refined credits are under the lyrics; in Focus mode those only come at the end, so the corner
     // ones show until then (where the lyrics are from is always on screen)
-    val show = c != null && Lyr.lines > 0 && (S.credPos == "corner" || !S.b("xRefCred") || !Lyr.view.creditsShown())
+    val show = c != null && Lyr.lines > 0 && (S.credPos == "corner" || !S.b("xRefCred"))
     AnimatedVisibility(show, enter = fadeIn(tween(600)), exit = fadeOut()) {
         if (c != null) CornerCredits(c, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp), alignEnd = S.credPos == "lyrics" && S.b("lcredLast") && Lyr.L.lastOrNull { !it.dots }?.opp == true)
     }
@@ -1580,38 +1603,31 @@ private fun bigCoverShape(): Float {
     return k
 }
 
-/** The cover: a new one condenses out of a blur while the old one melts away (swells, sinks and blurs). */
+/** Artwork swaps within one fixed frame; only intentional layout travel moves the cover. */
 @Composable
 fun Cover(modifier: Modifier = Modifier) {
     val ver = Visuals.coverVer
-    var cur by remember { mutableStateOf(Visuals.cover?.asImageBitmap()) }
-    var prev by remember { mutableStateOf<ImageBitmap?>(null) }
+    var cur by remember { mutableStateOf(Visuals.cover) }
+    var prev by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     val k = remember { Animatable(1f) }
     val calm = S.low || E.reduceMotion() || Visuals.quietVer == ver
     LaunchedEffect(ver) {
-        val nb = Visuals.cover?.asImageBitmap()
-        if (nb === cur) return@LaunchedEffect
-        prev = if (calm) null else cur; cur = nb
-        k.snapTo(0f); k.animateTo(1f, tween(if (calm) 1 else io.github.bozkow.vibevisualizer.engine.PlayerTransitions.PRIMARY_MS, easing = FastOutSlowInEasing)); prev = null
+        val next = Visuals.cover
+        if (next === cur) return@LaunchedEffect
+        if (calm || next == null || cur == null) {
+            prev = null; cur = next; k.snapTo(1f)
+        } else {
+            prev = if (k.value < .5f) prev ?: cur else cur
+            cur = next
+            k.snapTo(0f)
+            k.animateTo(1f, tween(io.github.bozkow.vibevisualizer.engine.PlayerTransitions.PRIMARY_MS, easing = FastOutSlowInEasing))
+            prev = null
+        }
     }
-    val hasPrevious = prev != null
     Box(modifier, contentAlignment = Alignment.Center) {
         if (cur == null && prev == null) Icon(VIcons.bars, null, Modifier.fillMaxSize(.36f), tint = Color.White.copy(alpha = .35f))
-        prev?.let { Image(it, null, Modifier.fillMaxSize().graphicsLayer {
-            val p = k.value
-            alpha = 1 - p; scaleX = 1 + .14f * p; scaleY = 1 + .2f * p; translationY = size.height * .07f * p
-            val radius = 22.dp.toPx() * p
-            renderEffect = if (radius > .01f) BlurEffect(radius, radius, TileMode.Decal) else null
-            clip = true
-        }, contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.High) }
-        cur?.let { Image(it, "Album cover", Modifier.fillMaxSize().graphicsLayer {
-            val p = k.value
-            val sc = if (p < .6f) .9f + (1.015f - .9f) * (p / .6f) else 1.015f - .015f * ((p - .6f) / .4f)
-            scaleX = sc; scaleY = sc; alpha = if (!hasPrevious) 1f else (p * 1.6f).coerceAtMost(1f)
-            val radius = 16.dp.toPx() * (1 - (p / .6f).coerceAtMost(1f))
-            renderEffect = if (radius > .01f) BlurEffect(radius, radius, TileMode.Decal) else null
-            clip = true
-        }, contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.High) }
+        prev?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.High) }
+        cur?.let { Image(it.asImageBitmap(), "Album cover", Modifier.fillMaxSize().graphicsLayer { alpha = if (prev == null) 1f else k.value }, contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.High) }
     }
 }
 

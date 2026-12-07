@@ -98,7 +98,12 @@ fun AmbientScreen(modifier: Modifier = Modifier) {
         }
         @Composable fun Words(m: Modifier) {
             var h by remember { mutableFloatStateOf(0f) }
-            Box(m.onSizeChanged { h = it.height.toFloat() }) { LyricsPane(Modifier.fillMaxSize(), areaHeightPx = h, padStart = 24f, padEnd = 24f) }
+            Column(m) {
+                Box(Modifier.weight(1f).fillMaxWidth().onSizeChanged { h = it.height.toFloat() }) {
+                    LyricsPane(Modifier.fillMaxSize(), areaHeightPx = h, padStart = 24f, padEnd = 24f)
+                }
+                if (S.credPos != "lyrics" || !S.b("xRefCred")) Lyr.credit?.let { CreditsLine(it, Modifier.padding(horizontal=24.dp)) }
+            }
         }
         if (side) Row(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(if (lyricsOn) .42f else 1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween,

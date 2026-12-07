@@ -2,6 +2,7 @@ package io.github.bozkow.vibevisualizer.lyrics
 
 import android.icu.text.Transliterator
 import android.util.Log
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -144,6 +145,7 @@ object Romanizer {
         val py: (String) -> String = { c -> han?.transliterate(c) ?: c }
         fun unit(ws: List<Word>) = runCatching { apply(ws, romanizeUnit(ws.map { it.text }, ws.map(::partOfWord), song, reader, py)) }.onFailure { Log.w(TAG, "line: $it") }
         for (l in todo) {
+            kotlin.coroutines.coroutineContext.ensureActive()
             val ws = l.words
             if (!ws.isNullOrEmpty()) unit(ws)
             else if (l.apiRom == null && needs(l.text)) l.lineRom = runCatching { one(l.text, song, reader, py) }.getOrNull()

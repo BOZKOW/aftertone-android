@@ -297,8 +297,9 @@ private fun pages(): List<Page> = listOf(
         Item.Sl("lsize", "Text size", 60, 200),
         Item.Ch("lfont", "Lyrics font", listOf("vv" to "Aftertone", "spicy" to "Spicy Lyrics", "system" to "System font"), "Choose Aftertone’s standard font, the Inter variant used by Spicy Lyrics, or your phone’s system font."),
         Item.Sub("Style"),
-        Item.Ch("lstyle", "Lyrics style", listOf("simple" to "Bloom", "focus" to "Focus"),
-            "Bloom: words fill with a soft edge and gently lift as they are sung. Focus: the current line stays prominent, with finished lines leaving as the next arrives. Adapted from Spicy Lyrics."),
+        Item.Ch("lstyle", "Lyrics style", listOf("spicy" to "Spring", "simple" to "Bloom", "focus" to "Focus"),
+            "Spring: words gently grow and lift with the singing. Bloom: words fill with a soft edge and gently lift as they are sung. Focus: the current line stays prominent, with finished lines leaving as the next arrives. Adapted from Spicy Lyrics."),
+        Item.Sw("lspace", "Increased line spacing", "Give Spring lyrics more room between lines."),
         Item.Sw("xBgPop", "Background vocal pop-out (experimental)", "Background vocals stay tucked under their line until it’s sung, then slide out while the lines below make room. With Bloom. Adapted from Spicy Lyrics 6.4.70."),
         Item.Ch("ljoinMode", "Join split words", listOf("off" to "Off", "full" to "All words", "steady" to "Steadily sung", "held" to "Held words"),
             "A word sung in syllables shown as one word. All words: every one that's a word (no space inside, not in a script written without spaces). Steadily sung: only those sung without a gap and at an even pace. Held words: only those held long enough to be drawn letter by letter. A dash or a slash between parts ends a word there (“tea|ry-|eyed” is “teary-” then “eyed”). Adapted from Spicy Lyrics 6.5.0."),
@@ -317,7 +318,7 @@ private fun pages(): List<Page> = listOf(
         Item.Sl("learlyMs", "Early scroll time (ms)", 0, 800, 10, "How far ahead of the line the scroll starts.", fmt = { "$it ms" }),
         Item.Sub("Credits"),
         Item.Sw("xRefCred", "Refined credits (experimental)", "Quiet credits right below the last line: the songwriters, then the source, dim until the last line is sung, scrolled into view as the song ends. Turning it on moves the credits under the lyrics (below); off, they go back to the corner. Adapted from Spicy Lyrics 6.4.50."),
-        Item.Ch("credPos", "Lyrics credits", listOf("corner" to "Bottom-left corner", "lyrics" to "Under the lyrics"), "The provider, maker and uploader are always shown while lyrics are on screen (required by Spicy Lyrics)."),
+        Item.Ch("credPos", "Lyrics credits", listOf("corner" to "Player footer", "lyrics" to "Under the lyrics"), "Show source and contributor attribution in the player footer or at the end of the lyrics. Focus always uses the footer."),
         Item.Sw("lcredLast", "Credits follow the last singer", "With credits under the lyrics: when a song ends on a line sung from the right, the credits move to the right too."),
     ), sub = "Sources, your lyrics files, size, font, the lyrics style, scrolling, credits", group = 1),
     Page("timing", "Lyrics timing", Icons.Rounded.Timer, listOf(
@@ -342,7 +343,7 @@ private fun pages(): List<Page> = listOf(
     Page("spotify", "Music apps & Spotify", VIcons.spotify, listOf(
         Item.Sub("The Spotify app on this phone"),
         Item.Txt("Follow Spotify through Android without a separate login. Paused and inactive controllers stay connected while their token works. For music on another device, Spotify must share its playback state with this phone. Reopen Spotify if Android ends its session."),
-        Item.Sw("spRevive", "Bring Spotify back if Android closes it", "One UI sometimes closes the Spotify app in the background, mid-song. The app starts its player again (as a headphone button would); if that doesn't work, a notice offers to open Spotify."),
+        Item.Sw("spRevive", "Reconnect to Spotify", "Look for Spotify’s Android session again if it disappears. Playback resumes only when you press Play."),
         Item.Custom("notification access") { SessionStatus() },
         Item.Sub("Your music"),
         Item.Custom("Play songs from your phone use Spotify connect choose where Spotify plays devices") { YourMusic() },
@@ -623,10 +624,12 @@ private fun needs(k: String): String? = when (k) {
     "lminimal" -> if (S.xFocus) "The Focus style already hides the sung lines" else null
     "learly" -> if (S.xFocus) "The Focus style brings each line in its own way" else null
     "learlyMs" -> if (S.xFocus) "The Focus style brings each line in its own way" else if (!S.learly) "Turn on Early scroll first" else null
+    "xRefCred" -> if (S.xFocus) "Focus keeps credits in the player footer; your choice is saved for Bloom and Spring" else null
     "xKeep" -> if (S.xFocus) "Not with the Focus style" else if (!S.lminimal) "Turn on Fade away previous lines first" else null
+    "lspace" -> if (S.lsimple || S.xFocus) "Only with the Spring style" else if (S.low) "Unavailable in Low performance mode" else null
     "xBgPop" -> if (!S.lsimple) "Pick the Bloom style first" else null
-    "credPos" -> if (!S.b("xRefCred")) "Turn on Refined credits first (above)" else null
-    "lcredLast" -> if (!S.b("xRefCred") || S.credPos != "lyrics") "Needs Refined credits under the lyrics" else null
+    "credPos" -> if (S.xFocus) "Focus keeps credits in the player footer; your choice is saved for Bloom and Spring" else null
+    "lcredLast" -> if (S.xFocus) "Focus keeps credits in the player footer" else if (!S.b("xRefCred") || S.credPos != "lyrics") "Needs Refined credits under the lyrics" else null
     "aMotionCover" -> if (S.low) "Off in Low performance mode" else null
     "ljoinPace" -> if (S.joinMode == "off") "Turn on Join split words first" else null
     "winterWhen", "winterAmount", "winterReact", "winterFrost", "winterAlways", "winterLyrics" -> when {
@@ -1123,6 +1126,7 @@ private fun Backup() {
 private fun About() {
     Column(Modifier.padding(top = 12.dp)) {
         HorizontalDivider(color = Color.White.copy(alpha = .1f))
+        VOutlinedButton(onClick = { E.openSheet("privacy") }) { Text("Privacy & online services") }
         Text("Aftertone for Android " + io.github.bozkow.vibevisualizer.BuildConfig.VERSION_NAME, Modifier.padding(top = 12.dp), fontWeight = FontWeight.Bold, color = Color.White)
         Hint("Aftertone is free software under the GNU AGPL-3.0. Its lyrics animation and related features are adapted from Spicy Lyrics by Spikerko and contributors, and Spicy Lyrics Mobile by TheX24 and contributors. Aftertone is an unofficial project, not made by or affiliated with Spicy Lyrics. Inter font by Rasmus Andersson (OFL). Japanese readings by kuromoji (Apache 2.0).")
         Row { TextButton(onClick = { openUrl("https://github.com/BOZKOW/aftertone-android") }) { Text("Source code") }; TextButton(onClick = { openUrl("https://www.gnu.org/licenses/agpl-3.0.html") }) { Text("License") }; TextButton(onClick = { openUrl("https://github.com/Spikerko/spicy-lyrics") }) { Text("Spicy Lyrics") } }

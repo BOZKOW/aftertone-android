@@ -95,6 +95,8 @@ fun Sheets() {
             when (s) {
                 "audio" -> AudioSheet()
                 "net" -> NetSheet()
+                "services" -> ServiceStatusSheet()
+                "privacy" -> PrivacyInformation()
                 "devices" -> DevicesSheet(close)
                 "credits" -> CreditDetails()
                 "timing" -> TimingSheet()

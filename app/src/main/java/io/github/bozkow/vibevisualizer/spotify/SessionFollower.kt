@@ -101,6 +101,14 @@ open class SessionFollower(private val accept: (String) -> Boolean) {
         if (wasLocalPlayback && p.isNotEmpty()) onLost(p)
     }
 
+    protected fun rediscoverAfterLoss() {
+        for (delay in longArrayOf(1_000, 3_000, 6_000, 12_000)) {
+            main.postDelayed({
+                if (listening && recovering) runCatching { pick(msm?.getActiveSessions(comp)) }
+            }, delay)
+        }
+    }
+
     fun refresh(ctx: Context, rebind: Boolean = true) {
         val app = ctx.applicationContext
         SpotifyApp.access.value = SpotifyApp.hasAccess(app)
@@ -408,22 +416,10 @@ object SpotifyApp : SessionFollower({ it == "com.spotify.music" }) {
 
     fun installed(ctx: Context) = runCatching { ctx.packageManager.getPackageInfo(PKG, 0); true }.getOrDefault(false)
 
-    /** Request supported native media resumption only for an unexpectedly lost local playing session.
-     * Remote/paused sessions never trigger this. Spotify's browser service refuses this client, so do not bind it. */
-    private var revivedAt = 0L
+    /** Session disappearance is not evidence that the user wants playback resumed. Rediscover only;
+     * playback commands are reserved for explicit transport-button presses. */
     override fun onLost(pkg: String) {
-        if (!io.github.bozkow.vibevisualizer.core.S.b("spRevive")) return
-        val now = SystemClock.elapsedRealtime(); if (revivedAt != 0L && now - revivedAt < 120_000) return; revivedAt = now
-        val ctx = io.github.bozkow.vibevisualizer.core.Vibe.app
-        fun key(a: Int) {
-            val intent = android.content.Intent(android.content.Intent.ACTION_MEDIA_BUTTON).setPackage(PKG)
-            val receiver = ctx.packageManager.queryBroadcastReceivers(intent, 0).firstOrNull { it.activityInfo.exported }?.activityInfo ?: return
-            ctx.sendBroadcast(intent.setComponent(ComponentName(receiver.packageName, receiver.name))
-                .putExtra(android.content.Intent.EXTRA_KEY_EVENT, android.view.KeyEvent(a, android.view.KeyEvent.KEYCODE_MEDIA_PLAY)))
-        }
-        runCatching { key(android.view.KeyEvent.ACTION_DOWN); key(android.view.KeyEvent.ACTION_UP) }
-            .onSuccess { note("native Spotify resumption requested") }
-            .onFailure { note("native Spotify resumption unavailable") }
+        if (io.github.bozkow.vibevisualizer.core.S.b("spRevive")) rediscoverAfterLoss()
     }
 
     fun open(ctx: Context) {

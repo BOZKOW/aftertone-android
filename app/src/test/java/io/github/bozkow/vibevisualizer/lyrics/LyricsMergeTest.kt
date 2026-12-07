@@ -44,10 +44,24 @@ class LyricsMergeTest {
         val b = base().also { it.label = "Preferred catalogue"; it.credit = Credit("lrclib"); it.prov = "lrclib" }
         val r = LyricsMerge.merge(b, listOf(d), "Nobody", "Made up")!!
         assertEquals("lrclib", r.prov)
-        assertEquals("spicy_lyrics", r.credit!!.source)
-        assertEquals("Maker", r.credit!!.maker!!.username)
-        assertEquals("https://example.com/u", r.credit!!.uploader!!.url)
+        assertEquals("lrclib", r.credit!!.source)
+        val linked = attributionSources(r.credit!!).first { it.source == "spicy_lyrics" }
+        assertEquals("Maker", linked.maker!!.username)
+        assertEquals("https://example.com/u", linked.uploader!!.url)
         assertTrue(r.credit!!.via!!.contains("Preferred catalogue"))
+    }
+
+    @Test fun actualMergeRetainsOldestDeadlineAndOpaqueInputWithoutRefreshingIt() {
+        fun retained(r: LyricsResult, p: LyricsProvenance, raw: String) = LyricsResult(r.lines,r.sync,r.label,r.credit,r.srcDur,r.prov,p,listOf(raw))
+        val at = 1_800_000_000_000L
+        val b = retained(base(),LyricsProvenance(at,at+30*LyricsProvenance.DAY,0),"synthetic original envelope A")
+        val d = retained(donor(),LyricsProvenance(at+LyricsProvenance.DAY,at+8*LyricsProvenance.DAY,0),"synthetic original envelope B")
+        val merged = LyricsMerge.merge(b,listOf(d),"Nobody","Made up")!!
+        val cached = resultFrom(merged.toJson())
+        assertEquals(at,cached.provenance!!.fetchedAtMs)
+        assertEquals(at+8*LyricsProvenance.DAY,cached.provenance!!.expiresAtMs)
+        assertEquals(listOf("synthetic original envelope A","synthetic original envelope B"),cached.originalSpicyResponses)
+        assertFalse(cached.retained(at+8*LyricsProvenance.DAY,0,30))
     }
 
     @Test fun differentRecordingOrMissingWordTimingIsNotMerged() {

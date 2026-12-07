@@ -82,13 +82,27 @@ object Widgets {
 
     private fun tick() {
         if (ids.isEmpty()) return
+        Lyr.checkRetention()
+        Lyr.presentationResult()?.let { WidgetRetention.update(E.src + "|" + E.title + "|" + E.artist, it) }
+        val expired = WidgetRetention.expired()
         val i = if (Lyr.lsync) current(Lyr.L, Lyr.lyrT()) else -1
-        val key = listOf(E.trackVer, E.title, E.artist, E.playingState, i, Lyr.L.size, Lyr.lsync, Visuals.coverVer, Lyr.credit, Lyr.msg?.msg)
+        val key = listOf(expired, E.trackVer, E.title, E.artist, E.playingState, i, Lyr.L.size, Lyr.lsync, Visuals.coverVer, Lyr.credit, Lyr.msg?.msg)
         val now = SystemClock.elapsedRealtime()
         if (key == lastKey && now - lastAt < 20_000) return   // the time runs by itself; the bar moves at least every 20 s
         lastKey = key; lastAt = now
         val m = AppWidgetManager.getInstance(Vibe.app)
-        for (id in ids) runCatching { m.updateAppWidget(id, views(id, WidgetLooks.read(id))) }.onFailure { android.util.Log.w("VV-widget", "update: ${it.message}") }
+        for (id in ids) runCatching { m.updateAppWidget(id, if (expired) placeholder() else views(id, WidgetLooks.read(id))) }.onFailure { android.util.Log.w("VV-widget", "update: ${it.message}") }
+    }
+
+    private fun placeholder(): RemoteViews {
+        val ctx = Vibe.app
+        val view = RemoteViews(ctx.packageName,R.layout.widget_lyrics)
+        view.removeAllViews(R.id.widget_content)
+        val message = RemoteViews(ctx.packageName,R.layout.widget_attribution_person)
+        message.setTextViewText(R.id.widget_person_text,"Play a song")
+        view.addView(R.id.widget_content,message)
+        view.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(ctx,0,Intent(ctx,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        return view
     }
 
     /** How big widget [id] is (dp) the way the screen is turned now: launchers give the narrow width and the tall height
@@ -126,7 +140,8 @@ object Widgets {
         val credit = creditLine()
         // the lyrics get what the song row, the time and the credit leave (the credit's row is kept too); a short widget
         // makes them smaller instead of leaving them out
-        val linesH = (hDp - 32 - (if (rowAt.isNotEmpty()) 50 else 0) - (if (timed) 24 else 0) - 18).coerceAtLeast(24)
+        val creditPeople = Lyr.credit?.let { io.github.bozkow.vibevisualizer.lyrics.attributionPeople(it).size } ?: 0
+        val linesH = (hDp - creditPeople * 18 - 32 - (if (rowAt.isNotEmpty()) 50 else 0) - (if (timed) 24 else 0) - 18).coerceAtLeast(24)
         val lp = Lyr.lyrT()
         val cur = if (Lyr.lsync) current(Lyr.L, lp) else -1
         v.setViewVisibility(R.id.widget_lines, View.VISIBLE)
@@ -160,6 +175,16 @@ object Widgets {
         // where the lyrics are from, wherever they show
         v.setViewVisibility(R.id.widget_credit, if (credit != null) View.VISIBLE else View.INVISIBLE)
         v.setTextViewText(R.id.widget_credit, credit ?: "")
+        v.removeAllViews(R.id.widget_people)
+        Lyr.credit?.let { c -> io.github.bozkow.vibevisualizer.lyrics.attributionPeople(c) }.orEmpty().forEachIndexed { index, (role, p) ->
+            val row = RemoteViews(ctx.packageName,R.layout.widget_attribution_person)
+            row.setTextViewText(R.id.widget_person_text,"$role ${p.username}")
+            io.github.bozkow.vibevisualizer.lyrics.contributorUrl(p)?.let { url ->
+                row.setOnClickPendingIntent(R.id.widget_person_text,PendingIntent.getActivity(ctx,100+index,
+                    Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url)),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            }
+            v.addView(R.id.widget_people,row)
+        }
         v.setInt(R.id.widget_credit, "setGravity", if (look.center) android.view.Gravity.CENTER_HORIZONTAL else android.view.Gravity.START)
         // the background: the blurred cover (darkened as set), the cover's colour, black or see-through
         val veil = Color.argb((look.dim * 255 / 100).coerceIn(0, 255), 0, 0, 0)
@@ -195,9 +220,9 @@ object Widgets {
         val c = Lyr.credit ?: return null
         if (Lyr.lines == 0) return null
         if (c.source == "file") return "From your file"
-        val name = c.source?.let { Lyr.PROVIDERS[it] ?: it } ?: return null
-        val who = when (c.source) { "spicy_lyrics" -> (c.maker ?: c.uploader)?.let { "made by @" + it.username }; "unison" -> c.uploader?.let { "synced by " + it.username }; else -> null }
-        return "Provided by " + name + (c.via?.let { " ($it)" } ?: "") + (who?.let { " · $it" } ?: "")
+        return io.github.bozkow.vibevisualizer.lyrics.attributionSources(c).joinToString(" + ") {
+            io.github.bozkow.vibevisualizer.lyrics.providerName(it.source,Lyr.PROVIDERS)
+        }
     }
 
     /** The cover, small and rounded, and a blurred still of it for the background: made once per cover. */

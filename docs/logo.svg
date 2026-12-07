@@ -12,7 +12,7 @@
   </defs>
   <rect width="64" height="64" rx="16" fill="url(#vv-bg)"/>
   <rect width="64" height="64" rx="16" fill="url(#vv-shine)"/>
-  <g fill="#fff">
+  <g fill="#fff" transform="translate(0 60) scale(1 -1)">
     <rect x="9.5" y="13" width="6.5" height="20" rx="3.25" opacity=".78"/>
     <rect x="19" y="19" width="6.5" height="22" rx="3.25" opacity=".9"/>
     <rect x="28.75" y="25" width="6.5" height="26" rx="3.25"/>

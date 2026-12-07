@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import io.github.bozkow.vibevisualizer.core.S
 import io.github.bozkow.vibevisualizer.core.now
 import io.github.bozkow.vibevisualizer.engine.E
@@ -89,17 +90,22 @@ internal fun Modifier.winterEdgeFrost(leftOnly: Boolean = false): Modifier = thi
         grains.addRect(androidx.compose.ui.geometry.Rect(p.x, p.y, p.x + r, p.y + r))
     }
     val ice = Color(0x1AE1EEFF)
-    val corners = listOf(Offset.Zero, Offset(size.width, 0f), Offset(0f, size.height), Offset(size.width, size.height))
+    val left = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(ice, Color.Transparent), endX = reach)
+    val right = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, ice), startX = size.width - reach, endX = size.width)
+    val top = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(ice, Color.Transparent), endY = reach)
+    val bottom = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, ice), startY = size.height - reach, endY = size.height)
+    val corners = listOf(Offset.Zero, Offset(size.width, 0f), Offset(0f, size.height), Offset(size.width, size.height)).map {
+        androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x1FEBF4FF),Color.Transparent),it,reach)
+    }
+    val stroke = androidx.compose.ui.graphics.drawscope.Stroke(.6f * density, cap = androidx.compose.ui.graphics.StrokeCap.Round)
     onDrawWithContent {
         drawContent()
-        drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(ice, Color.Transparent), endX = reach))
+        drawRect(left)
         if (!leftOnly) {
-            drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, ice), startX = size.width - reach, endX = size.width))
-            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(ice, Color.Transparent), endY = reach))
-            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, ice), startY = size.height - reach, endY = size.height))
-            for (p in corners) drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x1FEBF4FF), Color.Transparent), p, reach))
+            drawRect(right); drawRect(top); drawRect(bottom)
+            corners.forEach { drawRect(it) }
         }
-        drawPath(branches, Color(0x28EBF4FF), style = androidx.compose.ui.graphics.drawscope.Stroke(.6f * density, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        drawPath(branches, Color(0x28EBF4FF), style = stroke)
         drawPath(grains, Color(0x27F0F7FF))
     }
 }
@@ -107,5 +113,5 @@ internal fun Modifier.winterEdgeFrost(leftOnly: Boolean = false): Modifier = thi
 @Composable
 internal fun WinterCoverFrost() {
     if (!Winter.snow() || !S.b("winterFrost") || S.low || E.ambient) return
-    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().winterEdgeFrost())
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().then(Modifier.graphicsLayer()).winterEdgeFrost())
 }
