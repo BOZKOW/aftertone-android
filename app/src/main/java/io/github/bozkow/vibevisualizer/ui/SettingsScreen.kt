@@ -295,11 +295,10 @@ private fun pages(): List<Page> = listOf(
         Item.Sw("aUpNext", "Up next (experimental)", "In a song’s last 30 seconds, the song that comes after it shows: on the Lyrics screen upright, a small line under the artist; elsewhere quietly at the top, where notices go, its cover beside its name and artist. Not on repeat-one. The queue is read once more as those 30 seconds begin (one more request to Spotify a song). Adapted from Spicy Lyrics 6.5.0."),
         Item.Sub("Text"),
         Item.Sl("lsize", "Text size", 60, 200),
-        Item.Ch("lfont", "Lyrics font", listOf("vv" to "Aftertone", "spicy" to "Spicy Lyrics", "system" to "System font"), "Spicy Lyrics: the display cut Spicy Lyrics shows lyrics in."),
+        Item.Ch("lfont", "Lyrics font", listOf("vv" to "Aftertone", "spicy" to "Spicy Lyrics", "system" to "System font"), "Choose Aftertone’s standard font, the Inter variant used by Spicy Lyrics, or your phone’s system font."),
         Item.Sub("Style"),
-        Item.Ch("lstyle", "Lyrics style", listOf("spicy" to "Spring", "simple" to "Bloom", "focus" to "Focus"),
-            "Spring: every word fills, grows, lifts and glows as it's sung (adapted from Spicy Lyrics). Bloom: the sung part fades in behind one soft edge, words float up as they're sung, and the letters of a short held word swell, spread, lift and glow (adapted from Spicy Lyrics’ Simple style). Focus: the line being sung sharp in the middle until it's sung to the end; the next one flies in from the bottom 200 ms before it's sung, finished ones fly up and away. Spring and Bloom as Spicy Lyrics 6.5.0 names them."),
-        Item.Sw("lspace", "Increased line spacing (experimental)", "With Spring, the lines are spaced by the text size, as Bloom spaces them (a little tighter). Adapted from Spicy Lyrics 6.5.0."),
+        Item.Ch("lstyle", "Lyrics style", listOf("simple" to "Bloom", "focus" to "Focus"),
+            "Bloom: words fill with a soft edge and gently lift as they are sung. Focus: the current line stays prominent, with finished lines leaving as the next arrives. Adapted from Spicy Lyrics."),
         Item.Sw("xBgPop", "Background vocal pop-out (experimental)", "Background vocals stay tucked under their line until it’s sung, then slide out while the lines below make room. With Bloom. Adapted from Spicy Lyrics 6.4.70."),
         Item.Ch("ljoinMode", "Join split words", listOf("off" to "Off", "full" to "All words", "steady" to "Steadily sung", "held" to "Held words"),
             "A word sung in syllables shown as one word. All words: every one that's a word (no space inside, not in a script written without spaces). Steadily sung: only those sung without a gap and at an even pace. Held words: only those held long enough to be drawn letter by letter. A dash or a slash between parts ends a word there (“tea|ry-|eyed” is “teary-” then “eyed”). Adapted from Spicy Lyrics 6.5.0."),
@@ -626,7 +625,6 @@ private fun needs(k: String): String? = when (k) {
     "learlyMs" -> if (S.xFocus) "The Focus style brings each line in its own way" else if (!S.learly) "Turn on Early scroll first" else null
     "xKeep" -> if (S.xFocus) "Not with the Focus style" else if (!S.lminimal) "Turn on Fade away previous lines first" else null
     "xBgPop" -> if (!S.lsimple) "Pick the Bloom style first" else null
-    "lspace" -> if (S.lsimple || S.xFocus) "Only with the Spring style" else if (S.low) "Low performance mode keeps the lines close" else null
     "credPos" -> if (!S.b("xRefCred")) "Turn on Refined credits first (above)" else null
     "lcredLast" -> if (!S.b("xRefCred") || S.credPos != "lyrics") "Needs Refined credits under the lyrics" else null
     "aMotionCover" -> if (S.low) "Off in Low performance mode" else null
@@ -706,7 +704,10 @@ fun ItemView(it: Item, h: Dp = 0.dp, v: Dp = 0.dp, shape: Shape = RoundedCornerS
         // the whole tile (its note too) opens the choices
         is Item.Ch -> Needs(it.k, h) { on ->
             var open by remember { mutableStateOf(false) }
-            val cur = if (!S.lyrics && it.k.startsWith("aBar") && S.str(it.k) in setOf("resync","timing","tr","rom","addlyr","again")) "Hidden while lyrics are off" else it.opts.find { o -> o.first == S.str(it.k) }?.second ?: S.str(it.k)
+            val barIndex = it.k.removePrefix("aBar").toIntOrNull()?.takeIf { n -> it.k.startsWith("aBar") && n in 1..4 }
+            val shown = if (!S.lyrics && barIndex != null) playerBarChoices((1..4).map { i -> S.str("aBar$i") }, false)[barIndex - 1] else S.str(it.k)
+            val shownName = if (!S.lyrics && barIndex != null && shown == "bars") "Visualizer settings" else it.opts.find { o -> o.first == shown }?.second ?: shown
+            val cur = shownName + if (shown != S.str(it.k)) " (while lyrics are off)" else ""
             Column(Modifier.fillMaxWidth().clip(shape).clickable(enabled = on, role = Role.DropdownList) { open = true }.padding(horizontal = h, vertical = v).padding(vertical = 4.dp)) {
                 Box {
                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -721,7 +722,7 @@ fun ItemView(it: Item, h: Dp = 0.dp, v: Dp = 0.dp, shape: Shape = RoundedCornerS
                         Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Color.White.copy(alpha = .6f))
                     }
                     DropdownMenu(open, { open = false }, glassMenu(), shape = RoundedCornerShape(18.dp), containerColor = glassMenuColor(), shadowElevation = 16.dp, border = menuEdge) {
-                        (if (!S.lyrics && it.k.startsWith("aBar")) it.opts.filter { o -> o.first !in setOf("resync","timing","tr","rom","addlyr","again") } else it.opts).forEach { (v, l) -> DropdownMenuItem(text = { Text(l, fontWeight = if (v == S.str(it.k)) FontWeight.Bold else FontWeight.Normal) }, onClick = { open = false; E.haptic(); S.set(it.k, v) }) }
+                        (if (!S.lyrics && it.k.startsWith("aBar")) it.opts.filter { o -> o.first !in LYRICS_BAR_ACTIONS } else it.opts).forEach { (v, l) -> DropdownMenuItem(text = { Text(l, fontWeight = if (v == S.str(it.k)) FontWeight.Bold else FontWeight.Normal) }, onClick = { open = false; E.haptic(); S.set(it.k, v) }) }
                     }
                 }
                 if (it.d.isNotEmpty()) SettingDescription(it.d)

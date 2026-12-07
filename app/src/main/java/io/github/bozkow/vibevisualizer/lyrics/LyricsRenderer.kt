@@ -373,8 +373,8 @@ class LyricsRenderer {
         bump()
     }
 
-    // Bloom's lines are spaced by the text size; Spring's too with Increased line spacing, a little tighter (Spicy Lyrics 6.5.0)
-    private fun linePad() = if (S.low || S.xFocus) .2f else if (S.lsimple) .32f else if (S.b("lspace")) .27f else .2f
+    // Bloom and Focus retain their existing spacing.
+    private fun linePad() = if (S.low || S.xFocus) .2f else .32f
 
     private fun layoutAll() {
         if (W <= 0 || F <= 0) return

@@ -4,7 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
@@ -16,6 +15,7 @@ object HostedConfig {
     var winterAvailable by mutableStateOf(false); private set
     var spotifyLyricsAvailable by mutableStateOf(false); private set
     private var job: Job? = null
+    private val configChanged = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
     private var fetchedAt = 0L
     private val refreshGuard = kotlinx.coroutines.sync.Mutex()
     private val prefs get() = Vibe.app.getSharedPreferences("hosted-config", android.content.Context.MODE_PRIVATE)
@@ -34,6 +34,7 @@ object HostedConfig {
             if (persist) prefs.edit().putString("config", text).apply()
         }
         update()
+        configChanged.trySend(Unit)
     }
     private fun update() {
         val before = winterAvailable
@@ -45,11 +46,14 @@ object HostedConfig {
         if (job?.isActive == true) return
         prefs.getString("config", null)?.let { accept(it, false) }
         job = Vibe.scope.launch {
+            var fetching: Job? = null
             while (true) {
-                refresh()
+                // Expiry is local and must never wait for request pacing, DNS or the server.
                 update()
-                val deadline = window?.let { minOf(it.expiresAt, it.endsAt ?: Long.MAX_VALUE) } ?: Long.MAX_VALUE
-                delay(minOf(60_000L, (deadline - System.currentTimeMillis()).coerceAtLeast(1000L)))
+                if (fetching?.isActive != true) fetching = launch { refresh() }
+                kotlinx.coroutines.withTimeoutOrNull(window?.nextCheckDelay(System.currentTimeMillis()) ?: 60_000L) {
+                    configChanged.receive() // A changed schedule re-arms its deadline immediately.
+                }
             }
         }
     }

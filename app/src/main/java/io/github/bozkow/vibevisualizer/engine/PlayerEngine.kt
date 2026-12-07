@@ -1014,7 +1014,7 @@ object E {
             "lprov", "lbetter", "lmerge" -> { Lyr.cacheClear(); Lyr.reloadCurrent() }
             "tr", "trTo", "trSkip", "aTrSvc" -> Lyr.decorate()
             "lnotice" -> Lyr.noticeChanged()
-            "lsize", "xFocus", "xBgPop", "lduet", "view", "credPos", "xRefCred", "lcredLast", "lminimal", "xKeep", "lspace" -> Lyr.relayout()
+            "lsize", "xFocus", "xBgPop", "lduet", "view", "credPos", "xRefCred", "lcredLast", "lminimal", "xKeep" -> Lyr.relayout()
         }
         if (k == "romMode") Lyr.decorate()
         if (k == "lsimple") Lyr.relayout()   // Background Vocal Pop-Out and the line spacing depend on it: the rows change height

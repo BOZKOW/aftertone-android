@@ -33,8 +33,8 @@ private fun navLang(): String {
 object Defaults {
     val S: Map<String, Any> = linkedMapOf(
         "lyricsEnabled" to false,
-        "lstyle" to "spicy",    // the lyrics' style: spicy, simple (lsimple) or focus (xFocus), one of them (kept in step)
-        "xFocus" to false, "bgStyle" to "dynamic", "lfont" to "vv", "lsimple" to false, "lminimal" to false,
+        "lstyle" to "simple",   // Bloom or Focus; legacy Spring selections migrate to Bloom.
+        "xFocus" to false, "bgStyle" to "dynamic", "lfont" to "vv", "lsimple" to true, "lminimal" to false,
         "lhover" to true, "lduet" to true, "lcredLast" to false, "lsmooth" to true, "learly" to false, "learlyMs" to 250,
         "lseekFade" to true, "lnotice" to true, "aRestCover" to true, "aPreload" to true, "aCoverLine" to true, "volshow" to true, "fpscap" to "60", "credPos" to "corner", "cvNoArt" to false, "cvShrink" to true, "cvSpicy" to true,
         "capDev" to "", "romMode" to "below", "tr" to false, "trTo" to navLang(), "trSkip" to "", "theme" to "cover",
@@ -87,7 +87,6 @@ object Defaults {
         "aBgHex" to "",         // the Color background: #RRGGBB, or empty for the cover's
         "ljoinPace" to false,   // Join split words: each syllable's letters at that syllable's own speed
         "ljoinMode" to "off",   // Join split words (Spicy Lyrics 6.5.0): off, full (all words), steady (steadily sung), held (held words); off by default again as in 6.5.10
-        "lspace" to true,       // Increased line spacing with Spring (Spicy Lyrics 6.5.0's springLineSpacing)
         "aUpNext" to true,      // Up next: the next song at the lyrics' foot in a song's last 30 s (Spicy Lyrics 6.5.0)
         "lkeep30" to false,     // Keep lyrics longer: found lyrics kept 30 days instead of 7 (Spicy Lyrics Mobile 0.20)
         "lstatic" to "basic",   // Auto-scroll for lyrics without timing: off, basic (holds still through quiet parts; Spicy Lyrics Mobile 0.20)
@@ -144,13 +143,14 @@ class Settings(ctx: Context) {
         }
         if (s("winterMode") == "always") v.getValue("winterMode").value = "december"
         if (s("aDesign") != "glass") v.getValue("aDesign").value = "glass"   // Glass only since 0.50.0 (saved settings or a backup may say "android")
+        v.getValue("lsimple").value = !b("xFocus")
         v.getValue("lstyle").value = style()   // from Simple lyrics mode and Focus mode as they are (older settings, a backup)
         // the Lyrics and Visualizer buttons are gone with their screens (0.38.0): the bars and Lyrics timing instead
         for (k in listOf("aBar1", "aBar2", "aBar3", "aBar4", "aBar5")) v.getValue(k).let { st -> when (st.value) { "lyrics" -> st.value = "bars"; "viz" -> st.value = "timing" } }
     }
 
     /** The lyrics' style as Simple lyrics mode and Focus mode make it (Focus wins when both were on). */
-    private fun style() = if (b("xFocus")) "focus" else if (b("lsimple")) "simple" else "spicy"
+    private fun style() = if (b("xFocus")) "focus" else "simple"
     private var syncing = false
 
     operator fun get(k: String): Any = v[k]?.value ?: Defaults.S.getValue(k)
@@ -161,16 +161,20 @@ class Settings(ctx: Context) {
 
     fun set(k: String, value: Any) {
         val d = Defaults.S[k] ?: return
-        val x: Any = when (d) { is Int -> (value as Number).toInt(); else -> value }
+        val x: Any = when { k == "lstyle" -> supportedLyricsStyle(value as? String, b("xFocus")); d is Int -> (value as Number).toInt(); else -> value }
+        if (k == "lstyle" && !syncing) {
+            syncing = true
+            set("xFocus", x == "focus"); set("lsimple", x == "simple")
+            syncing = false
+        }
         val st = v[k] ?: return
         if (st.value == x) return
         st.value = x
         persist()
         onChange?.invoke(k)
         // Settings → Lyrics → Lyrics style is Simple lyrics mode and Focus mode as one choice: kept in step both ways
-        if (k == "lstyle" && !syncing) { syncing = true; set("xFocus", x == "focus"); set("lsimple", x == "simple"); syncing = false }
         if (k == "ljoinMode") set("ljoin", x != "off")   // the old switch, for backups and the web app
-        else if ((k == "lsimple" || k == "xFocus") && !syncing) { syncing = true; set("lstyle", style()); syncing = false }
+        else if ((k == "lsimple" || k == "xFocus") && !syncing) { set("lstyle", style()) }
     }
 
     fun reset(k: String) = set(k, Defaults.S.getValue(k))
@@ -197,6 +201,15 @@ class Settings(ctx: Context) {
                 else -> null
             }
             if (ok != null) { if (notify) set(k, ok) else v[k]?.value = ok; n++ }
+        }
+        if (listOf("lstyle", "xFocus", "lsimple").any { it !in skip && o.has(it) }) {
+            val explicit = if ("lstyle" !in skip && o.has("lstyle")) o.optString("lstyle") else null
+            val chosen = supportedLyricsStyle(explicit, b("xFocus"))
+            if (notify) set("lstyle", chosen) else {
+                v.getValue("lstyle").value = chosen
+                v.getValue("xFocus").value = chosen == "focus"
+                v.getValue("lsimple").value = chosen == "simple"
+            }
         }
         // the old "Use system font" checkbox
         if (o.optBoolean("sysFont", false) && !o.has("lfont")) { if (notify) set("lfont", "system") else v["lfont"]?.value = "system" }

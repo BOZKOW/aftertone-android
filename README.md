@@ -20,7 +20,7 @@ The visualizer needs audio available on this phone. When music plays on another 
 
 ## Optional lyrics
 
-Lyrics are **off by default on new installations**. Enable them to add line- or word-synchronized lyrics, duets and background vocals, romanization and translation. Spring, Bloom and Focus offer different ways to follow the words.
+Lyrics are **off by default on new installations**. Enable them to add line- or word-synchronized lyrics, duets and background vocals, romanization and translation. Bloom and Focus offer different ways to follow the words.
 
 Use supported online providers or import your own `.lrc` and `.ttml` files. Provider priority, lyric timing and translation options are configurable. Source and contributor credits appear with the lyrics. Online content depends on provider availability and access.
 

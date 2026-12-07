@@ -1254,7 +1254,7 @@ private val LocalBarCapsule = androidx.compose.runtime.staticCompositionLocalOf 
  *  always last (Settings → Player screen → Buttons under the controls). */
 @Composable
 private fun BottomBar(big: Boolean = true, mid: Boolean = false, lyricsToggles: Boolean = false) {
-    val picks = (1..4).map { i -> S.str("aBar$i").let { k -> when (k) { "lyrics" -> "bars"; "viz" -> "timing"; else -> k } } }.filter { S.lyrics || it !in setOf("resync","timing","tr","rom","addlyr","again") }
+    val picks = playerBarChoices((1..4).map { S.str("aBar$it") }, S.lyrics)
     val first = if (!S.lyrics || !lyricsToggles) emptyList() else listOfNotNull("tr".takeIf { Lyr.needTr && "tr" !in picks }, "rom".takeIf { Lyr.needRom && "rom" !in picks })
     val count = picks.size + first.size + 1
     BoxWithConstraints(Modifier.fillMaxWidth().then(if (count > 5 && lyricsToggles) Modifier.bleedX(16.dp) else Modifier)
@@ -1277,13 +1277,14 @@ private fun BottomBar(big: Boolean = true, mid: Boolean = false, lyricsToggles: 
 /** One of the bottom row's buttons you pick (the keys of BAR_CHOICES in Settings). */
 @Composable
 private fun BarButton(k: String, d: Dp) {
-    if (!S.lyrics && k in setOf("resync","timing","tr","rom","addlyr","again")) return
+    if (!S.lyrics && k in LYRICS_BAR_ACTIONS) return
     val sp = E.src == "spotify"
     when (k) {
         "where" -> if (sp) BarIcon(Icons.Rounded.Cast, Spotify.device?.let { "Playing on ${it.name}" } ?: "Choose where Spotify plays", false, d) { E.openSheet("devices") }
             else BarIcon(Icons.Rounded.GraphicEq, "What the bars hear", false, d) { E.openSheet("audio") }
         "audio" -> BarIcon(Icons.Rounded.GraphicEq, "What the bars hear", false, d) { E.openSheet("audio") }
-        "bars" -> BarIcon(VIcons.bars, "The bars", S.view == "both", d) { S.set("view", if (S.view == "both") "lyrics" else "both") }
+        "bars" -> if (S.lyrics) BarIcon(VIcons.bars, "The bars", S.view == "both", d) { S.set("view", if (S.view == "both") "lyrics" else "both") }
+            else BarIcon(VIcons.bars, "Visualizer settings", false, d) { E.openSettings(); E.settingsPage = "viz" }
         "timing" -> BarIcon(Icons.Rounded.Timer, "Lyrics timing", false, d) { E.openSheet("timing") }
         "tr" -> BarIcon(VIcons.translate, "Translate lyrics", S.tr, d) { toggleTr() }
         "rom" -> BarIcon(null, "Romanize lyrics", S.romMode != "off", d, text = "あa") { toggleRom() }
