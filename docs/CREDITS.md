@@ -2,7 +2,7 @@
 
 Aftertone is an unofficial project. It is not made by, endorsed by, or affiliated with Spicy Lyrics.
 
-Made by [BOZKOW](https://github.com/BOZKOW), developed with assistance from [Claude Code](https://claude.com/claude-code) and [Codex](https://openai.com/codex/).
+Made by [BOZKOW](https://github.com/BOZKOW), [Claude Code](https://claude.com/claude-code), [NikkiHonzulu](https://github.com/NikkiHonzulu) and [Codex](https://openai.com/codex/).
 
 The lyrics animation (word and letter springs, fill gradient, line dimming and blur), the instrumental-break dots, the
 credits layout and the way romanization is done are adapted from [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics)

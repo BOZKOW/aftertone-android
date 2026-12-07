@@ -63,6 +63,6 @@ See [backend documentation](backend/README.md) for the hosted service and [relea
 
 ## Credits and license
 
-Made by [BOZKOW](https://github.com/BOZKOW). **Aftertone is unofficial and is not made by, endorsed by, or affiliated with Spicy Lyrics.** Its lyrics animation and selected player features are adapted from [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics) and [Spicy Lyrics Mobile](https://github.com/spicylyrics/mobile).
+Made by [BOZKOW](https://github.com/BOZKOW), [Claude Code](https://claude.com/claude-code), [NikkiHonzulu](https://github.com/NikkiHonzulu) and [Codex](https://openai.com/codex/). **Aftertone is unofficial and is not made by, endorsed by, or affiliated with Spicy Lyrics.** Its lyrics animation and selected player features are adapted from [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics) and [Spicy Lyrics Mobile](https://github.com/spicylyrics/mobile).
 
 Aftertone is licensed under the [GNU Affero General Public License v3.0](LICENSE). See [Credits and acknowledgements](docs/CREDITS.md) for the detailed origins of adapted features, contributors, fonts, libraries and artwork.
