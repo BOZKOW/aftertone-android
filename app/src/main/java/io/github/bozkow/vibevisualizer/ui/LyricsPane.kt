@@ -356,9 +356,9 @@ fun Avatar(url: String?, size: Int) {
 @Composable
 private fun Who(x: Person, prefix: String, linked: Boolean = true) {
     val u = profileUrl(x)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(Modifier.then(if (linked && u != null) Modifier.clickable { openUrl(u) } else Modifier), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(prefix, color = Color.White.copy(alpha = .6f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        Row(Modifier.then(if (linked && u != null) Modifier.clickable { openUrl(u) } else Modifier), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Avatar(x.avatar, 16)
             Text("@" + x.username.removePrefix("@"), color = Color.White.copy(alpha = .85f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
         }
@@ -393,15 +393,27 @@ private fun CompactCredits(c: Credit, modifier: Modifier = Modifier, right: Bool
             Text(if (c.source == "spicy_lyrics") "Spicy Lyrics · Community lyrics" else name + (c.via?.let { " · $it" } ?: ""),
                 color = soft, fontSize = 12.sp, fontWeight = FontWeight.Normal,
                 modifier = Modifier)
-            if (c.source == "spicy_lyrics") {
-                c.maker?.let { Text("·", color = soft); Who(it, "Made by", linked = false) }
-                c.uploader?.let { person ->
-                    val same = c.maker?.let { maker -> maker.username == person.username && profileUrl(maker) == profileUrl(person) } == true
-                    if (!same) { Text("·", color = soft); Who(person, "Uploaded by", linked = false) }
-                }
-            }
-            if (c.source == "unison") c.uploader?.let { Text("·", color = soft); Who(it, "Synced by", linked = false) }
         }
+        // Contributor attribution belongs beside the lyrics, with direct profile links.
+        // Keep the detail sheet as an extra action, never as the only way to find the credits.
+        @Composable
+        fun contributor(person: Person, role: String) {
+            Row(Modifier.fillMaxWidth().pingPong(Int.MAX_VALUE, fadeStart = 12.dp, fadeEnd = 18.dp),
+                horizontalArrangement = if (right) Arrangement.End else Arrangement.Start) {
+                Who(person, role)
+            }
+        }
+        if (c.source == "spicy_lyrics") {
+            val maker = c.maker
+            val uploader = c.uploader
+            val same = maker != null && uploader != null && maker.username == uploader.username && profileUrl(maker) == profileUrl(uploader)
+            if (same) contributor(maker!!, "Made & uploaded by")
+            else {
+                maker?.let { contributor(it, "Made by") }
+                uploader?.let { contributor(it, "Uploaded by") }
+            }
+        }
+        if (c.source == "unison") c.uploader?.let { contributor(it, "Synced by") }
     }
 }
 
