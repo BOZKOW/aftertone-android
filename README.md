@@ -2,129 +2,67 @@
 
 # Aftertone for Android
 
-Existing Vibe Visualizer installations update to Aftertone in place. Your settings, saved lyrics and imported files stay on the phone; no uninstall is needed.
+**A music visualizer that puts sound, color and motion on your screen.**
 
-Aftertone (formerly Vibe Visualizer) is a native Android **music visualizer**, with audio-reactive bars, animated backgrounds, Spotify Canvas, and album artwork. Lyrics are off by default on new installations. Enable them if you want synced words, romanization and translation alongside the visualizer.
+Aftertone follows music from Spotify and other Android players, or plays audio files from your phone. Audio-reactive bars, changing colors, album artwork and video backgrounds share one player, with optional synchronized lyrics alongside them.
 
-It follows music from Spotify and other Android music apps, or plays your own local files. Normal use requires no account. The visualizer reacts to audio available on this phone; when Spotify plays on another device, the bars switch off while available song information, timing, lyrics, and controls continue through Android’s media session.
+[Download for Android](https://github.com/BOZKOW/aftertone-android/releases) · [Report a problem](https://github.com/BOZKOW/aftertone-android/issues) · [Service status](https://status.bozkow.cz)
 
-> **Unofficial.** Aftertone is not made by, endorsed by, or affiliated with Spicy Lyrics. Its lyrics animation and seasonal features are adapted from [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics). Community lyrics use the [Spicy Lyrics API](https://developers.spicylyrics.org) through Aftertone’s shared service. See [Credits](#credits) and [License](#license).
+## Make music visible
 
-The [dedicated backend](backend/README.md) runs on its own server through Cloudflare Tunnel at **https://vibe.bozkow.cz**. Service availability: [status.bozkow.cz](https://status.bozkow.cz). Provider secrets stay on the server. Users do not need to self-host or supply an API key. An anonymous browser verification protects community-lyrics access without creating an account; installation signing keys stay in Android Keystore.
+- **Audio-reactive visualization.** Bass, mids and treble respond independently, with adjustable sensitivity, bar spacing, colors and motion. Automatic color contrast helps the bars stand out against changing backgrounds.
+- **Artwork and moving backgrounds.** Album colors shape the scene. Spotify Canvas and Apple Music animated artwork can add motion where available; still artwork remains the fallback.
+- **A player that fits your screen.** Portrait and landscape layouts, customizable shortcut controls, frosted and Liquid Glass styles, picture-in-picture and Ambient mode.
+- **Your music sources.** Follow compatible Android media sessions or use the built-in local-file player with background playback. Available song information and controls depend on what the music app exposes.
+- **Control over performance.** Frame-rate limits, Low performance mode and reduced-motion options let you balance movement, effects and battery use.
 
-The older web and desktop projects live in [BOZKOW/vibe-visualizer](https://github.com/BOZKOW/vibe-visualizer). They are separate from this Android app and its dedicated backend.
+The visualizer needs audio available on this phone. When music plays on another device without local audio, the bars turn off; any available song information and playback controls can remain active.
 
-## In this update
+## Optional lyrics
 
-- Vibe Visualizer is now **Aftertone**, including the launcher name, setup, widgets and troubleshooting details.
-- Existing installations update in place, keeping settings, saved lyrics and imported files.
-- Source code and issue reports move to **BOZKOW/aftertone-android**. Legacy update download links remain compatible.
-- Compact credits keep the songwriter line and one scrolling provider/contributor line, with direct profile links.
-- Correct Focus lyric placement when the instrumental dots disappear.
+Lyrics are **off by default on new installations**. Enable them to add line- or word-synchronized lyrics, duets and background vocals, romanization and translation. Spring, Bloom and Focus offer different ways to follow the words.
 
+Use supported online providers or import your own `.lrc` and `.ttml` files. Provider priority, lyric timing and translation options are configurable. Source and contributor credits appear with the lyrics. Online content depends on provider availability and access.
 
-## Install
+## Get started
 
-Android 12 or newer. The app is a beta.
+**Android 12 or newer. Aftertone is currently a beta.**
 
-1. Download `aftertone-android.apk` from the newest release on the [Releases page](../../releases) on the phone
-   and open it (allow installing from your browser when Android asks). Google Play Protect may offer to check the app
-   first, as it does with any app from outside the Play Store: that's fine to allow.
-2. Give Aftertone **notification access** when it asks. That's how it sees what the Spotify app and other music
-   apps are playing and controls them; it never reads your notifications.
-3. Lyrics are optional. Turn on **Settings → Enable Lyrics** to reveal sources, timing, translation and lyric appearance. Verify this installation there to use Spicy Lyrics through the shared service; no account or personal server is needed. Other supported sources and local TTML/LRC files do not require browser verification. Existing installations retain their previous lyric behavior.
+1. Download `aftertone-android.apk` from [Releases](https://github.com/BOZKOW/aftertone-android/releases) and open it. Android may ask you to allow installation from your browser.
+2. Follow the setup guide. Grant notification access to discover the music apps’ media sessions, then select your audio source and visualization preferences.
+3. Play music in a compatible app, or choose a local audio file in Aftertone.
+4. If you want lyrics, turn on **Settings → Enable Lyrics**. Follow the browser verification there for hosted Spicy Lyrics access. No personal server or provider API key is needed.
 
-Older releases used a personal helper server; the instructions above describe the new shared-service version.
+For an existing installation, use **Settings → Help & about → Update now**. Updates retain settings and imported files; there is no need to uninstall.
 
-Updates install from inside the app: *Settings → Help & about → Update now*. After an update, a card shows what's new.
+## Permissions and online services
 
-## What it does
+Notification access is used to discover Android media sessions for track information, timing and controls. Aftertone does not use notification contents. Android may also require microphone permission for audio analysis; choosing the microphone source lets the visualizer react to sound around you. Audio analysis happens on the device, and audio is not uploaded.
 
-- **The bars** hear everything the phone plays (Android's Visualizer; it needs the microphone permission, and nothing
-  is recorded or sent), the microphone, or files playing inside the app. Bass (40–250 Hz), mids (250 Hz–4 kHz) and treble (4–16 kHz, limited by the recording’s sample rate)
-  have separate automatic sensitivity. Colours update five times per second while video plays and adjust for light or dark backgrounds.
-- **Optional synced lyrics**: Spicy Lyrics through the shared service, LRCLIB, AMLL, Unison, LRCMux, lrc.red, NetEase and,
-  if you turn them on, KuGou, QQ Music and Kuwo, plus your own `.lrc` and `.ttml` files. Your order decides which
-  source wins. Duets and background vocals get their own place, and a line too tall for the screen scrolls with the
-  singing. Lyrics without timing scroll with the song and hold still through quiet parts.
-- **Romanization and translation**: Japanese read a whole line at a time, Korean by sound, Chinese by word, Russian
-  and Ukrainian, Greek; under the line or in its place. Background vocals get their own. Translation with Google,
-  DeepL, LibreTranslate, any OpenAI-compatible AI or Gemini.
-- **Three lyrics styles** (*Settings → Lyrics*): Spring, Bloom and Focus. In Focus, a line flies up and away as soon
-  as it's sung and the next one comes in from below; in long breaks the cover grows into the lyrics' place.
-- **Following the music**: the Spotify app and other music apps through Android (the song, where it is, its cover and
-  its own controls, shuffle, repeat and the heart included), and your own files with background playback. The lyrics
-  stay in step through Spotify's crossfade, gapless playback, Automix and the DJ.
-- **The player**: the song at the top, the lyrics, the bars and the controls on one screen; held sideways, the lyrics
-  get the right side. Picture-in-picture, a home screen widget, Ambient mode (an always-on display while music plays),
-  Spotify Canvas, Apple Music's animated covers (free, no account or key), Up next in a song's last 30 seconds, and
-  frosted glass and Liquid Glass styles throughout. Canvas stays sharp without lyrics and in landscape; portrait uses
-  the background’s blur intensity while lyrics are shown.
-- **Buttons you pick**: choose what goes under the controls, including one tap to add a lyrics file or play songs from
-  your phone.
-- **Ready before they play**: the next songs in the music app's queue (or your files') get their lyrics, Canvas and
-  cover while the song before plays.
-- **Only errors interrupt**: something that's broken shows at the top of the player; tap it to see what it means and
-  what to do.
-- **And also**: lyrics timing per audio output, a desync check that listens to the music, Low performance mode, Motion
-  sickness mode, and settings that can be copied to the web app and back (*Settings → Help & about → Back up
-  settings*).
+Online artwork, video and lyric lookups send the metadata needed to find the content to the relevant services. Hosted providers use **https://vibe.bozkow.cz**; their secret keys stay on the server. Service status is available at [status.bozkow.cz](https://status.bozkow.cz). Local lyric files are not uploaded for lookup.
 
-## Building
-
-Kotlin, Jetpack Compose (Material 3 Expressive), Media3, OkHttp and kuromoji; AGP 9.4, compileSdk 37, minSdk 31.
-
-```
-./gradlew testDebugUnitTest assembleDebug
-```
-
-`.github/workflows/android.yml` builds every push. A tag like `android-v0.24.0` publishes a release with
-`RELEASE_NOTES.md` as its notes (it also comes with the app, for the card shown after an update), signed with the release key in the repository
-secrets `ANDROID_KEYSTORE_B64` and `ANDROID_KEYSTORE_PASS`; without them the build is signed with a debug key. The
-build number comes from the version (0.24.0 is 124000), so every release counts up.
+Aftertone does not require an account for local playback, visualization or Android media-session following. Provider access and optional Spotify Web API features have their own requirements.
 
 ## Report a problem
 
-In **Settings → Help & about → Report a problem**, describe what happened and how to reproduce it.
-Preview the report, optionally include basic device/display details, then review and submit it on GitHub.
-A GitHub account is needed to submit; **Copy report** is available too. Reports stay in this repository's
-[issue tracker](https://github.com/BOZKOW/aftertone-android/issues) for later review, including in future
-Codex sessions. There is no automatic upload or AI monitoring. Keys, server addresses, listening history and
-logs are not collected for the report. Keep private information out of the description.
+Open **Settings → Help & about → Report a problem**. Describe the issue and review the report before submitting it on GitHub. Optional troubleshooting details can include the current song, music app, lyrics provider, device information and relevant settings. You can also copy the details to share yourself.
 
-## Credits
+Reports are not submitted automatically. A GitHub account is needed to submit an issue; copying a report does not require one. Keep private information out of anything you share.
 
-Made by [BOZKOW](https://github.com/BOZKOW), developed with assistance from [Claude Code](https://claude.com/claude-code) and [Codex](https://openai.com/codex/).
+## Development
 
-The lyrics animation (word and letter springs, fill gradient, line dimming and blur), the instrumental-break dots, the
-credits layout and the way romanization is done are adapted from [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics)
-by Spikerko and the Spicy Lyrics contributors (GNU AGPL-3.0). Its spring model is itself a port of
-[spr](https://github.com/Fraktality/spr) by Fraktality (MIT).
+Native Kotlin and Jetpack Compose, with Material 3 Expressive, Media3, OkHttp and kuromoji. The project uses AGP 9.4, compileSdk 37 and minSdk 31.
 
-Features adapted from [Spicy Lyrics Mobile](https://github.com/spicylyrics/mobile) by TheX24 (GNU AGPL-3.0): background vocals in
-brackets and a song's own lyrics delay, the lyric clock that reads music apps' position reports, the timing kept per
-audio output, the lookup order (the first source alone, then the rest at once, better timing winning), the back-off
-for failing sources, independently bounded source requests, the song-change handling at the end of a track, the cleaning of
-file names, word timing in LRC lyrics and the translations under their lines, the delay per music app, the Canvas
-behind the lyrics, the small window's line at the top, the One UI widget size fix, Apple Music's animated covers, your
-own background color, Keep syllable pace, the language of the lyrics' own translations, the Unison, LRCMux, lrc.red,
-KuGou, QQ Music and Kuwo sources, the translation services, session stickiness, Spicy Lyrics' Canvas service, Ambient
-mode, the widget, the Now Playing layout, its glass (0.19), its transport and timeline, reading the Spotify song ID and
-the player's own buttons from Android, Chinese read by word, keeping lyrics longer, and the optional lyric-source
-merge matcher (preferred wording with safely matched donor timing). Its LRCMux source is itself
-adapted from Lyrica's lrcmux adapter (MIT).
+```sh
+./gradlew testDebugUnitTest assembleDebug
+```
 
-Japanese, Korean and Chinese romanization by line, Join split words, Up next and the name scrolling follow Spicy Lyrics
-6.5 (romanization by TheX24 for Spikerko/spicy-lyrics).
+GitHub Actions builds pushes. Tags in the form `android-vX.Y.Z` build signed APK releases using `RELEASE_NOTES.md`. Tagged builds require the existing release-signing secrets so they remain compatible with installed versions. Both the Aftertone APK filename and its legacy download alias are published for updater compatibility.
 
-The lyrics font option "Spicy Lyrics" uses [Inter](https://rsms.me/inter/) by Rasmus Andersson (SIL Open Font
-License 1.1). Japanese romanization uses [kuromoji](https://github.com/atilika/kuromoji) (Apache 2.0); Chinese uses
-the dictionaries of [pinyin](https://github.com/hotoo/pinyin) 4.0.0 by 闲耘 (MIT).
+See [backend documentation](backend/README.md) for the hosted service and [release notes](https://github.com/BOZKOW/aftertone-android/releases) for version-specific changes.
 
-The optional dance artwork is fetched from [Guyutongxue’s project](https://github.com/guyutongxue/shigure-ui-dance-css), which credits [ががめ](https://x.com/utsugame) for the original animation and illustration. The artwork and its CSS are not bundled in the APK.
+## Credits and license
 
-## License
+Made by [BOZKOW](https://github.com/BOZKOW). **Aftertone is unofficial and is not made by, endorsed by, or affiliated with Spicy Lyrics.** Its lyrics animation and selected player features are adapted from [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics) and [Spicy Lyrics Mobile](https://github.com/spicylyrics/mobile).
 
-Aftertone for Android is free software, licensed under the [GNU Affero General Public License v3.0](LICENSE)
-(AGPL-3.0), because it includes code ported from Spicy Lyrics and Spicy Lyrics Mobile. The app links to its source
-code under *Settings → Help & about*.
+Aftertone is licensed under the [GNU Affero General Public License v3.0](LICENSE). See [Credits and acknowledgements](docs/CREDITS.md) for the detailed origins of adapted features, contributors, fonts, libraries and artwork.
