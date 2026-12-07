@@ -1,7 +1,7 @@
 # Builds the app and publishes the APK on the Releases page when a tag like android-v0.24.0 is pushed. Every push to
 # main is test-built too; it can also be started by hand from the Actions tab.
 # The APK is signed with the release key in the repo secrets (the same key as before, so it installs over the app).
-name: Build Android app
+name: Build Aftertone for Android
 on:
   push:
     tags: ["android-v*"]
@@ -25,7 +25,15 @@ jobs:
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
         run: |
-          if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/vv.p12"; echo "VV_KEYSTORE=$RUNNER_TEMP/vv.p12" >> "$GITHUB_ENV"; else echo "No release key set: signing with a debug key."; fi
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/vv.p12"
+            echo "VV_KEYSTORE=$RUNNER_TEMP/vv.p12" >> "$GITHUB_ENV"
+          elif [[ "$GITHUB_REF_NAME" == android-v* ]]; then
+            echo "Release signing key is missing; refusing to publish an incompatible update."
+            exit 1
+          else
+            echo "No release key set: test build uses a debug key."
+          fi
       - name: Build
         env:
           VV_KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
@@ -38,15 +46,22 @@ jobs:
           esac
           echo "VV_VER=$VV_VERSION_NAME" >> "$GITHUB_ENV"; echo "Version $VV_VERSION_NAME ($VV_VERSION_CODE)"
           ./gradlew testDebugUnitTest assembleRelease --no-daemon --stacktrace   # the unit tests first: a failing one stops the release
-          mkdir -p out && cp app/build/outputs/apk/release/app-release.apk out/vibe-visualizer-android.apk
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk out/aftertone-android.apk
+          # Older installed updaters use this exact filename through GitHub redirects.
+          cp out/aftertone-android.apk out/vibe-visualizer-android.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: vibe-visualizer-android
-          path: out/vibe-visualizer-android.apk
+          name: aftertone-android
+          path: |
+            out/aftertone-android.apk
+            out/vibe-visualizer-android.apk
       - if: startsWith(github.ref, 'refs/tags/android-v')
         uses: softprops/action-gh-release@v2
         with:
-          name: Vibe Visualizer for Android ${{ env.VV_VER }}${{ (startsWith(github.ref_name, 'android-v0.') || contains(github.ref_name, '-')) && ' beta' || '' }}
+          name: Aftertone for Android ${{ env.VV_VER }}${{ (startsWith(github.ref_name, 'android-v0.') || contains(github.ref_name, '-')) && ' beta' || '' }}
           prerelease: ${{ startsWith(github.ref_name, 'android-v0.') || contains(github.ref_name, '-') }}   # below 1.0 the app is a beta
           body_path: RELEASE_NOTES.md   # the notes for this version (also shown in the app's "What's new")
-          files: out/vibe-visualizer-android.apk
+          files: |
+            out/aftertone-android.apk
+            out/vibe-visualizer-android.apk
