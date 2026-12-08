@@ -250,8 +250,8 @@ private fun NowPlaying(noLyricsNote: Boolean = false) {
         TopBar(floatNotice = true)
         TitleRow(big = true, center = true, like = true)
         Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp).ambientOut(), contentAlignment = Alignment.Center) {
-            // upright it grows to Apple's tall shape while a tall animated cover plays (Spicy Lyrics Mobile 0.19.0)
-            if (!(CanvasVideo.cvmode && S.b("cvNoArt"))) CoverArt(Modifier.aspectRatio(bigCoverShape(), matchHeightConstraintsFirst = true).canvasShrink(), corner = 22.dp, tall = true)
+            // Keep the frame square for both still and animated artwork, including lyric breaks.
+            if (!(CanvasVideo.cvmode && S.b("cvNoArt"))) CoverArt(Modifier.aspectRatio(1f, matchHeightConstraintsFirst = true).canvasShrink(), corner = 22.dp)
         }
         if (S.view == "both") ExtraBars(Modifier.fillMaxWidth().height(visualizerHeight()).padding(bottom = 6.dp))   // (48 dp tall until 0.46.1; edge to edge in 0.46.2 only, the owner preferred it inside the margins)
         SongInfo(big = true, note = noLyricsNote && S.lyrics, name = false)
@@ -1566,25 +1566,23 @@ private fun Modifier.canvasShrink(): Modifier {
 
 /** The cover, in its frame (the Canvas plays behind the player, not in here). */
 @Composable
-fun CoverArt(modifier: Modifier, corner: Dp, small: Boolean = false, tall: Boolean = false, motion: Boolean = !small) {
+fun CoverArt(modifier: Modifier, corner: Dp, small: Boolean = false, motion: Boolean = !small) {
     val shape = RoundedCornerShape(corner * (S.i("aCoverR").coerceIn(0, 40) / 22f))   // Settings → Player screen → Cover corners (22: as designed)
     Box(modifier.then(if (small) Modifier else Modifier.shadow(24.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)).clip(shape).background(Color.White.copy(alpha = .08f))
         .then(if (S.b("aCoverLine")) Modifier.border(1.dp, Color.White.copy(alpha = .22f), shape) else Modifier)) {   // Settings → Player screen → Cover outline
         Cover(Modifier.fillMaxSize())
-        if (motion) MotionCoverLayer(tall)   // ([motion]: Apple Music's animated cover over it, also in the song at the top of the Lyrics screen)
+        if (motion) MotionCoverLayer()   // Apple Music's square animation, including the small lyrics header.
         WinterCoverFrost()
     }
 }
 
-/** Over the still cover: the album's animated cover from Apple Music, where it has one (it fades in on its first frame;
- *  none, or it fails, and the still cover is simply what shows). Canvas can play behind it. [tall]: a
- *  cover that grows taller for Apple's tall (3:4) stream, where the record has one (Spicy Lyrics Mobile 0.19.0). */
+/** Fade Apple's square animation over the still cover. Canvas can play behind it. */
 @Composable
-private fun MotionCoverLayer(tall: Boolean = false) {
+private fun MotionCoverLayer() {
     val on = motionCoverOn()
     val artist = E.artist; val album = E.album; val title = E.title
-    val url by produceState<String?>(null, on, artist, album, title, tall) {
-        value = null; if (on) value = if (tall) AnimatedCover.findTall(artist, album, title) else AnimatedCover.find(artist, album, title)
+    val url by produceState<String?>(null, on, artist, album, title) {
+        value = null; if (on) value = AnimatedCover.find(artist, album, title)
     }
     val u = url ?: return
     val a by animateFloatAsState(if (AnimatedCover.ready) 1f else 0f, tween(600), label = "motioncover")
@@ -1592,15 +1590,6 @@ private fun MotionCoverLayer(tall: Boolean = false) {
 }
 
 private fun motionCoverOn() = S.b("aMotionCover") && !S.low && !E.dj && E.src != "none" && E.title != "Nothing playing"
-
-/** How wide the upright big cover is for its height: 1 (square), or Apple's tall shape while its tall stream plays. */
-@Composable
-private fun bigCoverShape(): Float {
-    val tall = motionCoverOn() && AnimatedCover.ready && AnimatedCover.aspect < .9f
-    val k by animateFloatAsState(if (tall) AnimatedCover.aspect.coerceIn(.6f, 1f) else 1f,
-        if (S.low || E.reduceMotion()) tween(0) else spring(.85f, Spring.StiffnessLow), label = "tallcover")
-    return k
-}
 
 /** Artwork swaps within one fixed frame; only intentional layout travel moves the cover. */
 @Composable
