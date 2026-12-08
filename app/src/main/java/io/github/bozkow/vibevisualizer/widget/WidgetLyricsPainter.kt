@@ -22,7 +22,7 @@ internal object WidgetPainter {
         val f = S.str("lfont"); val k = "$f$weight"
         return faces.getOrPut(k) {
             if (f == "system") Typeface.create(Typeface.DEFAULT, weight, false)
-            else runCatching { Typeface.Builder(Vibe.app.assets, "fonts/inter.ttf").setFontVariationSettings(if (f == "spicy") "'wght' $weight, 'opsz' 32" else "'wght' $weight").build() }
+            else runCatching { Typeface.Builder(Vibe.app.assets, if (f == "spicy") "fonts/inter.ttf" else "fonts/outfit.ttf").setFontVariationSettings(if (f == "spicy") "'wght' $weight, 'opsz' 32" else "'wght' $weight").build() }
                 .getOrDefault(Typeface.create(Typeface.DEFAULT, weight, false))
         }
     }

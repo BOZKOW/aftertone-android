@@ -130,7 +130,7 @@ object Audio {
     private val phoneName by lazy { runCatching { android.provider.Settings.Global.getString(Vibe.app.contentResolver, "device_name") }.getOrNull()?.ifBlank { null } }
 
     fun sample(dt: Double, t: Double) {
-        val aw = elsewhere() && S.str("aCap") != "mic"; if (aw != away) away = aw
+        val aw = elsewhere(); if (aw != away) away = aw
         if (aw) {
             // Remote playback has no local spectrum. Do not synthesize music or keep stale peaks alive.
             vals.fill(0f); raw.fill(0f); data.fill(0f); glide.fill(0f)

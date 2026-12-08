@@ -175,12 +175,13 @@ private val pct: (Int) -> String = { "$it%" }
 
 /** What the buttons under the controls can be (PlayerScreen's BarButton). */
 private val BAR_CHOICES = listOf("where" to "Where it plays (Spotify) / what the bars hear", "audio" to "What the bars hear",
-    "bars" to "The bars on or off", "resync" to "Resync the lyrics", "timing" to "Lyrics timing", "tr" to "Translate", "rom" to "Romanize",
+    "bars" to "Visualizer settings", "resync" to "Resync the lyrics", "timing" to "Lyrics timing", "tr" to "Translate", "rom" to "Romanize",
     "canvas" to "Canvas on or off", "like" to "Like (Spotify)", "addlyr" to "Add a lyrics file for this song", "songs" to "Play songs from your phone",
     "again" to "Look up the lyrics again", "rotate" to "Rotate the screen (hold: follow the phone)", "none" to "Nothing")
 
 private fun pages(): List<Page> = listOf(
-    Page("look", "Colours & background", Icons.Rounded.Palette, listOf(
+    Page("look", "Appearance", Icons.Rounded.Palette, listOf(
+        Item.Ch("uiFont", "App font", listOf("vv" to "Aftertone (default)", "system" to "System", "spicy" to "Spicy Lyrics"), "Aftertone uses Outfit. System follows your phone; Spicy Lyrics uses Inter’s display cut."),
         Item.Sub("Colours"),
         Item.Ch("theme", "Theme", listOf("cover" to "Cover colors", "aurora" to "Aurora", "sunset" to "Sunset", "neon" to "Neon", "ice" to "Ice", "mono" to "Mono", "custom" to "Custom"), "Cover colors: from the Canvas while one plays."),
         Item.Custom("Custom colors") { CustomColors() },
@@ -191,7 +192,7 @@ private fun pages(): List<Page> = listOf(
         Item.Sl("bri", "Brightness", 20, 140),
         Item.Sl("sat", "Saturation", 0, 300),
         Item.Sl("bgspeed", "Motion speed (0 = still)", 0, 300, fmt = { if (it == 0) "Still" else String.format(java.util.Locale.getDefault(), "%.2g×", it / 100.0) }),
-    ), sub = "Colours, background", group = 0),
+    ), sub = "Font, colours and background", group = 0),
     Page("player", "Player controls", Icons.Rounded.PlayCircle, listOf(
         Item.Sub("Playback"),
         Item.Ch("uiHide", "Controls while music plays", listOf("idle" to "Hide after a few seconds", "never" to "Always visible"), "While music plays untouched, the controls slide away after a few seconds (the song, the seek bar and the lyrics stay); a tap brings them back."),
@@ -238,15 +239,14 @@ private fun pages(): List<Page> = listOf(
         Item.Sw("winterLyrics", "Frosted lyrics", "An icy glow on winter songs."),
         Item.Sw("winterAlways", "Always show snow", "Allow snow with other background styles and reduced motion. Low performance mode still disables it."),
     ), sub = "Snow, cover frost and icy lyrics", group = 0),
-    Page("ambient", "Ambient mode", Icons.Rounded.Bedtime, listOf(
-        Item.Sw("aAmbient", "Ambient mode", "Left untouched while music plays, the screen dims to an always-on display: what you pick below on black. Any touch brings everything back."),
-        Item.Ch("aAmbientSec", "Dim after", listOf("15" to "15 seconds", "30" to "30 seconds", "60" to "1 minute", "120" to "2 minutes", "300" to "5 minutes"), "How long untouched before Ambient mode dims the screen."),
+    Page("ambient", "Always-on display", Icons.Rounded.Bedtime, listOf(
+        Item.Sw("aAmbient", "Always-on display (AOD)", "An in-app always-on display (AOD): while music plays untouched, Aftertone dims and shows the items you choose below. Touch to return. It does not enable or replace your phone’s system AOD."),
+        Item.Ch("aAmbientSec", "Dim after", listOf("15" to "15 seconds", "30" to "30 seconds", "60" to "1 minute", "120" to "2 minutes", "300" to "5 minutes"), "How long untouched before the always-on display dims the screen."),
         Item.Sw("aAmbClock", "Clock and date"),
         Item.Sw("aAmbBattery", "Battery"),
         Item.Sw("aAmbCover", "Cover"),
         Item.Sw("aAmbSong", "Song name"),
         Item.Sw("aAmbLyrics", "Lyrics", "The lyrics go on in the middle; off, only what's above."),
-        Item.Sw("aAmbBars", "Bars"),
         Item.Ch("aAmbBg", "Background", listOf("black" to "Black", "dim" to "The player, dimmed right down")),
         Item.Sl("aAmbBright", "Brightness", 3, 60, 1, "How bright the screen is at most while it's dimmed (never brighter than it was)."),
         Item.Sw("aAmbShift", "Drift a little every minute", "Moves everything a few pixels now and then, so nothing stays lit on the same spot (protects OLED screens from burn-in)."),
@@ -267,7 +267,7 @@ private fun pages(): List<Page> = listOf(
         Item.Sub("What the bars hear"),
         Item.Custom("Audio for the bars phone sound microphone") { AudioChoice() },
         Item.Sub("Where"),
-        Item.Custom("Bars under the lyrics and the cover") { SwitchRow("The bars", "A strip of bars moving with the music, under the lyrics (and the cover when a song has none). Off: only the cover and the lyrics.", S.view == "both") { S.set("view", if (it) "both" else "lyrics") } },
+        Item.Txt("The visualizer stays on for local playback. It hides when music plays on another device and temporarily while you browse lyrics."),
         Item.Sub("Movement"),
         Item.Sw("auto", "Auto sensitivity"),
         Item.Sl("boost", "Sensitivity / boost", 30, 300),
@@ -295,9 +295,9 @@ private fun pages(): List<Page> = listOf(
         Item.Sw("aUpNext", "Up next (experimental)", "In a song’s last 30 seconds, the song that comes after it shows: on the Lyrics screen upright, a small line under the artist; elsewhere quietly at the top, where notices go, its cover beside its name and artist. Not on repeat-one. The queue is read once more as those 30 seconds begin (one more request to Spotify a song). Adapted from Spicy Lyrics 6.5.0."),
         Item.Sub("Text"),
         Item.Sl("lsize", "Text size", 60, 200),
-        Item.Ch("lfont", "Lyrics font", listOf("vv" to "Aftertone", "spicy" to "Spicy Lyrics", "system" to "System font"), "Choose Aftertone’s standard font, the Inter variant used by Spicy Lyrics, or your phone’s system font."),
+        Item.Ch("lfont", "Lyrics font", listOf("vv" to "Aftertone (default)", "system" to "System", "spicy" to "Spicy Lyrics"), "Aftertone uses Outfit by default. Choose System for your phone’s font or Spicy Lyrics for Inter’s display cut."),
         Item.Sub("Style"),
-        Item.Ch("lstyle", "Lyrics style", listOf("spicy" to "Spring", "simple" to "Bloom", "focus" to "Focus"),
+        Item.Ch("lstyle", "Lyrics style", listOf("focus" to "Focus (default)", "simple" to "Bloom", "spicy" to "Spring"),
             "Spring: words gently grow and lift with the singing. Bloom: words fill with a soft edge and gently lift as they are sung. Focus: the current line stays prominent, with finished lines leaving as the next arrives. Adapted from Spicy Lyrics."),
         Item.Sw("lspace", "Increased line spacing", "Give Spring lyrics more room between lines."),
         Item.Sw("xBgPop", "Background vocal pop-out (experimental)", "Background vocals stay tucked under their line until it’s sung, then slide out while the lines below make room. With Bloom. Adapted from Spicy Lyrics 6.4.70."),
@@ -407,7 +407,15 @@ private fun pages(): List<Page> = listOf(
         Item.Sub("Start over"),
         Item.Custom("Open setup guide forget this device") { Buttons("Open setup guide" to { E.settingsPage = null; E.wizard = true }, "Forget this device" to { E.ask = E.Ask("Forget this device?", "Deletes Aftertone’s settings, saved lyrics and imported lyrics files from this phone.",
             listOf(E.Act("Cancel"), E.Act("Forget", pri = true) { Sync.forget { E.settingsPage = null; E.wizard = true } })) }) },
-        Item.Custom("Reset all settings") { Buttons("Reset all settings" to { Vibe.settings.resetAll(); E.toast("Settings reset", "ok") }) },
+        Item.Custom("Reset app reset all settings defaults") {
+            Hint("Restore the current default settings, including Focus, Aftertone fonts and lyrics off. Your files, saved lyrics and installation verification stay.")
+            Buttons("Reset app settings" to {
+                E.ask = E.Ask("Reset app settings?", "Applies the current defaults to all app settings, including playback volume. Your imported files, saved lyrics, Android permissions and installation verification are kept.",
+                    listOf(E.Act("Cancel"), E.Act("Reset settings", pri = true) {
+                        Vibe.settings.resetAll(); E.toast("Default settings restored", "ok")
+                    }))
+            })
+        },
         Item.Sub("About"),
         Item.Custom("About license AGPL Spicy Lyrics unofficial source code") { About() },
     ), sub = "Updates, debug info, error log, backup, reset, about", group = 3),
@@ -610,7 +618,7 @@ private fun ResetBtn(k: String) {
 private fun needs(k: String): String? = when (k) {
     "aHideSec" -> if (S.str("uiHide") == "never") "Only when the controls hide (above)" else null
     "aAmbientSec", "aAmbClock", "aAmbBattery", "aAmbCover", "aAmbSong", "aAmbLyrics", "aAmbBars", "aAmbBg", "aAmbBright", "aAmbShift" ->
-        if (!S.b("aAmbient")) "Turn on Ambient mode first" else null
+        if (!S.b("aAmbient")) "Turn on Always-on display first" else null
     "cvNoArt", "cvSpicy" -> if (!S.canvasOn) "Turn on Canvas first" else null
     "cvShrink" -> if (!S.canvasOn) "Turn on Canvas first" else if (S.b("cvNoArt")) "Not while the cover is hidden" else null
     "glow", "blur" -> if (S.low) "Off in Low performance mode" else null
@@ -847,7 +855,7 @@ private fun CustomColors() {
 
 @Composable
 private fun AudioChoice() {
-    val opts = listOf("phone" to "Phone sound (everything this phone plays)", "mic" to "Microphone", "off" to "Nothing on this phone")
+    val opts = listOf("phone" to "Phone sound (everything this phone plays)", "mic" to "Microphone")
     var open by remember { mutableStateOf(false) }
     Box {
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { open = true }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1128,7 +1136,7 @@ private fun About() {
         HorizontalDivider(color = Color.White.copy(alpha = .1f))
         VOutlinedButton(onClick = { E.openSheet("privacy") }) { Text("Privacy & online services") }
         Text("Aftertone for Android " + io.github.bozkow.vibevisualizer.BuildConfig.VERSION_NAME, Modifier.padding(top = 12.dp), fontWeight = FontWeight.Bold, color = Color.White)
-        Hint("Aftertone is free software under the GNU AGPL-3.0. Its lyrics animation and related features are adapted from Spicy Lyrics by Spikerko and contributors, and Spicy Lyrics Mobile by TheX24 and contributors. Aftertone is an unofficial project, not made by or affiliated with Spicy Lyrics. Inter font by Rasmus Andersson (OFL). Japanese readings by kuromoji (Apache 2.0).")
+        Hint("Aftertone is free software under the GNU AGPL-3.0. Its lyrics animation and related features are adapted from Spicy Lyrics by Spikerko and contributors, and Spicy Lyrics Mobile by TheX24 and contributors. Aftertone is an unofficial project, not made by or affiliated with Spicy Lyrics. Outfit by the Outfit project authors and Inter by Rasmus Andersson (both OFL). Japanese readings by kuromoji (Apache 2.0).")
         Row { TextButton(onClick = { openUrl("https://github.com/BOZKOW/aftertone-android") }) { Text("Source code") }; TextButton(onClick = { openUrl("https://www.gnu.org/licenses/agpl-3.0.html") }) { Text("License") }; TextButton(onClick = { openUrl("https://github.com/Spikerko/spicy-lyrics") }) { Text("Spicy Lyrics") } }
     }
     @Suppress("unused") val keep = listOf(Defaults, Net)

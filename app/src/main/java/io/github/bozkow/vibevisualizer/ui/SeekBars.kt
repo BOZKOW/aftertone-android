@@ -148,7 +148,11 @@ fun ThickSeek(frac: () -> Float, onDrag: (Float) -> Unit, onDone: (Float) -> Uni
         Canvas(Modifier.matchParentSize()) {
             val h = thick.toPx(); val y = (size.height - h) / 2; val r = CornerRadius(h / 2)
             val x = frac().coerceIn(0f, 1f) * size.width
-            if (x > 0f) drawRoundRect(Color.White, Offset(0f, y), Size(x, h), r)
+            if (x > 0f) {
+                // Reveal a full-size pill through the track, keeping the cap circular even below one bar-height.
+                clip.reset(); clip.addRoundRect(RoundRect(0f, y, size.width, y + h, r))
+                clipPath(clip) { drawRoundRect(Color.White, Offset(minOf(0f, x - h), y), Size(maxOf(h, x), h), r) }
+            }
         }
     }
 }

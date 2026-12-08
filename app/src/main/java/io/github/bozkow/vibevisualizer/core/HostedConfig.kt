@@ -12,6 +12,9 @@ import java.time.Instant
 /** Public, small, centrally controlled capabilities. No credentials or song metadata are sent. */
 object HostedConfig {
     private var window: EventWindow? = null
+    private var updatePolicy: AndroidUpdatePolicy? = null
+    private var metadataRejectionExpiresAt = 0L
+    var updateRequired by mutableStateOf(false); private set
     var winterAvailable by mutableStateOf(false); private set
     var spotifyLyricsAvailable by mutableStateOf(false); private set
     private var job: Job? = null
@@ -30,6 +33,8 @@ object HostedConfig {
             val next = EventWindow.valid(winter.getBoolean("enabled"), date(winter.getString("startsAt")), end, date(json.getString("expiresAt")), now)
             require(next != null)
             window = next
+            updatePolicy = AndroidUpdatePolicy.parse(json.optJSONObject("androidUpdatePolicy"), date(json.getString("expiresAt")), now)
+            if (updatePolicy == null) metadataRejectionExpiresAt = 0L
             spotifyLyricsAvailable = json.optJSONObject("lyricsProviders")?.optBoolean("spotify", false) == true
             if (persist) prefs.edit().putString("config", text).apply()
         }
@@ -37,10 +42,24 @@ object HostedConfig {
         configChanged.trySend(Unit)
     }
     private fun update() {
+        val now = System.currentTimeMillis()
+        updateRequired = updatePolicy?.blocks(io.github.bozkow.vibevisualizer.BuildConfig.VERSION_CODE.toLong(), now) == true || now < metadataRejectionExpiresAt
         val before = winterAvailable
         winterAvailable = window?.available(System.currentTimeMillis()) == true
         if (window?.expiresAt?.let { it <= System.currentTimeMillis() } == true) spotifyLyricsAvailable = false
         if (before != winterAvailable && S.lyrics) io.github.bozkow.vibevisualizer.engine.Lyr.relayout()
+    }
+    /** A verified-installation lyrics request was rejected by the Worker for compatibility. */
+    fun rejectedForUpdate(status: Int, body: String) {
+        val policy = AndroidUpdatePolicy.fromRejection(status, body, System.currentTimeMillis()) ?: return
+        val missingMetadata = runCatching { JSONObject(body).optString("reason") == "version_metadata_required" }.getOrDefault(false)
+        if (!missingMetadata && !policy.blocks(io.github.bozkow.vibevisualizer.BuildConfig.VERSION_CODE.toLong(), System.currentTimeMillis())) return
+        updatePolicy = policy
+        if (missingMetadata) metadataRejectionExpiresAt = policy.expiresAt
+        update()
+        configChanged.trySend(Unit)
+        // The public configuration is the recovery authority; it can disable the warning without an app restart.
+        Vibe.scope.launch { refresh(force = true) }
     }
     fun start() {
         if (job?.isActive == true) return

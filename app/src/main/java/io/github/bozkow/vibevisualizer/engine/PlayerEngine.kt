@@ -1006,8 +1006,8 @@ object E {
             "aSaverLow" -> if (S.b("aSaverLow")) Perf.saverCheck(force = true)
             // Refined credits are the credits under the lyrics: turning one on turns on the other (they did nothing
             // with the credits in the corner)
-            "xRefCred" -> { if (S.b("xRefCred") && S.credPos != "lyrics") S.set("credPos", "lyrics"); Lyr.relayout() }
-            "credPos" -> { if (S.credPos == "lyrics" && !S.b("xRefCred")) S.set("xRefCred", true); Lyr.relayout() }
+            "xRefCred" -> { if (!Vibe.settings.resetting && S.b("xRefCred") && S.credPos != "lyrics") S.set("credPos", "lyrics"); Lyr.relayout() }
+            "credPos" -> { if (!Vibe.settings.resetting && S.credPos == "lyrics" && !S.b("xRefCred")) S.set("xRefCred", true); Lyr.relayout() }
             "winterMode", "winterLyrics" -> Lyr.relayout()
             "uiHide" -> poke()
             "canvasOn", "cvNoArt" -> {

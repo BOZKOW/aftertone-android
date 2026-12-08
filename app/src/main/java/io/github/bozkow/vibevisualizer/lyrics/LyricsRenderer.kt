@@ -201,7 +201,7 @@ class LyricsRenderer {
         val f = S.str("lfont"); val k = "$f$weight"
         return tfCache.getOrPut(k) {
             if (f == "system") Typeface.create(Typeface.DEFAULT, weight, false)
-            else runCatching { Typeface.Builder(Vibe.app.assets, "fonts/inter.ttf").setFontVariationSettings(if (f == "spicy") "'wght' $weight, 'opsz' 32" else "'wght' $weight").build() }
+            else runCatching { Typeface.Builder(Vibe.app.assets, if (f == "spicy") "fonts/inter.ttf" else "fonts/outfit.ttf").setFontVariationSettings(if (f == "spicy") "'wght' $weight, 'opsz' 32" else "'wght' $weight").build() }
                 .getOrDefault(Typeface.create(Typeface.DEFAULT, weight, false))
         }
     }
@@ -498,7 +498,7 @@ class LyricsRenderer {
         else if (lyTall && !lyFree && t - lyTallAt > (if (pipScroll() && !pipGlide()) 250 else 40)) { lyTallAt = t; place(t, pos) }   // (often: a row's move starts on time)
         if (!viewOn) return
         flingStep(t)
-        if (!sync) { rest = false; val was = stScroll; staticScroll(t, pos); tops(t); if (stScroll != was) bump() else frameBump(t, pos); return }
+        if (!sync) { if (lyFree && t - lyFreeAt > 4000) freeEnd(t, pos); rest = false; val was = stScroll; staticScroll(t, pos); tops(t); if (stScroll != was) bump() else frameBump(t, pos); return }
         val r = S.b("aRestCover") && S.xFocus && restAt(pos)   // one of Focus mode's (Settings greys it without)
         if (r != rest) { rest = r; restAt = t }
         if (rest && covered && !lyFree) return   // the cover's over them (upright): they rest until it goes
@@ -869,7 +869,7 @@ class LyricsRenderer {
     private fun scrollBy(dy: Float): Boolean {
         if (lines.isEmpty() || !sync) {
             if (!isStatic) return false
-            stUser = now(); stPos = null
+            stUser = now(); stPos = null; lyFree = true; lyFreeAt = stUser
             val to = (stScroll - dy).coerceIn(0f, max(0f, staticMax())); val moved = to != stScroll; stScroll = to; bump(); return moved
         }
         val t = now()
@@ -906,6 +906,7 @@ class LyricsRenderer {
     fun freeEnd(t: Double = now(), pos: Double? = null) {
         if (!lyFree) return
         lyFree = false; flingV = 0f
+        if (isStatic) { stUser = t - 4000; stPos = null; bump(); return }
         lv.forEach { targets(it, t, S.xFocus) }
         lyY.snap(lyFreeY)
         if (pos != null) place(t, pos) else lActKey = "x"   // re-placed on the next frame

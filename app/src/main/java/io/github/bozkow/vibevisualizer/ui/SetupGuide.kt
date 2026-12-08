@@ -193,7 +193,7 @@ private fun FinishStep() {
     P("Choose a few preferences. Everything remains available in Settings.")
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { Text("The bars", fontWeight = FontWeight.Bold, color = Color.White); Text("A strip of bars moving with the music, under the lyrics and the cover.", fontSize = 13.sp, color = Color.White.copy(alpha = .65f)) }
-        VSwitch(S.view == "both", { S.set("view", if (it) "both" else "lyrics") })
+        Icon(Icons.Rounded.CheckCircle, "Always enabled", tint = MaterialTheme.colorScheme.primary)
     }
     Text("Lyrics credits", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(top = 8.dp))
     Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -208,7 +208,7 @@ private fun FinishStep() {
     Text("Good to know", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(top = 16.dp))
     Hint("Tap the screen to show playback controls. Customize four shortcuts beside Settings in the bottom island. Tap a lyric line to seek, or scroll to look around.")
     Hint("Spotify Canvas and animated album artwork are available when a matching video exists. Portrait Canvas softens while lyrics are active and clears during supported lyric breaks; landscape keeps its sharp stage. Adjust these in Settings → Canvas and Player screen.")
-    Hint("Try picture-in-picture, Ambient mode or the home screen widget. Change glass and background styles in Settings. If something fails, Help & about has a local error log, Copy debug info and Report a problem. Service status: status.bozkow.cz.")
+    Hint("Try picture-in-picture, the in-app always-on display (AOD) or the home screen widget. Change glass and background styles in Settings. If something fails, Help & about has a local error log, Copy debug info and Report a problem. Service status: status.bozkow.cz.")
 }
 
 @Suppress("unused") private val keepCfg = Config

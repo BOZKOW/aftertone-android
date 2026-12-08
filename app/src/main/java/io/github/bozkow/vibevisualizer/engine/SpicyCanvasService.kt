@@ -59,7 +59,7 @@ object SpicyCanvas {
         for (attempt in 0..1) {
             if (attempt > 0) delay(500)
             try {
-                val r = Net.fetch(BASE + id, "canvas", headers = mapOf("Accept" to "application/json"), timeoutMs = 6000)
+                val r = Net.fetch(BASE + id, "canvas", headers = mapOf("Accept" to "application/json"), timeoutMs = 30_000)
                 if (r.ok) a = parse(r.text, id)
                 else io.github.bozkow.vibevisualizer.core.retryAfterMs(r.header("Retry-After"),System.currentTimeMillis())?.let { later = it }
             } catch (e: CancellationException) { throw e } catch (_: Exception) {}

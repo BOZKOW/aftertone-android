@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
 
         // keep the screen on while music plays; picture-in-picture follows the music too
         lifecycleScope.launch {
-            snapshotFlow { listOf(E.playingState, S.b("aKeepOn"), S.b("aPip")) }.collect { (pl, keep, pip) ->
+            snapshotFlow { listOf(E.playingState, S.b("aKeepOn"), S.b("aPip") && !io.github.bozkow.vibevisualizer.core.HostedConfig.updateRequired) }.collect { (pl, keep, pip) ->
                 if (pl && keep) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 pipParams(pl && pip)
             }
@@ -189,7 +189,7 @@ class MainActivity : ComponentActivity() {
     /* ---- picture-in-picture ---- */
     private fun pipParams(auto: Boolean) {
         runCatching {
-            setPictureInPictureParams(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).setAutoEnterEnabled(auto).setSeamlessResizeEnabled(true)
+            setPictureInPictureParams(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).setAutoEnterEnabled(auto && !io.github.bozkow.vibevisualizer.core.HostedConfig.updateRequired).setSeamlessResizeEnabled(true)
                 .setActions(pipActions()).build())
         }
     }

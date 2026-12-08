@@ -34,11 +34,11 @@ object Defaults {
     val S: Map<String, Any> = linkedMapOf(
         "lyricsEnabled" to false,
         "lspace" to true,
-        "lstyle" to "simple",   // Bloom by default; Spring and Focus remain selectable.
-        "xFocus" to false, "bgStyle" to "dynamic", "lfont" to "vv", "lsimple" to true, "lminimal" to false,
+        "lstyle" to "focus",   // Aftertone Focus first; Bloom and Spring remain selectable.
+        "xFocus" to true, "bgStyle" to "dynamic", "lfont" to "vv", "uiFont" to "vv", "lsimple" to false, "lminimal" to false,
         "lhover" to true, "lduet" to true, "lcredLast" to false, "lsmooth" to true, "learly" to false, "learlyMs" to 250,
-        "lseekFade" to true, "lnotice" to true, "aRestCover" to true, "aPreload" to true, "aCoverLine" to true, "volshow" to true, "fpscap" to "60", "credPos" to "corner", "cvNoArt" to false, "cvShrink" to true, "cvSpicy" to true,
-        "capDev" to "", "romMode" to "below", "tr" to false, "trTo" to navLang(), "trSkip" to "", "theme" to "cover",
+        "lseekFade" to true, "lnotice" to true, "aRestCover" to true, "aPreload" to true, "aCoverLine" to true, "volshow" to true, "fpscap" to "60", "credPos" to "corner", "cvNoArt" to false, "cvShrink" to false, "cvSpicy" to true,
+        "capDev" to "", "romMode" to "replace", "tr" to false, "trTo" to navLang(), "trSkip" to "", "theme" to "cover",
         "c1" to "#ff5a5f", "c2" to "#4f8cff", "auto" to true, "boost" to 100, "resp" to 25, "blur" to 0, "bars" to 72,
         "gap" to 28, "glow" to false, "barGlass" to false, "round" to true, "scale" to "1", "fps" to false, "bgblur" to 60, "bri" to 70,
         "sat" to 170, "bgspeed" to 100, "online" to true, "volume" to 100, "view" to "both",
@@ -49,7 +49,7 @@ object Defaults {
         "uiHide" to "idle", "xRefCred" to true, "xScrub" to true, "xSkeleton" to true, "xKeep" to true, "xBgPop" to true,
         "xDance" to false, "xDancePart" to "all", "xDanceBeat" to true, "xRefSimple" to true, "ljoin" to false, "lbgBr" to false,   // (xRefSimple: Bloom is always refreshed since 0.52.0; ljoin: ljoinMode != "off", for backups)
         // Android only
-        "aCap" to "phone",      // what the bars hear: phone (everything the phone plays), mic, off
+        "aCap" to "phone",      // what the bars hear: phone (everything the phone plays), mic
         "aKeepOn" to true,      // keep the screen on while music plays
         "aPip" to true,         // picture-in-picture when you leave the app while music plays
         "aHaptics" to true,     // a light tick on taps and toggles
@@ -62,7 +62,7 @@ object Defaults {
         "aAmbCover" to true,    //   the cover
         "aAmbSong" to true,     //   the song's name
         "aAmbLyrics" to true,   //   the lyrics
-        "aAmbBars" to false,    //   the bars
+        "aAmbBars" to true,    //   the bars
         "aAmbBg" to "black",    //   black, or the player dimmed (dim)
         "aAmbBright" to 10,     //   the screen at most this bright (%)
         "aAmbShift" to true,    //   drifts a little every minute (OLED burn-in)
@@ -153,7 +153,7 @@ class Settings(ctx: Context) {
     private fun style() = if (b("xFocus")) "focus" else if (b("lsimple")) "simple" else "spicy"
     private var syncing = false
 
-    operator fun get(k: String): Any = v[k]?.value ?: Defaults.S.getValue(k)
+    operator fun get(k: String): Any = visualizerSetting(k, v[k]?.value ?: Defaults.S.getValue(k))
     fun b(k: String): Boolean = get(k) as Boolean
     fun i(k: String): Int = (get(k) as Number).toInt()
     fun s(k: String): String = get(k) as String
@@ -161,7 +161,7 @@ class Settings(ctx: Context) {
 
     fun set(k: String, value: Any) {
         val d = Defaults.S[k] ?: return
-        val x: Any = when { k == "lstyle" -> supportedLyricsStyle(value as? String, b("xFocus"), b("lsimple")); d is Int -> (value as Number).toInt(); else -> value }
+        val x: Any = when { k == "lstyle" -> supportedLyricsStyle(value as? String, b("xFocus"), b("lsimple")); d is Int -> (value as Number).toInt(); else -> visualizerSetting(k, value) }
         if (k == "lstyle" && !syncing) {
             syncing = true
             set("xFocus", x == "focus"); set("lsimple", x == "simple")
@@ -178,7 +178,15 @@ class Settings(ctx: Context) {
     }
 
     fun reset(k: String) = set(k, Defaults.S.getValue(k))
-    fun resetAll() { Defaults.S.keys.forEach { k -> if (k != "volume") reset(k) } }
+    var resetting = false; private set
+    fun resetAll() {
+        val changed = Defaults.S.keys.filter { get(it) != Defaults.S[it] }
+        // Install the whole default snapshot first: dependent callbacks must never see a half-reset style.
+        Defaults.S.forEach { (k, d) -> v.getValue(k).value = d }
+        persist()
+        resetting = true
+        try { changed.forEach { onChange?.invoke(it) } } finally { resetting = false }
+    }
 
     private fun persist() { main.removeCallbacks(saveRun); main.postDelayed(saveRun, 300) }
     /** Writes the settings now and waits for it (leaving the app, before an update replaces it): nothing changed in the
@@ -200,11 +208,11 @@ class Settings(ctx: Context) {
                 is String -> x as? String
                 else -> null
             }
-            if (ok != null) { if (notify) set(k, ok) else v[k]?.value = ok; n++ }
+            if (ok != null) { if (notify) set(k, ok) else v[k]?.value = visualizerSetting(k, ok); n++ }
         }
         if (listOf("lstyle", "xFocus", "lsimple").any { it !in skip && o.has(it) }) {
             val explicit = if ("lstyle" !in skip && o.has("lstyle")) o.optString("lstyle") else null
-            val chosen = supportedLyricsStyle(explicit, b("xFocus"), b("lsimple"))
+            val chosen = supportedLyricsStyle(explicit, if (o.has("xFocus")) b("xFocus") else false, if (o.has("lsimple")) b("lsimple") else true)
             if (notify) set("lstyle", chosen) else {
                 v.getValue("lstyle").value = chosen
                 v.getValue("xFocus").value = chosen == "focus"

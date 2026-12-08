@@ -11,4 +11,11 @@ class LyricsStyleTest {
         assertEquals("spicy", supportedLyricsStyle(null, false, false))
         assertEquals("simple", supportedLyricsStyle("simple", false, false))
     }
+    @Test fun freshDefaultsSelectFocusWithoutEnablingLyrics() {
+        val d = Defaults.S
+        assertEquals("focus", supportedLyricsStyle(d["lstyle"] as String, d["xFocus"] as Boolean, d["lsimple"] as Boolean))
+        assertEquals(true, d["xFocus"])
+        assertEquals(false, d["lsimple"])
+        assertEquals(false, d["lyricsEnabled"])
+    }
 }

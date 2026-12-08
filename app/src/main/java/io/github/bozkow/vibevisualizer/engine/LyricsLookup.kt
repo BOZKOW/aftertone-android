@@ -604,17 +604,18 @@ object Lyr {
         else clear("No lyrics for this song", "It may be instrumental. You can add your own .lrc or .ttml file.", "none", listOf(E.Act("Add a file") { FilePicker.lyrics?.invoke(true) }))
     }
 
-    /** Bound each source independently, including pacing and fallback queue time. */
+    /** Bound active source work; waiting for a concurrency slot must not consume its network budget. */
     private val fallbackSlots = kotlinx.coroutines.sync.Semaphore(3)
     private suspend fun timed(p: String, m: SongMeta, primary: Boolean = false): LyricsResult? {
         var r: LyricsResult? = null
         val trace = io.github.bozkow.vibevisualizer.core.LookupRequestTrace(primary)
-        val limit = if (primary) 15_000L else 8_000L
+        val limit = 60_000L
+        val queued = !primary && p != "local"
         val completed = kotlinx.coroutines.withContext(trace) {
-            withTimeoutOrNull(limit) {
-                if (primary || p == "local") r = fetchFrom(p, m)
-                else { trace.phase = "waiting for fallback slot"; fallbackSlots.acquire(); try { trace.phase = "preparing source"; r = fetchFrom(p,m) } finally { fallbackSlots.release() } }
-                true
+            if (queued) trace.phase = "waiting for fallback slot"
+            sourceRequestBudget(if (queued) fallbackSlots else null, limit) {
+                trace.phase = "preparing source"
+                r = fetchFrom(p, m); true
             }
         }
         if (completed == null) {
@@ -1005,7 +1006,7 @@ object Lyr {
         AnimatedCover.debugInfo(),
         "song changes: " + (when (E.src) { "spotify" -> Spotify.paceNote(); "media" -> "follows " + io.github.bozkow.vibevisualizer.media.MediaApps.appName() + " (" + io.github.bozkow.vibevisualizer.media.MediaApps.pkg + ")"; else -> "—" }),
         "camera cutout: " + io.github.bozkow.vibevisualizer.ui.cutoutNote(E.activity?.window?.decorView),
-        "screen: " + (E.activity?.display?.let { d -> "${d.refreshRate.toInt()} Hz now · modes " + d.supportedModes.map { it.refreshRate.toInt() }.distinct().sorted().joinToString(", ") } ?: "?") + (if (E.ambient) " · Ambient mode" else ""),
+        "screen: " + (E.activity?.display?.let { d -> "${d.refreshRate.toInt()} Hz now · modes " + d.supportedModes.map { it.refreshRate.toInt() }.distinct().sorted().joinToString(", ") } ?: "?") + (if (E.ambient) " · Always-on display" else ""),
         "service timings: " + listOf("spicy", "canvas", "avatar", "lrclib", "netease").mapNotNull { name -> Net.stats[name]?.let { "$name HTTP ${it.status ?: "?"} ${it.ms ?: "?"}ms (${((wall() - it.at) / 1000).coerceAtLeast(0)}s ago)" } }.joinToString("; "),
         "network allowance: " + Net.allowanceInfo(),
         "last lookup: " + (lookupLog.joinToString("; ") { it.p + " " + it.st + (it.ms?.let { m -> " ${m}ms" } ?: "") }.ifEmpty { "—" }),

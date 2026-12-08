@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Cache
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
@@ -60,7 +61,7 @@ object Net {
 
     fun init(ctx: Context) {
         http = OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).callTimeout(35, TimeUnit.SECONDS)
+            .connectTimeout(15, TimeUnit.SECONDS).readTimeout(35, TimeUnit.SECONDS).callTimeout(40, TimeUnit.SECONDS)
             .cache(Cache(File(ctx.cacheDir, "http"), 30L * 1024 * 1024))
             .build()
         artworkHttp = http.newBuilder().dispatcher(okhttp3.Dispatcher().apply { maxRequests = 8; maxRequestsPerHost = 4 }).build()
@@ -141,7 +142,7 @@ object Net {
 
     suspend fun fetch(
         url: String, name: String? = null, method: String = "GET", headers: Map<String, String> = emptyMap(),
-        body: ByteArray? = null, contentType: String? = null, noCache: Boolean = false, timeoutMs: Long = 20_000,
+        body: ByteArray? = null, contentType: String? = null, noCache: Boolean = false, timeoutMs: Long = 40_000,
     ): Resp {
         val hostedTrace = io.github.bozkow.vibevisualizer.BuildConfig.BUILD_TYPE == "debug" && url.startsWith(HostedBackend.BASE + "/")
         if (hostedTrace) android.util.Log.d("VV-hosted", "request: pacing")
@@ -163,6 +164,11 @@ object Net {
             headers.forEach { (k, v) -> header(k, v) }
             installationHeaders.forEach { (k, v) -> header(k, v) }
             header("User-Agent", "VibeVisualizer-Android")
+            if (url.toHttpUrl().host in setOf("vibe.bozkow.cz", "aftertone.bozkow.cz")) {
+                header("X-Aftertone-App-Version", io.github.bozkow.vibevisualizer.BuildConfig.VERSION_NAME)
+                header("X-Aftertone-App-Version-Code", io.github.bozkow.vibevisualizer.BuildConfig.VERSION_CODE.toString())
+                header("X-Aftertone-App-Id", "android")
+            }
             if (name in setOf("spicy", "google", "deepl", "libre", "ai")) header("Cache-Control", "no-store, no-cache")
             else if (noCache) header("Cache-Control", "no-cache")
         }.build()
@@ -181,6 +187,10 @@ object Net {
                     require(r.body.contentLength() <= maxBody) { "Response too large" }
                     val bytes = r.body.byteStream().readBounded(maxBody.toInt())
                     if (bytes.size > maxBody) throw NetError("Response too large")
+                    if (r.code == 426 && req.url.host in setOf("vibe.bozkow.cz", "aftertone.bozkow.cz") &&
+                        req.url.encodedPath in setOf("/api/lyrics", "/api/spotify-lyrics")) {
+                        HostedConfig.rejectedForUpdate(r.code, bytes.toString(Charsets.UTF_8))
+                    }
                     if (r.code == 429 || r.code == 503) retryAfterMs(r.header("Retry-After"),System.currentTimeMillis())?.let {
                         val host=req.url.host; val until=SystemClock.elapsedRealtime()+it
                         hostCooldowns.compute(host) { _, old -> maxOf(old ?: 0L,until) }

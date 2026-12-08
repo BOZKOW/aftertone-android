@@ -27,6 +27,8 @@ adapted from Lyrica's lrcmux adapter (MIT).
 Japanese, Korean and Chinese romanization by line, Join split words, Up next and the name scrolling follow Spicy Lyrics
 6.5 (romanization by TheX24 for Spikerko/spicy-lyrics).
 
+Aftertone’s default app and lyrics font is [Outfit](https://github.com/Outfitio/Outfit-Fonts), bundled with its SIL Open Font License 1.1.
+
 The lyrics font option "Spicy Lyrics" uses [Inter](https://rsms.me/inter/) by Rasmus Andersson (SIL Open Font
 License 1.1). Japanese romanization uses [kuromoji](https://github.com/atilika/kuromoji) (Apache 2.0); Chinese uses
 the dictionaries of [pinyin](https://github.com/hotoo/pinyin) 4.0.0 by 闲耘 (MIT).

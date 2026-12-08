@@ -30,15 +30,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import io.github.bozkow.vibevisualizer.engine.Visuals
 
-private var interFamily: FontFamily? = null
+private val interFamilies = HashMap<Boolean, FontFamily>()
 
 /** Inter, the web app's font, at every weight it uses (a variable font, so one file). */
 @Composable
-fun inter(): FontFamily {
+fun inter(display: Boolean = false): FontFamily {
     val ctx = LocalContext.current
-    return interFamily ?: FontFamily(listOf(400, 500, 600, 700, 800).map { w ->
-        Font("fonts/inter.ttf", ctx.assets, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
-    }).also { interFamily = it }
+    return interFamilies[display] ?: FontFamily(listOf(400, 500, 600, 700, 800).map { w ->
+        Font("fonts/inter.ttf", ctx.assets, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w), FontVariation.opticalSizing(if (display) 32.sp else 14.sp)))
+    }).also { interFamilies[display] = it }
+}
+
+private var outfitFamily: FontFamily? = null
+@Composable
+private fun outfit(): FontFamily {
+    val ctx = LocalContext.current
+    return outfitFamily ?: FontFamily((100..900 step 100).map { w ->
+        Font("fonts/outfit.ttf", ctx.assets, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
+    }).also { outfitFamily = it }
 }
 
 val Bg = Color(0xFF07070C)
@@ -70,7 +79,8 @@ fun VibeTheme(content: @Composable () -> Unit) {
     val acc by animateColorAsState(Visuals.accent, tween(900), label = "accent")
     val scheme = remember(acc, base) { accentScheme(base, acc) }
     // made once: made anew whenever the accent blended (every frame of it), every text in the app was given a new style
-    val fam = inter()
+    val chosen = io.github.bozkow.vibevisualizer.core.S.str("uiFont")
+    val fam = when (chosen) { "system" -> FontFamily.Default; "spicy" -> inter(true); else -> outfit() }
     val typo = remember(fam) { typography(fam) }
     val body = remember(typo) { typo.bodyLarge.copy(lineHeight = 1.38.em, letterSpacing = 0.sp) }
     val motion = remember { MotionScheme.expressive() }

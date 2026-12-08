@@ -12,11 +12,19 @@ Aftertone follows music from Spotify and other Android players, or plays audio f
 
 - **Audio-reactive visualization.** Bass, mids and treble respond independently, with adjustable sensitivity, bar spacing, colors and motion. Automatic color contrast helps the bars stand out against changing backgrounds.
 - **Artwork and moving backgrounds.** Album colors shape the scene. Spotify Canvas and Apple Music animated artwork can add motion where available; still artwork remains the fallback.
-- **A player that fits your screen.** Portrait and landscape layouts, customizable shortcut controls, frosted and Liquid Glass styles, picture-in-picture and Ambient mode.
+- **A player that fits your screen.** Portrait and landscape layouts, customizable shortcut controls, frosted and Liquid Glass styles, picture-in-picture and an in-app always-on display (AOD).
 - **Your music sources.** Follow compatible Android media sessions or use the built-in local-file player with background playback. Available song information and controls depend on what the music app exposes.
 - **Control over performance.** Frame-rate limits, Low performance mode and reduced-motion options let you balance movement, effects and battery use.
 
+The visualizer stays enabled for local playback; its shortcut opens visualization settings. It temporarily slides away with the controls while you browse lyrics.
+
 The visualizer needs audio available on this phone. When music plays on another device without local audio, the bars turn off; any available song information and playback controls can remain active.
+
+## Starts with visualization
+
+New installations keep lyrics off until you enable them. Focus is the default lyrics style, with Bloom and Spring available in Settings. Canvas and animated artwork are enabled where available, while shrinking the cover during Canvas playback is off. Other compatible music players are followed automatically after Android notification access is granted.
+
+The Aftertone font preset uses Outfit for both the interface and lyrics. System and Spicy Lyrics (Inter) presets are also available. Always-on display (AOD) is an optional in-app dimmed screen, off by default; it does not replace Android’s system AOD. Help & about offers a confirmed reset to the current settings defaults while retaining files and installation verification. Existing saved preferences are preserved across updates.
 
 ## Optional lyrics
 

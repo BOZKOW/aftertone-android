@@ -1306,8 +1306,7 @@ private fun BarButton(k: String, d: Dp) {
         "where" -> if (sp) BarIcon(Icons.Rounded.Cast, Spotify.device?.let { "Playing on ${it.name}" } ?: "Choose where Spotify plays", false, d) { E.openSheet("devices") }
             else BarIcon(Icons.Rounded.GraphicEq, "What the bars hear", false, d) { E.openSheet("audio") }
         "audio" -> BarIcon(Icons.Rounded.GraphicEq, "What the bars hear", false, d) { E.openSheet("audio") }
-        "bars" -> if (S.lyrics) BarIcon(VIcons.bars, "The bars", S.view == "both", d) { S.set("view", if (S.view == "both") "lyrics" else "both") }
-            else BarIcon(VIcons.bars, "Visualizer settings", false, d) { E.openSettings(); E.settingsPage = "viz" }
+        "bars" -> BarIcon(VIcons.bars, "Visualizer settings", false, d) { E.openSettings(); E.settingsPage = "viz" }
         "timing" -> BarIcon(Icons.Rounded.Timer, "Lyrics timing", false, d) { E.openSheet("timing") }
         "tr" -> BarIcon(VIcons.translate, "Translate lyrics", S.tr, d) { toggleTr() }
         "rom" -> BarIcon(null, "Romanize lyrics", S.romMode != "off", d, text = "あa") { toggleRom() }
@@ -1816,7 +1815,7 @@ private fun CanvasView() {
 /** A long break on the upright Lyrics screen: the cover takes the lyrics' place (not while you scroll them, nor while a
  *  Canvas plays with the cover hidden). */
 private fun lyricBreakCover() = S.lyrics && Lyr.view.rest && !(Lyr.view.allsung && S.credPos == "lyrics" && S.b("xRefCred")) && !Lyr.view.lyFree
-private fun restCover() = lyricBreakCover() && !(CanvasVideo.cvmode && S.b("cvNoArt"))
+private fun restCover() = lyricBreakCover() && !CanvasVideo.cvmode
 
 /** The lookup is done and found no lyrics: the cover takes their place (what's wrong, if anything, is at the top). */
 private fun noLyrics() = !S.lyrics || Lyr.empty && Lyr.lines == 0
