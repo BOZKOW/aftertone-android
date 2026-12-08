@@ -1,3 +1,3 @@
-Aftertone 0.69.2
+Aftertone 0.69.3
 
-- Kept animated album covers square instead of expanding to the portrait video shape.
+- Kept the line still being sung visible while early scrolling previews the next line, instead of moving it behind the cover.

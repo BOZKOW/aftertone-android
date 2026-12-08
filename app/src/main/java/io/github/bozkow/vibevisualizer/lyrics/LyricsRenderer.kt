@@ -645,8 +645,11 @@ class LyricsRenderer {
         val under = if (S.xFocus) lfsSet.maxOrNull()?.takeIf { it > el.i }?.let { k -> lv.firstOrNull { it.i == k } }?.takeIf { it.top + it.focusSlot.target + it.h + y > hh * .8f } else null
         // (not one just ending: a fast song's line often runs a moment past the next one's start, and the lyrics moved on
         // to the next, pulled back to show both, and moved on again as it ended: they jumped; it ends where it is)
-        val older = lAct.minOrNull()?.takeIf { it < el.i && (pipScroll() || pos >= (el.l.t ?: 0.0)) }?.let { k -> lv.firstOrNull { it.i == k } }
-            ?.takeIf { d -> (lineEnd(d.l) ?: Double.POSITIVE_INFINITY) - pos > .8 }
+        val older = lAct.minOrNull()?.takeIf { it < el.i }?.let { k -> lv.firstOrNull { it.i == k } }
+            ?.takeIf { d ->
+                val preview = !pipScroll() && holdSingerDuringPreview(pos, el.l.t, lineEnd(d.l))
+                preview || ((pipScroll() || pos >= (el.l.t ?: 0.0)) && (lineEnd(d.l) ?: Double.POSITIVE_INFINITY) - pos > .8)
+            }
         val first = when { lineAtTop() -> null; S.xFocus -> under?.let { el }; else -> older }   // (a line on its way isn't sung yet: not two at once)
         val lower = under ?: el
         if (older != null && !S.xFocus && pinned(older, lower, hh, t, pos)) return
