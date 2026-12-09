@@ -21,6 +21,14 @@ internal class FrequencyBands(val count: Int, sampleRate: Int, private val fftSi
             }
         }
     }
+    /** Broad, smooth sensitivity lifts: deep bass, vocals and cymbals without boundary shelves.
+     * Keep the treble lift modest: spectral weighting already compensates its lower energy. */
+    fun sensitivityWeightAt(index: Int): Float {
+        fun smooth(x: Float): Float { val k = x.coerceIn(0f,1f); return k*k*(3f-2f*k) }
+        val bass = 1f-smooth(index.toFloat()/ranges[1].coerceAtLeast(1))
+        val treble = smooth((index-ranges[1]).toFloat()/(ranges[3]-ranges[1]).coerceAtLeast(1))
+        return 1.18f + .32f*bass + .10f*treble
+    }
     /** Overlapping crossover gains, applied to untouched spectral bins. No artificial trough at a range boundary. */
     fun gainAt(index: Int, gains: FloatArray): Float {
         fun center(band: Int) = (ranges[band] + ranges[band + 1] - 1) * .5f

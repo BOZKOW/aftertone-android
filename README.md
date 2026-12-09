@@ -11,7 +11,7 @@ Aftertone follows music from Spotify and other Android players, or plays audio f
 ## Make music visible
 
 - **Audio-reactive visualization.** Bass, mids and treble respond independently, with adjustable sensitivity, bar spacing, colors and motion. Automatic color contrast helps the bars stand out against changing backgrounds.
-- **Artwork and moving backgrounds.** Album colors shape the scene. Spotify Canvas and Apple Music animated artwork can add motion where available; still artwork remains the fallback.
+- **Artwork and moving backgrounds.** Album colors shape the scene. The dynamic background blurs and warps animated artwork when it is available. Spotify Canvas and Apple Music animated artwork can add motion where available; still artwork remains the fallback. In portrait, optional soft Canvas blur follows the cover/header, controls, or both, and skips redundant passes when the whole Canvas is already blurred.
 - **A player that fits your screen.** Portrait and landscape layouts, customizable shortcut controls, frosted and Liquid Glass styles, picture-in-picture and an in-app always-on display (AOD).
 - **Your music sources.** Follow compatible Android media sessions or use the built-in local-file player with background playback. Available song information and controls depend on what the music app exposes.
 - **Control over performance.** Frame-rate limits, Low performance mode and reduced-motion options let you balance movement, effects and battery use.

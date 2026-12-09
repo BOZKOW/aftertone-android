@@ -39,13 +39,13 @@ object Defaults {
         "lhover" to true, "lduet" to true, "lcredLast" to false, "lsmooth" to true, "learly" to false, "learlyMs" to 250,
         "lseekFade" to true, "lnotice" to true, "aRestCover" to true, "aPreload" to true, "aCoverLine" to true, "fpscap" to "60", "credPos" to "corner", "cvNoArt" to false, "cvShrink" to false, "cvSpicy" to true,
         "capDev" to "", "romMode" to "replace", "tr" to false, "trTo" to navLang(), "trSkip" to "", "theme" to "cover",
-        "c1" to "#ff5a5f", "c2" to "#4f8cff", "auto" to true, "boost" to 100, "resp" to 25, "blur" to 0, "bars" to 72,
+        "c1" to "#ff5a5f", "c2" to "#4f8cff", "auto" to true, "boost" to 100, "resp" to 0, "blur" to 0, "bars" to 72,
         "gap" to 28, "glow" to false, "barGlass" to false, "round" to true, "scale" to "1", "fps" to false, "bgblur" to 60, "bri" to 70,
         "sat" to 170, "bgspeed" to 100, "online" to true, "volume" to 100, "view" to "both",
         "lprov" to "spicy:1,spotify:1,lrclib:1,netease:1", "loff" to 0, "lsize" to 100, "lblur" to true,
         "winterMode" to "december", "winterReact" to true, "winterWhen" to "all", "winterAmount" to 100,
         "winterFrost" to true, "winterAlways" to false, "winterLyrics" to true,
-        "canvasOn" to true, "cvCameraSoft" to true, "low" to false, "perfAsk" to true, "anim" to "system", "lDesync" to "ask", "design" to "glass",
+        "canvasOn" to true, "cvCameraSoft" to true, "cvPlayerBlur" to "both", "low" to false, "perfAsk" to true, "anim" to "system", "lDesync" to "ask", "design" to "glass",
         "uiHide" to "idle", "xRefCred" to true, "xScrub" to true, "xSkeleton" to true, "xKeep" to true, "xBgPop" to true,
         "xDance" to false, "xDancePart" to "all", "xDanceBeat" to true, "xRefSimple" to true, "ljoin" to false, "lbgBr" to false,   // (xRefSimple: Bloom is always refreshed since 0.52.0; ljoin: ljoinMode != "off", for backups)
         // Android only
@@ -153,7 +153,8 @@ class Settings(ctx: Context) {
     private fun style() = if (b("xFocus")) "focus" else if (b("lsimple")) "simple" else "spicy"
     private var syncing = false
 
-    operator fun get(k: String): Any = visualizerSetting(k, v[k]?.value ?: Defaults.S.getValue(k))
+    operator fun get(k: String): Any = if (k == "cvCameraSoft" && (v["cvPlayerBlur"]?.value in setOf("cover", "both"))) true
+        else visualizerSetting(k, v[k]?.value ?: Defaults.S.getValue(k))
     fun b(k: String): Boolean = get(k) as Boolean
     fun i(k: String): Int = (get(k) as Number).toInt()
     fun s(k: String): String = get(k) as String

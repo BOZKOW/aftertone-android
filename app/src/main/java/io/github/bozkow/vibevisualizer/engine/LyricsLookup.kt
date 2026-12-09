@@ -171,7 +171,7 @@ object Lyr {
         val hosted = io.github.bozkow.vibevisualizer.core.HostedBackend
         if (!hosted.ready()) throw SkipError("Verify this installation in Enable Lyrics; no account needed")
         if (io.github.bozkow.vibevisualizer.BuildConfig.BUILD_TYPE == "debug") android.util.Log.d("VV-hosted", "lookup: verified")
-        hosted.renewIfNeeded()
+        hosted.keepAlive()
         val base = hosted.BASE + "/api/lyrics"
         val ask = spicyQuery(m) ?: return null
         suspend fun get(q: String) = try { Net.fetch("$base?$q", "spicy", headers = mapOf("Cache-Control" to "no-store, no-cache")) } catch (e: NetError) { Ping.kick(); throw Exception("the lyrics service could not be reached; check status.bozkow.cz") }
@@ -179,7 +179,8 @@ object Lyr {
         val j = r.json()
         if (r.code == 404) return null
         if (r.code == 503 && j?.optString("code") == "no_key") throw SkipError("the shared lyrics provider is not configured")
-        if (r.code == 401 || r.code == 403) throw Exception("installation verification expired; verify this installation again in Enable Lyrics")
+        hosted.rejected(r.code, j?.optString("code"))
+        if (r.code == 401 && j?.optString("code") == "credential_required") throw SkipError("Verify this installation again in Enable Lyrics")
         if (r.code == 429) throw Exception("rate limited, try again in a bit")
         if (!r.ok) throw Exception(j?.optString("error")?.ifEmpty { null } ?: "HTTP ${r.code}")
         val json = j ?: throw Exception("not JSON")
@@ -836,10 +837,10 @@ object Lyr {
                 }
                 if (wantTr && trOk(l) && !skip0.contains(lineLang(l.text, null))) l.tr = l.apiTr
             }
-            val needRom = ls.any { wantRom && nonLatin(it.text) && it.rom == null }
+            val needRom = wantRom && (ls.any { nonLatin(it.text) && it.rom == null } || bgs.any { nonLatin(it.text) && !io.github.bozkow.vibevisualizer.lyrics.backgroundWordReading(it) && io.github.bozkow.vibevisualizer.lyrics.backgroundLineReading(it) == null })
             val needTr = ls.any { wantTr && it.tr == null && !trOk(it) } || (wantTr && bgs.isNotEmpty())
             if (!needRom && !needTr) { render(null, true); return@launch }
-            val texts = ls.map { it.text } + (if (wantTr) bgs.map { it.text } else emptyList())
+            val texts = ls.map { it.text } + bgs.map { it.text }
             // Google gives the translation and the romanization in one; another service translates, and Google only fills
             // romanization the phone couldn't do
             val svc = S.str("aTrSvc").takeIf { needTr } ?: "google"
@@ -849,7 +850,7 @@ object Lyr {
                 (if (svc == "google") Google.all(texts, S.trTo)
                 else {
                     val o = Translators.translate(svc, texts, S.trTo)
-                    val rom = if (needRom) runCatching { Google.all(ls.map { it.text }, S.trTo).rom }.getOrDefault(emptyList()) else emptyList()
+                    val rom = if (needRom) runCatching { Google.all(texts, S.trTo).rom }.getOrDefault(emptyList()) else emptyList()
                     Google.Res(o.tr, rom, o.lang)
                 }).also { if (RetentionRuntime.valid(source)) {
                     if (trCache.size >= 128) trCache.remove(trCache.keys.first())
@@ -862,6 +863,12 @@ object Lyr {
                 val rom = res.rom.getOrNull(i); val tr = res.tr.getOrNull(i)
                 if (wantRom && nonLatin(l.text) && l.rom == null && rom != null && rom != l.text) l.rom = rom
                 if (wantTr && l.tr == null && !trOk(l) && tr != null && !skip.contains(lineLang(l.text, res.lang)) && !tr.equals(l.text, ignoreCase = true)) l.tr = tr
+            }
+            if (wantRom) bgs.forEachIndexed { k, b ->
+                val reading = res.rom.getOrNull(ls.size + k)
+                if (nonLatin(b.text) && !io.github.bozkow.vibevisualizer.lyrics.backgroundWordReading(b) && io.github.bozkow.vibevisualizer.lyrics.backgroundLineReading(b) == null && !reading.isNullOrBlank() && !nonLatin(reading) && reading != b.text) {
+                    b.rom = reading; b.romOwn = true
+                }
             }
             if (wantTr) bgs.forEachIndexed { k, b ->
                 val tr = res.tr.getOrNull(ls.size + k)

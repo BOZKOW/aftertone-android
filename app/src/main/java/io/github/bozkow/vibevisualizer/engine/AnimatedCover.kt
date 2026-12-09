@@ -258,7 +258,7 @@ object AnimatedCover {
     }
 
     /** Its colours for the bars (under the Canvas's, when one plays): kept while it moves from one cover to another. */
-    private val colors = FrameColors({ view?.get() }, { player?.isPlaying == true }) { stale = false; Visuals.setMotionColors(it) }
+    private val colors = FrameColors({ view?.get() }, { player?.isPlaying == true }, onFrame = { Visuals.setMotionFrame(it) }) { stale = false; Visuals.setMotionColors(it) }
     private var stale = false   // another song came since its colours were found: they go with its cover
 
     /** Another song (or the same one again): what it found goes when its cover does; one that stays looks again. */
@@ -272,10 +272,12 @@ object AnimatedCover {
         sync()
     }
 
+    internal fun refreshBackground() { if (view?.get() != null && ready) colors.start() }
+
     /** That cover is going away: only lets go if it's the one the video plays in. */
     fun detach(tv: TextureView) {
         if (view?.get() !== tv) return
-        tv.removeOnLayoutChangeListener(fit); view = null; ready = false; colors.stop(clear = stale); stale = false
+        tv.removeOnLayoutChangeListener(fit); view = null; ready = false; colors.stop(clear = stale); Visuals.clearMotionFrame(); stale = false
         player?.clearVideoTextureView(tv); player?.pause()
     }
 
@@ -292,5 +294,5 @@ object AnimatedCover {
         val s = max(w / vw, h / vh); tv.setTransform(Matrix().apply { setScale(vw * s / w, vh * s / h, w / 2, h / 2) })
     }
 
-    fun release() { colors.stop(); player?.release(); player = null; cur = null; ready = false }
+    fun release() { colors.stop(); Visuals.clearMotionFrame(); player?.release(); player = null; cur = null; ready = false }
 }

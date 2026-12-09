@@ -28,4 +28,30 @@ class RomanizedWrappingTest {
         assertEquals(5.0, pieces.last().second.end, .0001)
         assertTrue(pieces.all { it.second.t <= it.second.end && it.second.t >= 3.0 && it.second.end <= 5.0 })
     }
+    @Test fun suppliedWholeReadingRestoresSpacesBetweenUnspacedOriginalSyllables() {
+        val words = listOf(Word(0.0,1.0,"君",false,"Kimi"), Word(1.0,2.0,"の",false,"no"),
+            Word(2.0,3.0,"名",false,"na"),Word(3.0,4.0,"前",false,"mae"))
+        val texts = romanizedSyllableTexts(words,"Kimi no namae")
+        assertEquals(listOf("Kimi ","no ","na","mae"),texts)
+        assertEquals(listOf(0..0,1..1,2..3),wordSpans(texts))
+        assertEquals(listOf(0.0,1.0,2.0,3.0),words.map { it.t })
+        assertEquals(listOf("Kimi","no","na","mae"),words.map { it.rom })
+        // A different reading cannot silently retime or replace the supplied syllables.
+        assertEquals(listOf("Kimi","no","na","mae"),romanizedSyllableTexts(words,"Something else"))
+    }
+    @Test fun backgroundReadingsAreIndependentAndPartialReadingsNeedFallback() {
+        val full = Bg("Привет", "Privet",listOf(Word(0.0,1.0,"Привет",false,"Privet")))
+        assertTrue(backgroundWordReading(full))
+        assertEquals("Privet",backgroundLineReading(full))
+        val partial = Bg("Привет мир", "Privet мир",listOf(Word(0.0,1.0,"Привет",true,"Privet"),Word(1.0,2.0,"мир",false)))
+        assertFalse(backgroundWordReading(partial))
+        assertNull(backgroundLineReading(partial))
+        partial.rom = "Privet mir"
+        assertEquals("Privet mir",backgroundLineReading(partial))
+    }
+    @Test fun plainLyricHeaderClearanceScalesWithViewportAndHasAMinimumGap() {
+        assertEquals(96f,plainLyricsTopInset(400f,3f),.001f)
+        assertEquals(144f,plainLyricsTopInset(1200f,3f),.001f)
+        assertEquals(48f,plainLyricsTopInset(400f,1f),.001f)
+    }
 }

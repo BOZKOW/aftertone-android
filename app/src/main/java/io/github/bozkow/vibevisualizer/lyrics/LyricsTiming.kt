@@ -201,3 +201,7 @@ internal fun activeLyricShadow(line: Line, position: Double, nextStart: Double?)
     val end = lineEnd(line) ?: nextStart
     return position >= start && (end == null || position < end)
 }
+
+/** Space below the measured portrait song header for plain/static and line-timed lyrics.
+ * Independent of lyric count: short snippets and full songs receive the same clearance. */
+internal fun plainLyricsTopInset(height: Float, density: Float): Float = maxOf(32f*density,height*.12f)

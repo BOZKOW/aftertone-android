@@ -118,7 +118,7 @@ private fun bandStops(a: Float, b: Float, rp: Float, ends: Float, middle: Float)
  *  over and under this area (the sibling's zIndex puts them under it), blurred out there; this area stays where the lines are
  *  placed and where they're touched. Not the Focus style's: its lines fly in and out by themselves. */
 @Composable
-fun LyricsPane(modifier: Modifier = Modifier, areaHeightPx: Float = 0f, compact: Boolean = false, padStart: Float = 22f, padEnd: Float = 30f, problems: Boolean = true, behind: Boolean = false,
+fun LyricsPane(modifier: Modifier = Modifier, areaHeightPx: Float = 0f, stablePlacementHeight: Boolean = false, compact: Boolean = false, padStart: Float = 22f, padEnd: Float = 30f, problems: Boolean = true, behind: Boolean = false,
                startRoom: androidx.compose.ui.unit.Dp = 40.dp) {
     val gc = LocalGraphicsContext.current
     val view = Lyr.view
@@ -162,6 +162,16 @@ fun LyricsPane(modifier: Modifier = Modifier, areaHeightPx: Float = 0f, compact:
         // the lyrics' size: big and bold on a phone, as the web app sizes them on a computer (times Text size)
         val baseSp = when { compact -> 17f * S.i("aPipSize").coerceIn(60, 200) / 100f; wDp < 600 -> 30f; else -> (wDp * .033f).coerceIn(24f, 52f) }
         val fontPx = with(dens) { (baseSp * S.lsize / 100f).sp.toPx() }
+        var placementWidth by remember { mutableIntStateOf(0) }
+        // Footer measurements arrive after layout. Apply the latest logical viewport even if
+        // only its compensation changed and the Canvas did not receive another size callback.
+        androidx.compose.runtime.SideEffect {
+            if (stablePlacementHeight && placementWidth > 0 && areaHeightPx > 0f)
+                view.size(placementWidth.toFloat(), areaHeightPx, areaHeightPx,
+                    conf.screenWidthDp * dens.density, conf.screenHeightDp * dens.density,
+                    dens.density, fontPx, padStart * dens.density, padEnd * dens.density)
+        }
+
         Box(
             Modifier.fillMaxSize()
                 .layout { m, c ->
@@ -169,8 +179,11 @@ fun LyricsPane(modifier: Modifier = Modifier, areaHeightPx: Float = 0f, compact:
                     val p = m.measure(Constraints.fixed(c.maxWidth + bleedL + bleedR, c.maxHeight + bleedT + bleedB))
                     layout(c.maxWidth, c.maxHeight) { p.place(-bleedL, -bleedT) }
                 }
-                .onSizeChanged { sz -> view.size((sz.width - bleedL - bleedR).toFloat(), (sz.height - bleedT - bleedB).toFloat(), if (areaHeightPx > 0) areaHeightPx else sz.height.toFloat(),
-                    conf.screenWidthDp * dens.density, conf.screenHeightDp * dens.density, dens.density, fontPx, padStart * dens.density, padEnd * dens.density) }
+                .onSizeChanged { sz ->
+                    placementWidth = sz.width - bleedL - bleedR
+                    if (!stablePlacementHeight) view.size(placementWidth.toFloat(), (sz.height - bleedT - bleedB).toFloat(), if (areaHeightPx > 0) areaHeightPx else sz.height.toFloat(),
+                        conf.screenWidthDp * dens.density, conf.screenHeightDp * dens.density, dens.density, fontPx, padStart * dens.density, padEnd * dens.density)
+                }
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         ) {
             Canvas(Modifier.fillMaxSize()) {

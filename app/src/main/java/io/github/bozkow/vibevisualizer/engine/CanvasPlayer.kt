@@ -105,7 +105,7 @@ object CanvasVideo {
     val hasVideo get() = url != null && ready
 
     /** The video's colours for the bars and the app's accent (what's on screen, instead of the cover's). */
-    private val colors = FrameColors({ view?.get() }, { player?.isPlaying == true }, Visuals::setCanvasColors)
+    private val colors = FrameColors({ view?.get() }, { player?.isPlaying == true }, set = Visuals::setCanvasColors)
     private fun lookAtColors() = colors.start()
 
     fun clear(keepLayout: Boolean) {

@@ -14,6 +14,7 @@ import java.security.Signature
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /** Anonymous installation credentials; private signing keys never leave Android Keystore. */
@@ -45,7 +46,7 @@ object HostedBackend {
         JSONObject().put("kty", "EC").put("crv", "P-256").put("x", coordinate(it.affineX)).put("y", coordinate(it.affineY))
     }
     private fun payload(token: String) = JSONObject(String(Base64.decode(token.substringBefore('.'), Base64.URL_SAFE or Base64.NO_WRAP), Charsets.UTF_8))
-    fun ready(): Boolean { revision.intValue; return runCatching { payload(prefs.getString("credential", "")!!).getLong("exp") > System.currentTimeMillis()/1000+30 && store().containsAlias(ALIAS) }.getOrDefault(false) }
+    fun ready(): Boolean { revision.intValue; return !prefs.getBoolean("rejected", false) && runCatching { payload(prefs.getString("credential", "")!!).getLong("exp") > System.currentTimeMillis()/1000+30 && store().containsAlias(ALIAS) }.getOrDefault(false) }
     fun verify(context: Context) {
         val state = SecureRandom().generateSeed(32).joinToString("") { "%02x".format(it.toInt() and 255) }
         prefs.edit().putString("pending", state).putLong("pendingAt", System.currentTimeMillis()).apply()
@@ -60,10 +61,11 @@ object HostedBackend {
         val token = uri.getQueryParameter("credential")?.takeIf { it.length < 5000 } ?: return false
         val valid = runCatching {
             val p = payload(token); val key = p.getJSONObject("key"); val own = jwk()
-            p.getLong("exp") > System.currentTimeMillis()/1000 && key.getString("x") == own.getString("x") && key.getString("y") == own.getString("y")
+            (p.optInt("v") == 1 || p.optInt("v") == 2 && p.optString("app") == "android") &&
+                p.getLong("exp") > System.currentTimeMillis()/1000 && key.getString("x") == own.getString("x") && key.getString("y") == own.getString("y")
         }.getOrDefault(false)
         if (!valid) return false
-        prefs.edit().putString("credential", token).remove("pending").remove("pendingAt").apply()
+        prefs.edit().putString("credential", token).remove("rejected").remove("pending").remove("pendingAt").apply()
         revision.intValue++
         return true
     }
@@ -96,10 +98,38 @@ object HostedBackend {
             "X-VV-Nonce" to nonce, "X-VV-Signature" to b64(rawSignature(signer.sign())))
     }
     private val renewGuard = kotlinx.coroutines.sync.Mutex()
+    private var renewal: kotlinx.coroutines.Job? = null
+    private var lastRenewAttempt = 0L
+
+    /** Only an installation-auth rejection requires enrollment. Provider/Cloudflare 403s do not. */
+    fun rejected(status: Int, code: String?) {
+        if (!installationReverificationRequired(status,code)) return
+        prefs.edit().putBoolean("rejected",true).apply()
+        revision.intValue++
+    }
+    fun keepAlive() {
+        if (!S.lyrics || !ready() || renewal?.isActive == true) return
+        renewal = Vibe.scope.launch { renewIfNeeded() }
+    }
     suspend fun renewIfNeeded() = renewGuard.withLock {
         val credential = prefs.getString("credential", "") ?: return
-        if (!ready() || payload(credential).getLong("exp")-System.currentTimeMillis()/1000 > 3600) return
-        val response = Net.fetch("$BASE/v1/renew", "spicy", timeoutMs = 5000)
-        if (response.ok) response.json()?.optString("credential")?.takeIf { it.isNotBlank() }?.let { prefs.edit().putString("credential",it).apply() }
+        val now = System.currentTimeMillis()/1000
+        val expiry = runCatching { payload(credential).getLong("exp") }.getOrNull() ?: return
+        if (!ready() || !installationRenewalDue(expiry,now)) return
+        val elapsed = android.os.SystemClock.elapsedRealtime()
+        if (lastRenewAttempt != 0L && elapsed-lastRenewAttempt in 0 until 60_000L) return
+        lastRenewAttempt = elapsed
+        try {
+            val response = Net.fetch("$BASE/v1/renew", "verification", timeoutMs = 15_000)
+            rejected(response.code,response.json()?.optString("code"))
+            val replacement = response.json()?.optString("credential")?.takeIf { response.ok && it.isNotBlank() && it.length < 5000 } ?: return
+            val valid = runCatching {
+                val p=payload(replacement); val key=p.getJSONObject("key"); val own=jwk()
+                p.optInt("v")==2 && p.optString("app")=="android" && p.getLong("exp")>expiry &&
+                    key.getString("x")==own.getString("x") && key.getString("y")==own.getString("y")
+            }.getOrDefault(false)
+            if (valid) { prefs.edit().putString("credential",replacement).apply(); revision.intValue++ }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { /* A transient renewal failure must not block a still-valid lyric request. */ }
     }
 }

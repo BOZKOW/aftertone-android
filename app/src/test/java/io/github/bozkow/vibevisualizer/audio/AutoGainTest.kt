@@ -5,6 +5,44 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AutoGainTest {
+    @Test fun sustainedOverloadRecoversWithoutFlatteningShortBeats() {
+        val g = AutoGain()
+        run(g,bars(.03f),5000)
+        val first = g.gain(bars(.8f),64,16.0)
+        val settled = run(g,bars(.8f),2500)
+        assertTrue("$first -> $settled", settled < first*.6f)
+        assertTrue(AutoGain.output(.8f*settled) < 1f)
+    }
+    @Test fun quietPassageRecoversWithinAFewSecondsAndBassHasNoShelf() {
+        val g = AutoGain(); run(g,bars(.6f),5000)
+        val before = g.gain(bars(.06f),64,16.0)
+        val after = run(g,bars(.06f),5000)
+        assertTrue(after > before*1.5f)
+        val bands = FrequencyBands(72,48000)
+        assertTrue(bands.sensitivityWeightAt(0) > 1.4f)
+        assertEquals(1.18f,bands.sensitivityWeightAt(24),.001f)
+        assertTrue(kotlin.math.abs(bands.sensitivityWeightAt(23)-bands.sensitivityWeightAt(24)) < .01f)
+    }
+    @Test fun midsAndTrebleHaveSmoothBoundedSensitivityWithoutLosingDynamics() {
+        val bands = FrequencyBands(72,48000)
+        assertTrue(bands.sensitivityWeightAt(36) > 1.18f)
+        assertTrue(bands.sensitivityWeightAt(60) > 1.25f)
+        for (i in 0 until 72) {
+            val weight = bands.sensitivityWeightAt(i)
+            assertTrue(weight in 1.18f..1.51f)
+            if (i > 0) assertTrue(kotlin.math.abs(weight-bands.sensitivityWeightAt(i-1)) < .025f)
+        }
+        // Independent auto gains keep vocal/treble accents louder than quieter passages after the lift.
+        for (i in listOf(36,60)) {
+            val g = AutoGain()
+            val weight = bands.sensitivityWeightAt(i)
+            run(g,bars(.08f*weight),5000)
+            val quiet = AutoGain.output(.08f*weight*g.gain(bars(.08f*weight),64,16.0))
+            val accent = AutoGain.output(.4f*weight*g.gain(bars(.4f*weight),64,16.0))
+            assertTrue(accent > quiet*2)
+            assertTrue(accent < 1.1f)
+        }
+    }
     private fun bars(v: Float, n: Int = 64) = FloatArray(n) { v }
     private fun run(g: AutoGain, raw: FloatArray, ms: Int): Float { var x = 0f; repeat(ms / 16) { x = g.gain(raw, raw.size, 16.0) }; return x }
 

@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 
 /** Tiny asynchronous video snapshots for palette/contrast, never per-frame. Each sample reflects the current scene,
  *  including a genuinely dark cut. Palette analysis runs off main; extraction pauses when the video is hidden or still. */
-internal class FrameColors(private val view: () -> TextureView?, private val moving: () -> Boolean, private val set: (VideoPalette?) -> Unit) {
+internal class FrameColors(private val view: () -> TextureView?, private val moving: () -> Boolean, private val onFrame: (suspend (Bitmap) -> Unit)? = null, private val set: (VideoPalette?) -> Unit) {
     private var job: Job? = null
     val running get() = job?.isActive == true
 
@@ -38,6 +38,8 @@ internal class FrameColors(private val view: () -> TextureView?, private val mov
                 // Only the tiny GPU readback runs on main; colour extraction and luminance run together off it.
                 val palette = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Visuals.barsFrom(f) } ?: continue
                 set(palette)
+                // Reuse this same tiny snapshot before the next PixelCopy overwrites its buffer.
+                onFrame?.invoke(f)
                 sampled = true
             }
         }

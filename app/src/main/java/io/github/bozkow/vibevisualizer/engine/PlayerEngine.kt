@@ -204,6 +204,10 @@ object E {
                 listOf("Connect (below) and log in to Spotify.", "Its Client ID is in Settings → Music apps & Spotify.")))
             else if (sp && Spotify.errMsg.isNotEmpty()) out.add(Prob(70, "err", "spotify", "Spotify isn’t answering", Spotify.errMsg.substringBefore(". ").take(90), Act("Try again") { Spotify.poll() },
                 listOf("Spotify may be busy for a moment: the app asks again by itself.", "Try again (below), or check the internet.")))
+            if (S.lyrics && Lyr.provList().any { it.on && it.k == "spicy" } && !io.github.bozkow.vibevisualizer.core.HostedBackend.ready())
+                out.add(Prob(75, "warn", "installation-verification", "Lyrics verification needed", "Verify this installation to use the hosted provider.",
+                    Act("Verify installation") { io.github.bozkow.vibevisualizer.core.HostedBackend.verify(Vibe.app) },
+                    listOf("Open Verify installation below and complete the browser check.", "Return to Aftertone when verification finishes.", "Local lyrics and other available providers keep working. Verification does not grant Spicy Lyrics application approval.")))
             // Spicy Lyrics down or under maintenance (its own status page says so), while it's one of your sources
             SpicyStatus.now?.takeIf { SpicyStatus.used() }?.let { ev ->
                 val local = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
@@ -1020,8 +1024,8 @@ object E {
             "lyricsEnabled" -> { if (S.lyrics) Lyr.reloadCurrent() else Lyr.disable(); io.github.bozkow.vibevisualizer.widget.Widgets.refresh() }
             "theme", "c1", "c2" -> Visuals.palDirty = true
             "bars" -> { Audio.setupBands(); Visuals.palDirty = true }
-            "bgblur", "bri", "sat" -> { Visuals.palDirty = true; bakeJob?.cancel(); bakeJob = Vibe.scope.launch { delay(150); Visuals.bake(false); Background.applyStill() } }   // once the slider rests
-            "bgStyle", "aBgHex" -> { Background.applyStill(); Visuals.palDirty = true }
+            "bgblur", "bri", "sat" -> { Visuals.palDirty = true; bakeJob?.cancel(); bakeJob = Vibe.scope.launch { delay(150); Visuals.bake(false); Background.applyStill(); if (S.bgStyle == "dynamic") AnimatedCover.refreshBackground() } }   // once the slider rests
+            "bgStyle", "aBgHex" -> { Background.applyStill(); Visuals.palDirty = true; if (S.bgStyle == "dynamic") AnimatedCover.refreshBackground() else Visuals.clearMotionFrame() }
             "low" -> { Audio.setupBands(); Visuals.palDirty = true; CanvasVideo.applyMode(); Perf.lowByHand() }   // (Perf sets it back to "auto" when Power saving did it)
             "aSaverLow" -> if (S.b("aSaverLow")) Perf.saverCheck(force = true)
             // Refined credits are the credits under the lyrics: turning one on turns on the other (they did nothing

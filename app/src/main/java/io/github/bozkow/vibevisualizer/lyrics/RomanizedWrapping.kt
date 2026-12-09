@@ -18,3 +18,27 @@ internal fun romanizedWordPieces(text: String, time: TS): List<Pair<String, TS>>
         text.substring(from, to) to TS(at(from), if (i == words.lastIndex) time.end else at(to))
     }
 }
+
+/** Recover word boundaries from a supplied complete reading when the original script's timing units
+ * have no spaces. Only use the complete reading if its letters match exactly; never invent syllable text. */
+internal fun romanizedSyllableTexts(words: List<Word>, reading: String?): List<String> {
+    val fallback = words.map { (it.rom ?: it.text) + if (it.sp || it.romSp) " " else "" }
+    if (reading.isNullOrBlank()) return fallback
+    fun letters(s: String) = s.filterNot(Char::isWhitespace).lowercase(java.util.Locale.ROOT)
+    if (letters(fallback.joinToString("")) != letters(reading)) return fallback
+    var at = 0
+    return words.map { w ->
+        val count = (w.rom ?: w.text).count { !it.isWhitespace() }
+        val start = at
+        var seen = 0
+        while (at < reading.length && seen < count) { if (!reading[at].isWhitespace()) seen++; at++ }
+        while (at < reading.length && reading[at].isWhitespace()) at++
+        reading.substring(start,at)
+    }
+}
+
+internal fun backgroundWordReading(b: Bg): Boolean = b.words?.let { words ->
+    words.any { it.rom != null } && words.none { nonLatin(it.rom ?: it.text) }
+} == true
+
+internal fun backgroundLineReading(b: Bg): String? = b.rom?.takeIf { it.isNotBlank() && !nonLatin(it) }

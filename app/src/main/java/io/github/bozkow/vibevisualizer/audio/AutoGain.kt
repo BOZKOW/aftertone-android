@@ -13,8 +13,9 @@ class AutoGain {
     private var sorted = FloatArray(0)
     private var initialized = false
     private var heardMs = 0.0
+    private var overloadedMs = 0.0
 
-    fun reset() { level = .3f; initialized = false; heardMs = 0.0 }
+    fun reset() { level = .3f; initialized = false; heardMs = 0.0; overloadedMs = 0.0 }
 
     /** The gain for this frame's bars [raw] (0 and up), [dt] ms after the last. */
     fun gain(raw: FloatArray, n: Int, dt: Double): Float {
@@ -22,7 +23,9 @@ class AutoGain {
         if (l > QUIET && dt > 0) {
             if (!initialized) { level = max(l, TARGET / (MAX * MAX)); initialized = true }
             val settling = heardMs < 1500.0
-            val tau = if (l > level) { if (settling) 350.0 else RISE_MS } else { if (settling) 900.0 else FALL_MS }
+            val currentGain = min(MAX, 1.25f * sqrt(TARGET / max(level, TARGET / (MAX * MAX))))
+            overloadedMs = if (l * currentGain > 1.35f) overloadedMs + dt else 0.0
+            val tau = if (!settling && overloadedMs > 450.0) 900.0 else if (l > level) { if (settling) 350.0 else RISE_MS } else { if (settling) 900.0 else FALL_MS }
             level += (l - level) * (1 - exp(-dt / tau)).toFloat()
             heardMs += dt
         }
@@ -46,6 +49,6 @@ class AutoGain {
         const val MAX = 6f
         const val QUIET = .02f      // under this it's silence: the level holds
         const val RISE_MS = 6000.0
-        const val FALL_MS = 8000.0
+        const val FALL_MS = 3000.0
     }
 }

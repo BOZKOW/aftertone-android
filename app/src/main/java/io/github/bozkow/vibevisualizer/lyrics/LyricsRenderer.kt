@@ -253,7 +253,7 @@ class LyricsRenderer {
                 val rw = if (romOnly) l.rom!!.split(SPACES) else null
                 when {
                     !romOnly -> { val (jw, jt) = if (join) joinWords(ws, ts, jm) else ws to ts; main.pieces = jw.mapIndexed { k, w -> Pc(w.text + if (w.sp) " " else "", jt[k]) }; d.mainTs = jt }
-                    l.romSyl && ws.any { it.rom != null } -> { val (jw, jt) = if (join) joinWords(ws, ts, jm) else ws to ts; main.pieces = jw.mapIndexed { k, w -> Pc((w.rom ?: w.text) + if (w.sp || w.romSp) " " else "", jt[k]) }; d.mainTs = jt }   // per-syllable romanization
+                    l.romSyl && ws.any { it.rom != null } -> { val (jw, jt) = if (join) joinWords(ws, ts, jm) else ws to ts; main.pieces = romanizedSyllableTexts(jw, l.rom).mapIndexed { k, text -> Pc(text, jt[k]) }; d.mainTs = jt }   // per-syllable romanization
                     rw != null && rw.size == ws.size -> { main.pieces = rw.mapIndexed { k, x -> Pc(x + if (k < rw.size - 1) " " else "", ts[k]) }; d.mainTs = ts }   // romanized words line up 1:1
                     else -> { main.text = l.rom; main.oneTs = TS(ws[0].t, min(ws.last().t + .8, nt)); d.mainTs = listOf(main.oneTs!!) }   // fill the whole romanized line
                 }
@@ -262,20 +262,20 @@ class LyricsRenderer {
             d.rows.add(main)
             l.bg?.forEach { b ->   // background vocals: their own smaller line, sung word by word on their own timing
                 val bwds = b.words
-                // romanized in place as its line is, or on its own when the line is in Latin letters (it stayed in its script
-                // then: only a romanized line let its background vocals be)
-                val romOn = romMode == "replace" && (l.rom != null || !nonLatin(l.text))
-                val romW = romOn && bwds?.any { it.rom != null } == true
-                val romB = romOn && b.rom != null && !romW
-                val r = Row(1, .75f, 1.18f, .1f, 600, romanized = romW)
+                // Each background vocal selects its own complete reading, independently of the lead line.
+                val romOn = romMode == "replace"
+                val romW = romOn && backgroundWordReading(b)
+                val romB = romOn && backgroundLineReading(b) != null && !romW
+                val r = Row(1, .75f, 1.18f, .1f, 600, romanized = romW || romB)
                 // the brackets go by Background vocals in brackets: on, as the lyrics have them (added where they have
                 // none); off, none, even where the lyrics came with them (a TTML file's "(…)": they showed whatever the setting)
                 val enclosed = BRACKETED.matches(b.text)
                 if (sync && bwds != null && bwds.isNotEmpty() && !romB) {
                     val bts = bwds.mapIndexed { k, w -> TS(w.t, w.end ?: if (k + 1 < bwds.size) bwds[k + 1].t else w.t + 1) }
                     val brk = br && !OPEN_BRACKET.containsMatchIn(b.text); val strip = !br && enclosed; val n = bwds.size
+                    val readings = if (romW) romanizedSyllableTexts(bwds, b.rom) else null
                     r.pieces = bwds.mapIndexed { k, w ->
-                        var t = if (romW && w.rom != null) w.rom!! else w.text
+                        var t = readings?.get(k) ?: w.text
                         if (brk && k == 0) t = "($t"; if (brk && k == n - 1) t = t.trimEnd() + ")"
                         if (strip && k == 0) t = t.replaceFirst(OPEN_BRACKET, "")
                         if (strip && k == n - 1) t = t.replaceFirst(CLOSE_BRACKET, "")
@@ -289,11 +289,11 @@ class LyricsRenderer {
                 d.rows.add(r)
                 // Romanization below: its own romanization right under it, word by word with it where it has words (kind 4:
                 // small, tucked away and out with it); the line's romanization under the line never had them
-                if (romMode == "below" && nonLatin(b.text) && (b.rom != null || bwds?.any { it.rom != null } == true)) {
+                if (romMode == "below" && nonLatin(b.text) && (backgroundLineReading(b) != null || backgroundWordReading(b))) {
                     val rRow = Row(4, .4f, 1.25f, .05f, 700, romanized = true)
-                    if (sync && bwds != null && bwds.isNotEmpty() && bwds.any { it.rom != null }) {
+                    if (sync && !bwds.isNullOrEmpty() && backgroundWordReading(b)) {
                         val bts = bwds.mapIndexed { k, w -> TS(w.t, w.end ?: if (k + 1 < bwds.size) bwds[k + 1].t else w.t + 1) }
-                        rRow.pieces = bwds.mapIndexed { k, w -> val t = w.rom ?: w.text; Pc(t + if ((w.sp || w.romSp) && t.isNotBlank()) " " else "", bts[k]) }
+                        rRow.pieces = romanizedSyllableTexts(bwds, b.rom).mapIndexed { k, text -> Pc(text, bts[k]) }
                     } else {
                         rRow.text = b.rom
                         val lt = l.t
@@ -330,7 +330,7 @@ class LyricsRenderer {
             val rom = l.rom
             if (rom != null && romMode == "below") {
                 val lw = l.words
-                timed(2, rom, if (l.romSyl && lw != null) lw.map { (it.rom ?: it.text) to (it.sp || it.romSp) } else rom.split(SPACES).filter { it.isNotEmpty() }.let { p -> p.mapIndexed { k, x -> x to (k < p.size - 1) } })
+                timed(2, rom, if (l.romSyl && lw != null) romanizedSyllableTexts(lw, rom).map { it to false } else rom.split(SPACES).filter { it.isNotEmpty() }.let { p -> p.mapIndexed { k, x -> x to (k < p.size - 1) } })
             }
             l.tr?.let { timed(3, it, null) }
         }
@@ -393,7 +393,10 @@ class LyricsRenderer {
                 val spans = ps?.let { pp -> r.spans ?: wordSpans(pp.map { it.text }).also { r.spans = it } }
                 if (ps != null && spans != null) {
                     val p0 = paint(F * r.fs, r.weight)
-                    val widest = spans.maxOfOrNull { s -> var w = 0f; for (k in s) w += p0.measureText(if (k == s.last) ps[k].text.trimEnd() else ps[k].text); w } ?: 0f
+                    // Original Japanese syllables may carry no Latin word boundaries. A long
+                    // romanized run can wrap at those timing units rather than shrinking the whole line.
+                    val widest = if (r.romanized) ps.maxOfOrNull { p0.measureText(it.text.trimEnd()) } ?: 0f
+                        else spans.maxOfOrNull { s -> var w = 0f; for (k in s) w += p0.measureText(if (k == s.last) ps[k].text.trimEnd() else ps[k].text); w } ?: 0f
                     if (widest > maxW) r.fit = max(.4f, maxW / widest * .98f)
                 }
                 val fs = F * r.fs * r.fit; val lh = fs * r.lh
@@ -624,7 +627,11 @@ class LyricsRenderer {
 
     /* ---- where the lyrics sit (place / fitLine) ---- */
     /** With the line at the top: how far down it sits (of the area's height). */
-    private fun topAt() = if (pipScroll()) .06f else .1f
+    private fun topAt() = when {
+        pipScroll() -> .06f
+        !E.wide && lines.none { !it.words.isNullOrEmpty() } && H > 0f -> plainLyricsTopInset(H,dens)/H
+        else -> .1f
+    }
 
     private fun place(t: Double, pos: Double) {
         if (lv.isEmpty() || isStatic) return
@@ -876,7 +883,7 @@ class LyricsRenderer {
         }
         if (singer == null) return scroll
         val rowTop = if (singer.h > H * .8f) maxOf(0f, sungRow(singer, posNow) - F * .59f) else 0f
-        return previewScrollFloor(scroll, singer.top + rowTop, H * .1f)
+        return previewScrollFloor(scroll, singer.top + rowTop, H * topAt())
     }
 
     /* ---- scrolling through the lyrics by hand, as in Spicy Lyrics ---- */
@@ -1184,7 +1191,7 @@ class LyricsRenderer {
         val la = leaveA.value(t) * calmFade(t)
         val defaultPad = ceil(F * .7f).toInt()
         val icyMaterial = io.github.bozkow.vibevisualizer.engine.Winter.icyLyrics() && !S.low && !quiet()
-        val baseY = if (isStatic) (if (bleedTop > 0f) 12 * dens else H * .09f) - stScroll else protectActiveSinger(if (gliding) lyG.value(t) else lyY.value(t))
+        val baseY = if (isStatic) (if (!E.wide && !E.inPip) plainLyricsTopInset(H,dens) else if (bleedTop > 0f) 12 * dens else H * .09f) - stScroll else protectActiveSinger(if (gliding) lyG.value(t) else lyY.value(t))
         val st = isStatic
         drawnY = bleedTop.roundToInt() + baseY.roundToInt()
         // credits under the lyrics: right after the last line

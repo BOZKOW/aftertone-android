@@ -71,6 +71,7 @@ import io.github.bozkow.vibevisualizer.engine.CanvasVideo
 import io.github.bozkow.vibevisualizer.engine.E
 import io.github.bozkow.vibevisualizer.engine.Lyr
 import io.github.bozkow.vibevisualizer.engine.Visuals
+import io.github.bozkow.vibevisualizer.engine.AnimatedCover
 import io.github.bozkow.vibevisualizer.ui.theme.Bg
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -163,8 +164,9 @@ half4 main(float2 fc) {
 @Composable
 private fun LiquidBackground() {
     Visuals.bakeVer
-    val src = Visuals.kwSrc ?: return
-    val prev = Visuals.kwPrev ?: src
+    val motion = AnimatedCover.ready && !S.calm && !E.quiet && !E.ambient && Visuals.motionFrame != null
+    val src = (if (motion) Visuals.motionFrame else Visuals.kwSrc) ?: return
+    val prev = (if (motion) Visuals.motionFramePrev else Visuals.kwPrev) ?: src
     val shader = remember { RuntimeShader(LIQUID) }
     fun bs(b: Bitmap) = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }
     val imgS = remember(src) { bs(src) }
@@ -183,7 +185,7 @@ private fun LiquidBackground() {
             shader.setInputShader("img", imgS); shader.setInputShader("prev", prevS)
             shader.setFloatUniform("res", size.width, size.height)
             shader.setFloatUniform("t", Background.kwTime.toFloat() * 2.2f)
-            shader.setFloatUniform("mixv", Visuals.kwFade(now()))
+            shader.setFloatUniform("mixv", if (motion) Visuals.motionFrameFade(now()) else Visuals.kwFade(now()))
             shader.setFloatUniform("sat", Visuals.bgSat().toFloat())   // vivid (CoverColors), the same as the blurred Canvas
             shader.setFloatUniform("dim", (1f - Visuals.bgBri().toFloat()).coerceIn(0f, .85f))
             shader.setFloatUniform("pulse", Background.pulse.coerceIn(0f, 1f))
@@ -198,8 +200,9 @@ private val BGL = arrayOf(floatArrayOf(1f, 1f, .06f, .05f, 1.25f, 1f), floatArra
 @Composable
 private fun LayersBackground() {
     Visuals.bakeVer
-    val sp = Visuals.sprites.map { it?.asImageBitmap() }
-    val prev = Visuals.spritesPrev.map { it?.asImageBitmap() }
+    val motion = AnimatedCover.ready && !S.calm && !E.quiet && !E.ambient && Visuals.motionFrame != null
+    val sp = if (motion) List(3) { Visuals.motionFrameGraded?.asImageBitmap() } else Visuals.sprites.map { it?.asImageBitmap() }
+    val prev = if (motion) List(3) { Visuals.motionFrameGradedPrev?.asImageBitmap() } else Visuals.spritesPrev.map { it?.asImageBitmap() }
     Canvas(Modifier.fillMaxSize()) {
         E.bgTick.longValue
         val w = size.width; val h = size.height; val pulse = Background.pulse; val D = hypot(w, h) * (1 + pulse * .18f); val t = Background.bgT.toFloat(); val W2 = 6.2832f / 40
@@ -213,7 +216,7 @@ private fun LayersBackground() {
                 }
             }
         }
-        val fade = Visuals.fadeProgress(now())
+        val fade = if (motion) Visuals.motionFrameFade(now()) else Visuals.fadeProgress(now())
         layers(sp, 1f)
         if (fade < 1f && prev.any { it != null }) layers(prev, 1 - fade)
         if (pulse > .02f) drawRect(Color.White.copy(alpha = min(.12f, pulse * .1f)))

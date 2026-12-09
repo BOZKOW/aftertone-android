@@ -186,7 +186,7 @@ private fun pages(): List<Page> = listOf(
         Item.Ch("theme", "Theme", listOf("cover" to "Cover colors", "aurora" to "Aurora", "sunset" to "Sunset", "neon" to "Neon", "ice" to "Ice", "mono" to "Mono", "custom" to "Custom"), "Cover colors: from the Canvas while one plays."),
         Item.Custom("Custom colors") { CustomColors() },
         Item.Sub("Background"),
-        Item.Ch("bgStyle", "Background", listOf("dynamic" to "Dynamic (animated cover)", "artist" to "Artist image", "cover" to "Cover art", "color" to "Color", "none" to "None"), "Artist image needs Spotify; other songs use the cover art. Color: the cover’s, or one you pick (pure black for OLED screens)."),
+        Item.Ch("bgStyle", "Background", listOf("dynamic" to "Dynamic (animated cover)", "artist" to "Artist image", "cover" to "Cover art", "color" to "Color", "none" to "None"), "Dynamic blurs and warps the animated artwork when available, falling back to the still cover; it does not play it as Canvas. Artist image needs Spotify; other songs use the cover art. Color: the cover’s, or one you pick (pure black for OLED screens)."),
         Item.Custom("background color your own hex code pure black amoled oled", shown = { S.bgStyle == "color" }) { BgColor() },
         Item.Sl("bgblur", "Blur", 0, 100),
         Item.Sl("bri", "Brightness", 20, 140),
@@ -256,6 +256,7 @@ private fun pages(): List<Page> = listOf(
         Item.Sw("cvShrink", "Smaller cover while a Canvas plays", "The cover glides to a smaller size in the middle, so more of the Canvas shows around it."),
         Item.Txt("Portrait: sharp without lyrics, blurred with lyrics (Colours & background → Blur). Landscape keeps its sharp Canvas stage."),
         Item.Sw("cvCameraSoft", "Soften Canvas behind camera", "A soft blur behind a centred camera cutout in portrait, while Canvas is sharp."),
+        Item.Ch("cvPlayerBlur", "Portrait Canvas blur", listOf("off" to "Off", "cover" to "Cover and song header", "controls" to "Controls only", "both" to "Cover and controls"), "Live blur follows the cover/header and visualizer/control positions, with soft edges. Only with sharp Canvas in portrait; automatically skipped without Canvas or while the whole Canvas is blurred. Lyrics blur stays independent. Low performance mode disables it."),
         Item.Sl("cvLyrA", "Canvas behind the lyrics", 0, 80, 5, "How much of the video shows behind the lyrics, dimmed so they stay readable. 0: only its soft glow. Adapted from Spicy Lyrics Mobile 0.17.", fmt = pct),
         Item.Sub("Where it comes from"),
         Item.Sw("cvSpicy", "Spicy Lyrics’ Canvas service", "Look up Spotify Canvas videos through Spicy Lyrics’ Canvas service. Only the Spotify track ID is sent. Unofficial and experimental: availability may change."),
@@ -618,7 +619,7 @@ private fun needs(k: String): String? = when (k) {
     "aHideSec" -> if (S.str("uiHide") == "never") "Only when the controls hide (above)" else null
     "aAmbientSec", "aAmbClock", "aAmbBattery", "aAmbCover", "aAmbSong", "aAmbLyrics", "aAmbBars", "aAmbBg", "aAmbBright", "aAmbShift" ->
         if (!S.b("aAmbient")) "Turn on Always-on display first" else null
-    "cvNoArt", "cvSpicy" -> if (!S.canvasOn) "Turn on Canvas first" else null
+    "cvNoArt", "cvSpicy", "cvPlayerBlur" -> if (!S.canvasOn) "Turn on Canvas first" else if (k == "cvPlayerBlur" && S.low) "Off in Low performance mode" else null
     "cvShrink" -> if (!S.canvasOn) "Turn on Canvas first" else if (S.b("cvNoArt")) "Not while the cover is hidden" else null
     "glow", "blur" -> if (S.low) "Off in Low performance mode" else null
     "bgspeed" -> if (S.str("bgStyle") != "dynamic") "Only with the Dynamic background" else if (S.low) "Still in Low performance mode" else null
@@ -649,7 +650,7 @@ private fun needs(k: String): String? = when (k) {
     "xDance" -> if (S.low) "Off in Low performance mode" else if (E.reduceMotion()) "Off with reduced motion" else null
     "xLiquid" -> if (android.os.Build.VERSION.SDK_INT < 33) "Needs Android 13 or newer" else if (S.low) "Off in Low performance mode" else if (S.calm) "Off with Motion sickness" else null
     "aPipSize", "aPipTop" -> if (!S.b("aPip")) "Turn on picture-in-picture first" else null
-    "cvCameraSoft" -> if (!S.canvasOn) "Turn on Canvas first" else if (S.low) "Off in Low performance mode" else null
+    "cvCameraSoft" -> if (!S.canvasOn) "Turn on Canvas first" else if (S.low) "Off in Low performance mode" else if (S.str("cvPlayerBlur") in setOf("cover", "both")) "Included in the cover/header blur; choose Controls only or Off to change this separately" else null
     "cvLyrA" -> if (!S.canvasOn) "Turn on Canvas first" else null
     "spRevive" -> if (!S.b("aSession")) "Needs Exact timing and controls from the Spotify app" else null
     else -> null

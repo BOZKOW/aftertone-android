@@ -161,7 +161,7 @@ object Audio {
                 var s = 0f; val e0 = edges[i]; val e1 = max(edges[i + 1], e0 + 1)
                 for (k in e0 until e1) s += data[k]
                 val r = (s / (e1 - e0) / 255f).toDouble().pow(1.5).toFloat() * (1 + (i.toDouble() / N).pow(1.4).toFloat() * 2.2f)   // treble lifted, it's much quieter
-                raw[i] = r; if (r > mx) mx = r
+                raw[i] = r * bands.sensitivityWeightAt(i); if (raw[i] > mx) mx = raw[i]
             }
             silentFor = if (mx < .004f) silentFor + dt else 0.0   // a source that's connected but silent
             // Learn each range independently, but overlap their gains instead of splicing three shelves together.

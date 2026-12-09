@@ -155,12 +155,41 @@ object Visuals {
     private var motionBars: List<IntArray>? = null
     internal fun setMotionColors(frame: VideoPalette?) {
         val c = frame?.colors
+        if (frame == null) clearMotionFrame()
         val lightChanged = kotlin.math.abs((motionLuma ?: -1.0) - (frame?.luminance ?: -1.0)) > .035
         motionLuma = frame?.luminance
         if (c == null && motionBars == null) return
         if (!lightChanged && c != null && motionBars?.let { near(it, c) } == true) return
         motionBars = c; palDirty = true; palMsNext = 300.0
         tintFrom()
+    }
+
+    var motionFrame by mutableStateOf<Bitmap?>(null); private set
+    var motionFramePrev: Bitmap? = null; private set
+    var motionFrameGraded: Bitmap? = null; private set
+    var motionFrameGradedPrev: Bitmap? = null; private set
+    private var motionFrameAt = 0.0
+    fun motionFrameFade(t: Double) = ((t-motionFrameAt)/200.0).coerceIn(0.0,1.0).toFloat()
+    fun clearMotionFrame() { motionFrame = null; motionFramePrev = null; motionFrameGraded = null; motionFrameGradedPrev = null }
+    /** The palette sampler already copied this 48x85 frame asynchronously. No additional readback or decoder.
+     * Prepare the same 128px ambient input as the still-cover background, never change the sharp artwork. */
+    internal suspend fun setMotionFrame(frame: Bitmap) {
+        if (S.bgStyle != "dynamic" || S.low || S.calm || CanvasVideo.cvlive || E.quiet || E.ambient) return
+        val token = E.coverTok; val blur = S.bgblur; val sat = bgSat(); val bri = bgBri()
+        val made = withContext(Dispatchers.Default) {
+            val raw = Bitmap.createScaledBitmap(frame,128,128,true)
+            blurBitmap(raw,2+blur/60.0*6,1.0,1.0)
+            val graded = if (android.os.Build.VERSION.SDK_INT < 33) raw.copy(Bitmap.Config.ARGB_8888,true).also { blurBitmap(it,0.0,sat,bri) } else null
+            raw.prepareToDraw(); graded?.prepareToDraw()
+            raw to graded
+        }
+        if (token != E.coverTok || S.bgStyle != "dynamic" || S.low || !AnimatedCover.ready) return
+        motionFramePrev = motionFrame ?: kwSrc
+        motionFrameGradedPrev = motionFrameGraded
+        motionFrameAt = now()
+        motionFrameGraded = made.second
+        motionFrame = made.first
+        E.bgTick.longValue++
     }
 
     var quietVer = -1; private set   // a cover that changes without its animation (the same picture, sharper)

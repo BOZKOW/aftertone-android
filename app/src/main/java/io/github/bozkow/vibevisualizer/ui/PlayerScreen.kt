@@ -251,7 +251,7 @@ private fun NowPlaying(noLyricsNote: Boolean = false) {
         TitleRow(big = true, center = true, like = true)
         Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp).ambientOut(), contentAlignment = Alignment.Center) {
             // Keep the frame square for both still and animated artwork, including lyric breaks.
-            if (!(CanvasVideo.cvmode && S.b("cvNoArt"))) CoverArt(Modifier.aspectRatio(1f, matchHeightConstraintsFirst = true).canvasShrink(), corner = 22.dp)
+            if (!(CanvasVideo.cvmode && S.b("cvNoArt"))) CoverArt(Modifier.aspectRatio(1f, matchHeightConstraintsFirst = true).canvasShrink().canvasBlurRegion(header = true), corner = 22.dp)
         }
         if (S.view == "both") ExtraBars(Modifier.fillMaxWidth().height(visualizerHeight()).padding(bottom = 6.dp))   // (48 dp tall until 0.46.1; edge to edge in 0.46.2 only, the owner preferred it inside the margins)
         SongInfo(big = true, note = noLyricsNote && S.lyrics, name = false)
@@ -283,6 +283,8 @@ private fun LyricsWithLyrics() {
     val hidden = E.uiHidden || browsing
     val hiddenGap by androidx.compose.animation.core.animateDpAsState(if (hidden) 16.dp else 0.dp,
         if (Pop.calm) tween(0) else tween(300), label = "controlsGap")
+    var controlsHeightPx by remember { mutableStateOf(0) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
     val withCover = S.b("aLyrCover")
     val liftHeader = withCover && !S.low
     val headerPicture = rememberGraphicsLayer()
@@ -307,25 +309,33 @@ private fun LyricsWithLyrics() {
             TopBar(Modifier.padding(horizontal = 24.dp), floatNotice = true, line = false, upNext = false, report = false, notices = false)
             // (the song at the top is where the top's shade and the Canvas's blur reach down to, as the top line was and the
             // controls are: the owner's ask)
-            Box(Modifier.reportTop().onGloballyPositioned { headerAt = it.positionInRoot() }
+            Box(Modifier.reportTop().canvasBlurRegion(header = true).onGloballyPositioned { headerAt = it.positionInRoot() }
                 .then(if (liftHeader) Modifier.drawWithContent { headerPicture.record { this@drawWithContent.drawContent() } } else Modifier)
                 .padding(start = 24.dp, end = 24.dp, bottom = 8.dp), contentAlignment = Alignment.TopCenter) {
                 TitleRow(big = false, bleed = true, cover = withCover, header = true, coverSlot = { slot = it }, textSlot = { nameAt = it }, coverTravel = if (withCover) rk else 0f)
             }
             var areaH by remember { mutableFloatStateOf(0f) }
-            Box(Modifier.weight(1f).fillMaxWidth().zIndex(-1f).onSizeChanged { areaH = it.height.toFloat() }.onGloballyPositioned { area = it.boundsInRoot() }) {   // (under all the rest: the lyrics run behind it)
-                LyricsPane(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - rk).coerceIn(0f, 1f) }, areaHeightPx = areaH, padStart = 24f, padEnd = 24f, problems = false, behind = true)
+            val barsHeight by androidx.compose.animation.core.animateDpAsState(if (hidden) visualizerHeight() + 20.dp else visualizerHeight(),
+                if (Pop.calm) tween(0) else tween(300), label = "controlsBars")
+            // Controls may cover the lower lyrics, but appearing must not reflow the lyric clock's viewport.
+            val stableAreaH = areaH + controlsHeightPx + with(density) {
+                hiddenGap.toPx() + if (S.view == "both") (barsHeight - visualizerHeight()).toPx() else 0f
+            }
+            Box(Modifier.weight(1f).fillMaxWidth().zIndex(-1f).onSizeChanged { areaH = it.height.toFloat() }.onGloballyPositioned {
+                // Artwork keeps the real available space and shrinks for controls; only lyric placement is fixed.
+                area = it.boundsInRoot()
+            }) {   // (under all the rest: the lyrics run behind it)
+                LyricsPane(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - rk).coerceIn(0f, 1f) }, areaHeightPx = stableAreaH, stablePlacementHeight = true, padStart = 24f, padEnd = 24f, problems = false, behind = true)
                 if (!withCover && rk > .01f) Box(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp).ambientOut()
                     .graphicsLayer { alpha = rk.coerceIn(0f, 1f); val s = .9f + .1f * rk; scaleX = s; scaleY = s }, contentAlignment = Alignment.Center) {
                     CoverArt(Modifier.aspectRatio(1f, matchHeightConstraintsFirst = true).canvasShrink(), corner = 22.dp)
                 }
             }
             // (lined up with the seek bar and the lyrics, 24 dp in: they reached 12 dp further out on both sides, the owner's pick)
-            val barsHeight by androidx.compose.animation.core.animateDpAsState(if (hidden) visualizerHeight() + 20.dp else visualizerHeight(),
-                if (Pop.calm) tween(0) else tween(300), label = "controlsBars")
+
             if (S.view == "both") ExtraBars(Modifier.fillMaxWidth().height(barsHeight).padding(horizontal = 24.dp))
             Column(Modifier.padding(horizontal = 24.dp)) { SongInfo(big = false, lyrics = true, name = false, restCover = rest) }
-            AnimatedVisibility(!hidden, enter = expandVertically(expandFrom = Alignment.Top, clip = false) + fadeIn(), exit = shrinkVertically(shrinkTowards = Alignment.Top, clip = false) + slideOutVertically(tween(if (Pop.calm) 0 else 300)) { it * 2 } + fadeOut()) {
+            AnimatedVisibility(!hidden, modifier = Modifier.onSizeChanged { controlsHeightPx = it.height }, enter = expandVertically(expandFrom = Alignment.Top, clip = false) + fadeIn(), exit = shrinkVertically(shrinkTowards = Alignment.Top, clip = false) + slideOutVertically(tween(if (Pop.calm) 0 else 300)) { it * 2 } + fadeOut()) {
                 // (higher above the gesture bar: the owner found them too low)
                 Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp)) { Transport(big = false, mid = true); BottomBar(big = false, mid = true, lyricsToggles = true) }
             }
@@ -360,6 +370,12 @@ private fun MovingCover(slot: androidx.compose.ui.geometry.Rect, area: androidx.
     val surface = (area.width - 2 * padH).coerceAtLeast(slot.width).coerceAtLeast(1f)
     val pose = coverTravelPose(slot.left, slot.top, slot.width,
         area.center.x - bigSide / 2, (top + bottom) / 2 - bigSide / 2, bigSide, surface, k)
+    val blurOwner = remember { Any() }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { PortraitCanvasBounds.header.remove(blurOwner) } }
+    androidx.compose.runtime.SideEffect {
+        val side = surface * pose.scale
+        PortraitCanvasBounds.header[blurOwner] = androidx.compose.ui.geometry.Rect(pose.x,pose.y,pose.x+side,pose.y+side)
+    }
     val scale = pose.scale.coerceAtLeast(.001f)
     val corner = (pose.corner / scale).dp
     val shape = RoundedCornerShape(corner)
@@ -742,8 +758,8 @@ private fun TopLine(top: String, topIcon: ImageVector?, dev: String, devIcon: Im
 @Composable
 private fun TopText(text: String, size: androidx.compose.ui.unit.TextUnit, weight: FontWeight, color: Color, spacing: androidx.compose.ui.unit.TextUnit = 0.sp,
                     icon: ImageVector? = null, align: Alignment = Alignment.Center, bleedL: Dp = 0.dp, bleedR: Dp = 0.dp) {
-    var boxW by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    var rowW by remember(text) { androidx.compose.runtime.mutableIntStateOf(0) }
+    var boxW by remember { androidx.compose.runtime.mutableStateOf(0) }
+    var rowW by remember(text) { androidx.compose.runtime.mutableStateOf(0) }
     val over = boxW > 0 && rowW > boxW
     Box(Modifier.fillMaxWidth().onSizeChanged { boxW = it.width }, contentAlignment = align) {
         if (!S.b("aMarquee") || S.low || S.calm) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -781,11 +797,11 @@ internal fun PlayerNoticeContent(home: Boolean, row: Boolean = false, upNext: Bo
     // ([upNext] false: the upright Lyrics screen, where Up next has its line in the song at the top instead)
     val all = E.notices(home).let { l -> if (upNext) l else l.filter { it.id != "upnext" } }
     val ids = all.map { it.id }
-    var turn by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var turn by remember { androidx.compose.runtime.mutableStateOf(0) }
     // on and on while there's more than one (a change in the list doesn't start them over)…
     val many = all.size > 1
     var byHand by remember { mutableStateOf(false) }   // swiped: no more turns by themselves, until a new one comes
-    var dir by remember { androidx.compose.runtime.mutableIntStateOf(0) }   // which way the last swipe went (1: on to the next)
+    var dir by remember { androidx.compose.runtime.mutableStateOf(0) }   // which way the last swipe went (1: on to the next)
     // (each turn 4.5 s, or as long as its words need to slide to their end and be read there)
     val nowAll by androidx.compose.runtime.rememberUpdatedState(all)
     LaunchedEffect(many, byHand) {
@@ -920,8 +936,8 @@ fun NoticeLines(p: E.Prob, row: Boolean = false, live: Boolean = false) {
 /** One line of a notice: too long for the pill, it scrolls across it, out into the pill's padding and fading there. */
 @Composable
 private fun NoticeText(text: androidx.compose.ui.text.AnnotatedString, size: androidx.compose.ui.unit.TextUnit, weight: FontWeight? = null, color: Color = Color.Unspecified, live: Boolean = false) {
-    var maxW by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    var textW by remember(text) { androidx.compose.runtime.mutableIntStateOf(0) }
+    var maxW by remember { androidx.compose.runtime.mutableStateOf(0) }
+    var textW by remember(text) { androidx.compose.runtime.mutableStateOf(0) }
     val over = maxW > 0 && textW > maxW
     // ([live]: in Settings' header, on top: it slides there too; the player's rest under Settings)
     val iter = if (live || E.settingsPage == null) Int.MAX_VALUE else 0
@@ -944,7 +960,7 @@ private fun ExtraBars(modifier: Modifier) {
     AnimatedVisibility(!Audio.away && !Lyr.view.lyFree, enter = fadeIn() + expandVertically(clip = false) + slideInVertically { it }, exit = fadeOut() + shrinkVertically(clip = false) + slideOutVertically(tween(if (Pop.calm) 0 else 300)) { it * 5 }) {
         val owner = remember { Any() }
         androidx.compose.runtime.DisposableEffect(boundary) { onDispose { boundary?.bars?.remove(owner) } }
-        BarsView(modifier.onGloballyPositioned {
+        BarsView(modifier.canvasBlurRegion(header = false).onGloballyPositioned {
             boundary?.bars?.set(owner, visualizerMaximumTop(it.positionInWindow().y, it.size.height.toFloat()))
         })
     }
@@ -968,7 +984,7 @@ private fun AwayNote(modifier: Modifier) {
  *  controls slide away. */
 @Composable
 private fun SongInfo(big: Boolean, note: Boolean = false, toggles: Boolean = false, lyrics: Boolean = false, name: Boolean = true, restCover: Boolean = false, seek: Boolean = true) {
-    Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().canvasBlurRegion(header = false)) {
         if (name) TitleRow(big = big, toggles = toggles, bleed = true, cover = lyrics && S.b("aLyrCover") && !restCover)
         else if (toggles && (Lyr.needTr || Lyr.needRom)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             if (Lyr.needTr) SmallToggle(VIcons.translate, "Translate lyrics", S.tr) { toggleTr() }
@@ -1040,7 +1056,7 @@ private fun TitleRow(big: Boolean, center: Boolean = false, toggles: Boolean = f
     // Keep the cover's measured slot fixed: a draw-only translation on this Row wasn't reflected reliably in its
     // onGloballyPositioned callback, so the separately travelling cover could jump during a song change.
     val songText = Modifier.graphicsLayer { alpha = a.value; translationY = (1 - a.value) * 10f * density }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = if (header) Alignment.Top else Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().then(if (center) Modifier.canvasBlurRegion(header = true) else Modifier), verticalAlignment = if (header) Alignment.Top else Alignment.CenterVertically) {
         if (ck > .01f) {
             // [header]: the Lyrics screen's song at the top, its big cover drawn by MovingCover at the place kept here
             if (header && coverSlot != null) Box(Modifier.size(headerCoverSize() * ck).onGloballyPositioned { coverSlot(it.boundsInRoot()) })
@@ -1135,8 +1151,8 @@ private fun Modifier.coverControlSlot(progress: Float): Modifier = this.layout {
 private fun Scrolling(text: String, size: androidx.compose.ui.unit.TextUnit, weight: FontWeight, color: Color, spacing: androidx.compose.ui.unit.TextUnit = 0.sp,
                       bleedL: Dp = 0.dp, bleedR: Dp = 0.dp, centerProgress: Float? = null) {
     val placement = if (centerProgress != null) Modifier.centerDuringCoverTravel(centerProgress) else Modifier
-    var boxW by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    var textW by remember(text) { androidx.compose.runtime.mutableIntStateOf(0) }
+    var boxW by remember { androidx.compose.runtime.mutableStateOf(0) }
+    var textW by remember(text) { androidx.compose.runtime.mutableStateOf(0) }
     val over = boxW > 0 && textW > boxW
     if (!S.b("aMarquee") || S.low || S.calm) {   // Settings → Player screen → Scroll long names, off (or Low performance mode, or Motion sickness): it ends in "…"
         Text(text, modifier = placement, style = TextStyle(shadow = textShadow), fontSize = size, fontWeight = weight, letterSpacing = spacing, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1633,8 +1649,7 @@ private fun CanvasBackdrop(wide: Boolean, centred: Boolean, stage: LandscapeStag
     // side by side without lyrics, the video glides to the middle and fades out on both sides (moved, not laid out
     // again: the video's crop is set for its size)
     val c by animateFloatAsState(if (centred) 1f else 0f, if (S.low || E.reduceMotion()) tween(0) else tween(700, easing = FastOutSlowInEasing), label = "cvcentre")
-    // The Canvas is automatically soft only when lyrics exist. Controls keep their own material;
-    // there is no separate control-region blur or competing stored Canvas blur mode.
+    // Full-scene lyric blur replaces the regional Canvas passes while it is active.
     val dark = true
     val d = androidx.compose.ui.platform.LocalDensity.current
     val topPx = TopArea.bottom; val rampPx = with(d) { 28.dp.toPx() }
@@ -1701,7 +1716,9 @@ private fun CanvasBackdrop(wide: Boolean, centred: Boolean, stage: LandscapeStag
                 if (vid.size != vidSize) vidSize = vid.size
             }) { CanvasVideoView() }
     }
-    if (cameraFadeEnd > 0f && !E.quiet) {
+    if (!wide && CanvasVideo.cvmode && !alreadyBlurred && fullBlurMix <= .001f && !S.low && !E.quiet) PortraitCanvasRegions(vid, vidSize, a)
+    val headerBlurred = S.str("cvPlayerBlur") in setOf("cover", "both") && PortraitCanvasBounds.header.isNotEmpty()
+    if (cameraFadeEnd > 0f && CanvasVideo.cvmode && !E.quiet && !headerBlurred) {
         // A tiny, ungraded video crop: softness must not inherit the backdrop's dark grade.
         val soft = rememberGraphicsLayer()
         val cameraRadius = with(d) { 10.dp.toPx() }
@@ -1709,7 +1726,7 @@ private fun CanvasBackdrop(wide: Boolean, centred: Boolean, stage: LandscapeStag
             android.graphics.RenderEffect.createBlurEffect(cameraRadius * 128f / vidSize.width.coerceAtLeast(1),
                 cameraRadius * 128f / vidSize.width.coerceAtLeast(1), android.graphics.Shader.TileMode.CLAMP).asComposeRenderEffect()
         }
-        Canvas(Modifier.fillMaxWidth().height(with(d) { cameraFadeEnd.toDp() })
+        Canvas(Modifier.fillMaxWidth().height(with(d) { cameraFadeEnd.toDp() }).alpha(a)
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
             if (E.playingState) E.drawTick.longValue // The recorded video changing does not invalidate this sibling by itself.
             if (vidSize.width > 0 && vidSize.height > 0) {

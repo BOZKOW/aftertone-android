@@ -41,6 +41,14 @@ internal object AppRegressionProbe {
                 HostedConfig::class.java.getDeclaredMethod("accept",String::class.java,Boolean::class.javaPrimitiveType)
                     .apply { isAccessible=true }.invoke(HostedConfig,json.toString(),false)
             }
+            "motionBackground" -> {
+                val src = io.github.bozkow.vibevisualizer.engine.Visuals.motionFrame
+                android.util.Log.i("VV-motion-bg", "source=${src != null} size=${src?.width}x${src?.height} ready=${io.github.bozkow.vibevisualizer.engine.AnimatedCover.ready}")
+            }
+            "lyricPlacement" -> {
+                val view = io.github.bozkow.vibevisualizer.engine.Lyr.view
+                android.util.Log.i("VV-placement", "height=${view.H} scroll=${view.drawnY} hidden=${io.github.bozkow.vibevisualizer.engine.E.uiHidden}")
+            }
             "cutout" -> {
                 val view=io.github.bozkow.vibevisualizer.engine.E.activity?.window?.decorView
                 val metrics = view?.context?.getSystemService(android.view.WindowManager::class.java)?.currentWindowMetrics

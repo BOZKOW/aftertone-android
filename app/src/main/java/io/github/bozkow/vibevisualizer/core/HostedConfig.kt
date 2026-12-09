@@ -69,6 +69,7 @@ object HostedConfig {
             while (true) {
                 // Expiry is local and must never wait for request pacing, DNS or the server.
                 update()
+                if (S.lyrics && io.github.bozkow.vibevisualizer.engine.E.visible && Net.online.value) HostedBackend.keepAlive()
                 if (fetching?.isActive != true) fetching = launch { refresh() }
                 kotlinx.coroutines.withTimeoutOrNull(window?.nextCheckDelay(System.currentTimeMillis()) ?: 60_000L) {
                     configChanged.receive() // A changed schedule re-arms its deadline immediately.

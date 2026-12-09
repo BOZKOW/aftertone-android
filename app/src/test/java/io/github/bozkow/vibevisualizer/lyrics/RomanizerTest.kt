@@ -4,6 +4,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** Romanization as Spicy Lyrics 6.5.0 does it: Japanese a whole line at a time, Korean by sound, Ukrainian's own
@@ -109,5 +110,13 @@ class RomanizerTest {
         assertEquals("KIMI", ws[0].rom)
         assertFalse(ws[0].romSp)   // the lyrics' own gaps stay when some of it came romanized
         assertTrue(ws[0].toJson().has("r"))
+    }
+    @Test fun backingVocalsRomanizeWithAnUntranslatedLead() {
+        val bg = Bg("Привет мир",null,listOf(Word(0.0,1.0,"Привет",true),Word(1.0,2.0,"мир",false)))
+        val line = Line(0.0,2.0,"Hello world",bg=listOf(bg))
+        runBlocking { Romanizer.romanizeLyrics(listOf(line)) }
+        assertNull(line.sylRom)
+        assertEquals("Privet mir",bg.rom)
+        assertTrue(backgroundWordReading(bg))
     }
 }
