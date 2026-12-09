@@ -28,7 +28,7 @@ The Aftertone font preset uses Outfit for both the interface and lyrics. System 
 
 ## Optional lyrics
 
-Lyrics are **off by default on new installations**. Enable them to add line- or word-synchronized lyrics, duets and background vocals, romanization and translation. Bloom and Focus offer different ways to follow the words.
+Lyrics are **off by default on new installations**. Enable them to add line- or word-synchronized lyrics, duets and background vocals, romanization and translation. Focus, Bloom and Spring offer different ways to follow the words.
 
 Use supported online providers or import your own `.lrc` and `.ttml` files. Provider priority, lyric timing and translation options are configurable. Source and contributor credits appear with the lyrics. Online content depends on provider availability and access.
 
@@ -48,6 +48,12 @@ For an existing installation, use **Settings → Help & about → Update now**. 
 Notification access is used to discover Android media sessions for track information, timing and controls. Aftertone does not use notification contents. Android may also require microphone permission for audio analysis; choosing the microphone source lets the visualizer react to sound around you. Audio analysis happens on the device, and audio is not uploaded.
 
 Online artwork, video and lyric lookups send the metadata needed to find the content to the relevant services. Hosted providers use **https://vibe.bozkow.cz**; their secret keys stay on the server. Service status is available at [status.bozkow.cz](https://status.bozkow.cz). Local lyric files are not uploaded for lookup.
+
+Browser verification uses Aftertone’s own Cloudflare Turnstile enrollment, not the Spicy client SDK. The service and Cloudflare receive IP addresses and browser/connection information during verification. Artwork and video requests also contact their providers and CDNs directly.
+
+Optional translation sends lyric text to the selected provider. DeepL and AI translation can receive full-song context; missing romanization can use Google even with translation turned off. Spicy approval and permission for external processing, source merging and Canvas integrations remain unresolved. Working access does not establish approval.
+
+Spicy-derived cached content requires verified original-fetch information and expires within seven or at most thirty days, including derivatives. Reusing or saving it does not renew its age. Downloaded lyrics and timings have no export feature and are excluded from Android backup. See **Settings → Help & about → Privacy & online services** for the full in-app notice and background cleanup/widget limitations.
 
 Aftertone does not require an account for local playback, visualization or Android media-session following. Provider access and optional Spotify Web API features have their own requirements.
 

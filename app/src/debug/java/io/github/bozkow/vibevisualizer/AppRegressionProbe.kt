@@ -43,7 +43,8 @@ internal object AppRegressionProbe {
             }
             "cutout" -> {
                 val view=io.github.bozkow.vibevisualizer.engine.E.activity?.window?.decorView
-                android.util.Log.i("VV-cutout","size=${view?.width}x${view?.height} bounds=${view?.rootWindowInsets?.displayCutout?.boundingRects}")
+                val metrics = view?.context?.getSystemService(android.view.WindowManager::class.java)?.currentWindowMetrics
+                android.util.Log.i("VV-cutout","size=${view?.width}x${view?.height} native=${view?.rootWindowInsets?.displayCutout?.boundingRects} metrics=${metrics?.windowInsets?.displayCutout?.boundingRects}")
             }
         }
     }

@@ -307,12 +307,13 @@ object E {
         dj = false
         val tok = newTok()
         CanvasVideo.clear(false); Audio.dropBars()
-        title = nt; artist = na; year = ""; album = MediaApps.album; status = ""; trackVer++
+        title = nt; artist = na; year = MediaApps.year; album = MediaApps.album; status = ""; trackVer++
         // the player's Spotify song ID, when it gives one: the Canvas and the lyrics sources that need it (0.57.0, all local)
         val sid = MediaApps.spotifyId
         mediaId = sid
-        val meta = SongMeta(id = sid, uri = if (sid.isNotEmpty()) "spotify:track:$sid" else "", title = nt, artist = na, album = MediaApps.album, duration = MediaApps.durMs / 1000.0)
+        val meta = SongMeta(id = sid, uri = if (sid.isNotEmpty()) "spotify:track:$sid" else "", title = nt, artist = na, album = MediaApps.album, duration = MediaApps.durMs / 1000.0, year = year)
         mediaMeta = meta
+        resolveReleaseYear(meta, tok)
         Lyr.load(meta, tok)
         if (sid.isNotEmpty()) CanvasVideo.lookup(meta, tok)
         Preload.songStarted()
@@ -347,6 +348,7 @@ object E {
     fun onMediaMeta() {
         mediaVer.intValue++
         if (src != "media") return
+        if (MediaApps.year.isNotBlank()) year = MediaApps.year
         MediaApps.album.takeIf { it.isNotBlank() }?.let { album = it }
         mediaMeta = mediaMeta?.let { m -> m.copy(album = MediaApps.album.ifBlank { m.album },
             duration = if (MediaApps.durMs > 0) MediaApps.durMs / 1000.0 else m.duration) }
@@ -358,6 +360,7 @@ object E {
                 val exact = old.copy(id = sid, uri = "spotify:track:$sid", album = MediaApps.album.ifBlank { old.album },
                     duration = if (MediaApps.durMs > 0) MediaApps.durMs / 1000.0 else old.duration)
                 mediaMeta = exact
+                resolveReleaseYear(exact, coverTok)
                 Lyr.load(exact, coverTok); CanvasVideo.lookup(exact, coverTok)
             }
         }
@@ -383,6 +386,21 @@ object E {
         }
     }
     fun sharpenCoverForBreak() { upgradeMediaArtwork(coverTok, important = true) }
+
+    private var releaseYearJob: kotlinx.coroutines.Job? = null
+    private fun resolveReleaseYear(song: SongMeta, tok: Int) {
+        releaseYearJob?.cancel()
+        if (year.isNotBlank() || !S.b("aYear") || !S.b("online")) return
+        releaseYearJob = Vibe.scope.launch {
+            try {
+                delay(1800) // Do not compete with artwork/Canvas/lyrics on a track change or while skipping.
+                if (tok != coverTok || year.isNotBlank()) return@launch
+                val found = ReleaseYear.find(song) ?: return@launch
+                if (tok == coverTok && year.isBlank()) year = found
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { } // Missing optional metadata cannot block playback or artwork.
+        }
+    }
 
     private var artworkUpgradeJob: kotlinx.coroutines.Job? = null
     private var artworkUpgradeKey = ""
@@ -509,7 +527,8 @@ object E {
         if (dj) { title = t; artist = a; album = SpotifyApp.album; trackVer++; appShown = t; appArt = art != null && setCoverBitmap(art, "From the Spotify app", coverTok); return }
         val tok = newTok()
         Audio.dropBars(); CanvasVideo.clear(true); Lyr.loading()
-        title = t; artist = a; year = ""; album = SpotifyApp.album; status = "Spotify"; trackVer++
+        title = t; artist = a; year = SpotifyApp.year; album = SpotifyApp.album; status = "Spotify"; trackVer++
+        resolveReleaseYear(SongMeta(id = SpotifyApp.spotifyId, title = t, artist = a, album = album, duration = SpotifyApp.durMs / 1000.0), tok)
         appShown = t; earlyId = ""
         appArt = art != null && setCoverBitmap(art, "From the Spotify app", tok)   // (none yet: the last one stays until the Web API's)
         // the song found ahead in your queue: its lyrics and Canvas start now, before Spotify's Web API names it
@@ -547,6 +566,7 @@ object E {
      *  the picture is the DJ's own, which the Web API never gives (the owner: "the DJ keeps the last cover"). */
     fun onAppMeta() {
         if (src != "spotify") return
+        if (SpotifyApp.year.isNotBlank()) year = SpotifyApp.year
         if (dj) { djCover(); return }
         // Metadata artwork often arrives after the song name, or after a failed network lookup. Fill only this
         // song's missing artwork; don't restart an already loaded cover's transition on repeated Spotify metadata.

@@ -22,8 +22,11 @@ internal fun rememberCameraCutout(): Rect? {
     var cutout by remember(view) { mutableStateOf<Rect?>(null) }
     DisposableEffect(view) {
         val listener = ViewTreeObserver.OnGlobalLayoutListener {
-            cutout = view.rootWindowInsets?.displayCutout?.boundingRects?.firstOrNull {
-                centredTopCamera(it.left,it.top,it.right,it.bottom,view.width,view.height)
+            val metrics = view.context.getSystemService(android.view.WindowManager::class.java).currentWindowMetrics
+            val bounds = metrics.bounds
+            val physical = metrics.windowInsets.displayCutout ?: view.rootWindowInsets?.displayCutout
+            cutout = physical?.boundingRects?.firstOrNull {
+                centredTopCamera(it.left,it.top,it.right,it.bottom,bounds.width(),bounds.height())
             }?.let(::Rect)
         }
         view.viewTreeObserver.addOnGlobalLayoutListener(listener)

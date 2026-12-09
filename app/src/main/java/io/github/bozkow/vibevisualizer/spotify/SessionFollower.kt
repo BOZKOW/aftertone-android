@@ -45,7 +45,7 @@ open class SessionFollower(private val accept: (String) -> Boolean) {
 
     val connected = mutableStateOf(false)   // notification access given and such an app has a session
     var pkg = ""; private set               // the app followed
-    var title = ""; var artist = ""; var album = ""; var durMs = 0L
+    var title = ""; var artist = ""; var album = ""; var year = ""; var durMs = 0L
         private set
     protected var art: android.graphics.Bitmap? = null   // the cover the app shows for its song
     private var state: PlaybackState? = null
@@ -246,6 +246,9 @@ open class SessionFollower(private val accept: (String) -> Boolean) {
         title = t
         artist = a
         album = m?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: ""
+        year = io.github.bozkow.vibevisualizer.engine.tagYear(
+            m?.getLong(MediaMetadata.METADATA_KEY_YEAR)?.takeIf { it > 0 }?.toString(),
+            m?.getString(MediaMetadata.METADATA_KEY_DATE)).orEmpty()
         durMs = m?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0
         art = m?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: m?.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: m?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON) ?: m?.description?.iconBitmap
         artworkUris = listOfNotNull(m?.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI), m?.getString(MediaMetadata.METADATA_KEY_ART_URI), m?.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI), m?.description?.iconUri?.toString())

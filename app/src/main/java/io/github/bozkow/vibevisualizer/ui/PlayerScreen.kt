@@ -247,7 +247,7 @@ private fun NowPlaying(noLyricsNote: Boolean = false) {
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         // while music plays untouched, the controls slide away (as in Spicy Lyrics Mobile): the cover, the song and the
         // seek bar stay; a tap brings the rest back
-        TopBar(floatNotice = true)
+        TopBar(floatNotice = true, noticeGap = false)
         TitleRow(big = true, center = true, like = true)
         Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp).ambientOut(), contentAlignment = Alignment.Center) {
             // Keep the frame square for both still and animated artwork, including lyric breaks.
@@ -256,7 +256,7 @@ private fun NowPlaying(noLyricsNote: Boolean = false) {
         if (S.view == "both") ExtraBars(Modifier.fillMaxWidth().height(visualizerHeight()).padding(bottom = 6.dp))   // (48 dp tall until 0.46.1; edge to edge in 0.46.2 only, the owner preferred it inside the margins)
         SongInfo(big = true, note = noLyricsNote && S.lyrics, name = false)
         AnimatedVisibility(!hidden, enter = expandVertically(expandFrom = Alignment.Top, clip = false) + fadeIn(), exit = shrinkVertically(shrinkTowards = Alignment.Top, clip = false) + fadeOut()) {
-            Column { Transport(big = true); if (S.b("volshow")) VolumeRow(); BottomBar() }
+            Column { Transport(big = true); BottomBar() }
         }
         Spacer(Modifier.height(hiddenGap))
     }
@@ -309,7 +309,7 @@ private fun LyricsWithLyrics() {
             // controls are: the owner's ask)
             Box(Modifier.reportTop().onGloballyPositioned { headerAt = it.positionInRoot() }
                 .then(if (liftHeader) Modifier.drawWithContent { headerPicture.record { this@drawWithContent.drawContent() } } else Modifier)
-                .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
+                .padding(start = 24.dp, end = 24.dp, bottom = 8.dp), contentAlignment = Alignment.TopCenter) {
                 TitleRow(big = false, bleed = true, cover = withCover, header = true, coverSlot = { slot = it }, textSlot = { nameAt = it }, coverTravel = if (withCover) rk else 0f)
             }
             var areaH by remember { mutableFloatStateOf(0f) }
@@ -407,7 +407,6 @@ private fun Tablet() {
             SeekRow()
             Column(Modifier.ambientOut()) {
                 Transport(big = true)
-                if (S.b("volshow")) VolumeRow()
                 BottomBar()
             }
         }
@@ -1041,7 +1040,7 @@ private fun TitleRow(big: Boolean, center: Boolean = false, toggles: Boolean = f
     // Keep the cover's measured slot fixed: a draw-only translation on this Row wasn't reflected reliably in its
     // onGloballyPositioned callback, so the separately travelling cover could jump during a song change.
     val songText = Modifier.graphicsLayer { alpha = a.value; translationY = (1 - a.value) * 10f * density }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = if (header) Alignment.Top else Alignment.CenterVertically) {
         if (ck > .01f) {
             // [header]: the Lyrics screen's song at the top, its big cover drawn by MovingCover at the place kept here
             if (header && coverSlot != null) Box(Modifier.size(headerCoverSize() * ck).onGloballyPositioned { coverSlot(it.boundsInRoot()) })
@@ -1060,7 +1059,7 @@ private fun TitleRow(big: Boolean, center: Boolean = false, toggles: Boolean = f
                     // of it, the owner's screenshot)
                     val hl = if (ck > .01f) 16.dp * ck else bl
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { Scrolling(E.title, 24f.times(k).sp, FontWeight.Bold, Color.White, (-.3).sp, hl, if (toggles && (Lyr.needTr || Lyr.needRom)) 0.dp else br, centerProgress = coverTravel) }
+                        Box(Modifier.weight(1f)) { Scrolling(E.title, 27f.times(k).sp, FontWeight.Bold, Color.White, (-.3).sp, hl, if (toggles && (Lyr.needTr || Lyr.needRom)) 0.dp else br, centerProgress = if (cover) coverTravel else 1f) }
                         if (toggles) {
                             if (Lyr.needTr) SmallToggle(VIcons.translate, "Translate lyrics", S.tr) { toggleTr() }
                             if (Lyr.needRom) SmallToggle(null, "Romanize lyrics", S.romMode != "off", text = "あa") { toggleRom() }
@@ -1069,8 +1068,12 @@ private fun TitleRow(big: Boolean, center: Boolean = false, toggles: Boolean = f
                     val by = E.byLine()
                     val heart = (E.src == "spotify" || E.src == "media") && like && S.b("aLike")
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { if (by.isNotEmpty()) Scrolling(by, 16f.times(k).sp, FontWeight.SemiBold, dim, bleedL = hl, bleedR = if (heart) 0.dp else br, centerProgress = coverTravel) }
-                        if (heart) Box(Modifier.coverControlSlot(coverTravel)) {
+                        Box(Modifier.weight(1f)) { if (by.isNotEmpty()) Scrolling(by, 19f.times(k).sp, FontWeight.Medium, dim, bleedL = hl, bleedR = if (heart) 0.dp else br, centerProgress = if (cover) coverTravel else 1f) }
+                        if (heart) Box(Modifier.coverControlSlot(coverTravel).layout { measurable, constraints ->
+                            val p = measurable.measure(constraints.copy(minHeight = 0))
+                            val h = 24.dp.roundToPx()
+                            layout(p.width, h) { p.place(0, (h - p.height) / 2) }
+                        }) {
                             if (coverTravel >= .999f) Spacer(Modifier.size(48.dp))
                             else if (E.src == "media") MediaLikeButton() else LikeButton()
                         }
@@ -1524,26 +1527,6 @@ private fun ScrubTip(show: Boolean, f: Float, text: String, inset: Dp = 0.dp) {
 }
 
 @Composable
-private fun VolumeRow() {
-    val sp = E.src == "spotify"
-    val dev = Spotify.device
-    val canVol = !sp || (dev != null && dev.supportsVolume && dev.volume != null)
-    val v = if (sp) (dev?.volume ?: 0) else S.i("volume")
-    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val dragged by src.collectIsDraggedAsState(); val pressed by src.collectIsPressedAsState()
-    Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.AutoMirrored.Rounded.VolumeDown, null, Modifier.size(20.dp), tint = Color.White.copy(alpha = if (canVol) .7f else .3f))
-        Box(Modifier.weight(1f).padding(horizontal = 6.dp)) {
-            Slider(value = v / 100f, onValueChange = { f -> val x = (f * 100).toInt(); if (sp) Spotify.setVolume(x) else S.set("volume", x); E.poke() }, enabled = canVol, interactionSource = src,
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = if (sp) "Spotify volume" else "Volume" },
-                colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = .22f), disabledInactiveTrackColor = Color.White.copy(alpha = .1f)))
-            if (S.b("xScrub")) ScrubTip(canVol && (dragged || pressed), v / 100f, "$v%", inset = 10.dp)   // the level it sets
-        }
-        Icon(Icons.AutoMirrored.Rounded.VolumeUp, null, Modifier.size(20.dp), tint = Color.White.copy(alpha = if (canVol) .7f else .3f))
-    }
-}
-
-@Composable
 private fun LyricsCredits() {
     val c = Lyr.credit
     // in the corner, unless Refined credits are under the lyrics; in Focus mode those only come at the end, so the corner
@@ -1728,6 +1711,7 @@ private fun CanvasBackdrop(wide: Boolean, centred: Boolean, stage: LandscapeStag
         }
         Canvas(Modifier.fillMaxWidth().height(with(d) { cameraFadeEnd.toDp() })
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+            if (E.playingState) E.drawTick.longValue // The recorded video changing does not invalidate this sibling by itself.
             if (vidSize.width > 0 && vidSize.height > 0) {
                 val k = 128f / size.width
                 soft.renderEffect = effect

@@ -135,7 +135,9 @@ fun LyricsPane(modifier: Modifier = Modifier, areaHeightPx: Float = 0f, compact:
     var leftOf by remember { mutableIntStateOf(0) }; var rightOf by remember { mutableIntStateOf(0) }
     // (Low performance mode: nothing shows out there, as they only fade: no bigger box, and no lines drawn there to be erased)
     val out = full && !S.low
-    val bleedT = if (out) aboveArea else 0; val bleedB = if (out) lyricBleedBelow(areaBottom, underArea.toFloat(), bleedBoundary?.bottom) else 0
+    val bleedT = if (out) aboveArea else 0
+    // This pane exists only for lyrics: let their softly faded overflow reach the controls again.
+    val bleedB = if (out && n > 0) underArea else 0
     // room at the sides for the blur to fade by itself: on its side, cut off where this column ends, it showed as a sharp line
     // ([startRoom]: no further than the gap to what's on the left: on its side the blurred lines reached 20 dp over the cover)
     val sideRoom = with(dens) { 40.dp.roundToPx() }

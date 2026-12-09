@@ -647,8 +647,7 @@ class LyricsRenderer {
         // to the next, pulled back to show both, and moved on again as it ended: they jumped; it ends where it is)
         val older = lAct.minOrNull()?.takeIf { it < el.i }?.let { k -> lv.firstOrNull { it.i == k } }
             ?.takeIf { d ->
-                val preview = !pipScroll() && holdSingerDuringPreview(pos, el.l.t, lineEnd(d.l))
-                preview || ((pipScroll() || pos >= (el.l.t ?: 0.0)) && (lineEnd(d.l) ?: Double.POSITIVE_INFINITY) - pos > .8)
+                (pipScroll() || pos >= (el.l.t ?: 0.0)) && (lineEnd(d.l) ?: Double.POSITIVE_INFINITY) - pos > .8
             }
         val first = when { lineAtTop() -> null; S.xFocus -> under?.let { el }; else -> older }   // (a line on its way isn't sung yet: not two at once)
         val lower = under ?: el
@@ -839,7 +838,7 @@ class LyricsRenderer {
 
     private fun setLyY(targetY: Float, t: Double) {
         if (lyFree) return
-        var y = targetY
+        var y = protectActiveSinger(targetY)
         if (S.xFocus && lfi >= 0 && !focusTimeline.ended(lfi, posNow)) {
             val primaryTop = lv.getOrNull(lfi)?.top ?: 0f
             if (focusHoldIndex != lfi) { focusHoldIndex = lfi; focusHoldY = y + primaryTop }
@@ -863,6 +862,21 @@ class LyricsRenderer {
         }
         if (gliding) { lyY.snap(lyG.value(t)); gliding = false }
         lyY.set(y, t, if (S.lsmooth && !S.low) 550.0 else 0.0, Ease.eOut)   // (Low performance mode: it jumps)
+    }
+
+    private fun protectActiveSinger(scroll: Float): Float {
+        if (S.xFocus || pipScroll() || lyFree) return scroll
+        val next = lv.getOrNull(lsi) ?: return scroll
+        var singer: LV? = null
+        for (index in lAct) {
+            val candidate = lv.getOrNull(index) ?: continue
+            if (!candidate.dots && candidate.i <= next.i && candidate.i != pinI && (singer == null || candidate.i < singer.i) &&
+                posNow >= (candidate.l.t ?: Double.POSITIVE_INFINITY) &&
+                posNow < (lineEnd(candidate.l) ?: lines.getOrNull(candidate.i + 1)?.t ?: Double.POSITIVE_INFINITY)) singer = candidate
+        }
+        if (singer == null) return scroll
+        val rowTop = if (singer.h > H * .8f) maxOf(0f, sungRow(singer, posNow) - F * .59f) else 0f
+        return previewScrollFloor(scroll, singer.top + rowTop, H * .1f)
     }
 
     /* ---- scrolling through the lyrics by hand, as in Spicy Lyrics ---- */
@@ -1170,7 +1184,7 @@ class LyricsRenderer {
         val la = leaveA.value(t) * calmFade(t)
         val defaultPad = ceil(F * .7f).toInt()
         val icyMaterial = io.github.bozkow.vibevisualizer.engine.Winter.icyLyrics() && !S.low && !quiet()
-        val baseY = if (isStatic) (if (bleedTop > 0f) 12 * dens else H * .09f) - stScroll else if (gliding) lyG.value(t) else lyY.value(t)
+        val baseY = if (isStatic) (if (bleedTop > 0f) 12 * dens else H * .09f) - stScroll else protectActiveSinger(if (gliding) lyG.value(t) else lyY.value(t))
         val st = isStatic
         drawnY = bleedTop.roundToInt() + baseY.roundToInt()
         // credits under the lyrics: right after the last line
@@ -1287,7 +1301,7 @@ class LyricsRenderer {
             if (ps != null) {
                 val p = paint(fs, r.weight)
                 // (a translation: filled .85 to .5 while its line is sung, about half bright otherwise, as Spicy Lyric Translator)
-                val (aFill, aEnd) = when (r.kind) { 0 -> .85f to .5f; 1, 4 -> .6f to .3f; 2 -> 1f to .45f; else -> .85f to .5f }
+                val (aFill, aEnd) = when (r.kind) { 0 -> (if (!S.lsimple && !S.xFocus) 1f else .85f) to .5f; 1, 4 -> .6f to .3f; 2 -> 1f to .45f; else -> .85f to .5f }
                 val restColor = when {
                     st -> 1f
                     r.kind == 2 -> if (active) 1f else .75f
@@ -1339,7 +1353,7 @@ class LyricsRenderer {
                         active && r.kind == 0 && r.oneTs == null -> {   // line-synced: top-to-bottom fill
                             val g = d.lineGrad; val y0 = -.35f * fs; val y1 = r.h + .35f * fs; val hh = y1 - y0
                             tpp.color = white(1f)
-                            tpp.shader = LinearGradient(0f, y0 + (hh * g / 100).toFloat(), 0f, y0 + (hh * (g + 20) / 100).toFloat(), white(.85f), white(.35f), Shader.TileMode.CLAMP)
+                            tpp.shader = LinearGradient(0f, y0 + (hh * g / 100).toFloat(), 0f, y0 + (hh * (g + 20) / 100).toFloat(), white(if (!S.lsimple && !S.xFocus) 1f else .85f), white(.35f), Shader.TileMode.CLAMP)
                             val gl = d.lineGlowV; if (gl > .01 && !S.low) tpp.setShadowLayer(((4 + 8 * gl) / 40 * F * .87).toFloat(), 0f, 0f, winterGlow(gl * .5))
                         }
                         active && r.oneTs != null -> {   // a whole romanized line, or a translation, filled in time
@@ -1372,7 +1386,7 @@ class LyricsRenderer {
         when {
             slm != null -> {   // refreshed simple mode: one soft edge, the lit part on its left
                 val fw = .55f * fs; val q = ((100 - slm) / 150).toFloat(); val ex = x + w + fw / 2 - (w + fw) * q
-                p.color = white(1f); p.shader = LinearGradient(ex - fw / 2, 0f, ex + fw / 2, 0f, white(aFill * alpha), white(.4f * alpha), Shader.TileMode.CLAMP)
+                p.color = white(1f); p.shader = LinearGradient(ex - fw / 2, 0f, ex + fw / 2, 0f, white(aFill * alpha), white(aEnd * alpha), Shader.TileMode.CLAMP)
             }
             grad != null && aFill != aEnd -> {
                 val x0 = x - .06f * fs; val gw = w + .12f * fs

@@ -37,7 +37,7 @@ object Defaults {
         "lstyle" to "focus",   // Aftertone Focus first; Bloom and Spring remain selectable.
         "xFocus" to true, "bgStyle" to "dynamic", "lfont" to "vv", "uiFont" to "vv", "lsimple" to false, "lminimal" to false,
         "lhover" to true, "lduet" to true, "lcredLast" to false, "lsmooth" to true, "learly" to false, "learlyMs" to 250,
-        "lseekFade" to true, "lnotice" to true, "aRestCover" to true, "aPreload" to true, "aCoverLine" to true, "volshow" to true, "fpscap" to "60", "credPos" to "corner", "cvNoArt" to false, "cvShrink" to false, "cvSpicy" to true,
+        "lseekFade" to true, "lnotice" to true, "aRestCover" to true, "aPreload" to true, "aCoverLine" to true, "fpscap" to "60", "credPos" to "corner", "cvNoArt" to false, "cvShrink" to false, "cvSpicy" to true,
         "capDev" to "", "romMode" to "replace", "tr" to false, "trTo" to navLang(), "trSkip" to "", "theme" to "cover",
         "c1" to "#ff5a5f", "c2" to "#4f8cff", "auto" to true, "boost" to 100, "resp" to 25, "blur" to 0, "bars" to 72,
         "gap" to 28, "glow" to false, "barGlass" to false, "round" to true, "scale" to "1", "fps" to false, "bgblur" to 60, "bri" to 70,
