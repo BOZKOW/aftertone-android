@@ -38,7 +38,17 @@ internal fun romanizedSyllableTexts(words: List<Word>, reading: String?): List<S
 }
 
 internal fun backgroundWordReading(b: Bg): Boolean = b.words?.let { words ->
-    words.any { it.rom != null } && words.none { nonLatin(it.rom ?: it.text) }
+    words.any { it.rom != null } && words.none { hasNonLatinLetters(it.rom ?: it.text) }
 } == true
 
-internal fun backgroundLineReading(b: Bg): String? = b.rom?.takeIf { it.isNotBlank() && !nonLatin(it) }
+internal fun backgroundLineReading(b: Bg): String? = b.rom?.takeIf { it.isNotBlank() && !hasNonLatinLetters(it) }
+
+/** Punctuation, emoji and Japanese brackets are not unromanized letters. */
+internal fun hasNonLatinLetters(text: String): Boolean {
+    var at=0
+    while(at<text.length) {
+        val cp=text.codePointAt(at); at+=Character.charCount(cp)
+        if(Character.isLetter(cp) && Character.UnicodeScript.of(cp) !in setOf(Character.UnicodeScript.LATIN,Character.UnicodeScript.COMMON,Character.UnicodeScript.INHERITED)) return true
+    }
+    return false
+}

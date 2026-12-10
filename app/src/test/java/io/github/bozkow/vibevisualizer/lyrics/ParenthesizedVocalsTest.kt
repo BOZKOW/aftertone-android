@@ -23,10 +23,25 @@ class ParenthesizedVocalsTest {
         source.credit = Credit("file")
         assertSame(source.lines,parenthesizedVocals(source))
     }
-    @Test fun entirelyParenthesizedLineBecomesABackingGroup() {
+    @Test fun fullWidthPunctuationDoesNotRejectRomanization() {
+        assertFalse(hasNonLatinLetters("（hai） ✨"))
+        assertTrue(hasNonLatinLetters("（はい）"))
+        assertTrue(backgroundWordReading(Bg("はい",null,listOf(Word(0.0,1.0,"はい",false,"（hai）")))))
+    }
+    @Test fun openingBackingLineRemainsVisibleWithoutAPrecedingLead() {
         val source = LyricsResult(listOf(Line(1.0,2.0,"(yeah)",listOf(Word(1.0,2.0,"(yeah)",false)))),true,"Other",Credit("other"))
-        val line = parenthesizedVocals(source).single()
-        assertTrue(line.words!!.isEmpty())
-        assertEquals("Yeah",line.bg!!.single().text)
+        assertEquals("(yeah)",parenthesizedVocals(source).single().text)
+    }
+    @Test fun standaloneGroupsAttachToLatestLeadAndPreserveReadingsAndSource() {
+        val source = LyricsResult(listOf(Line(0.0,1.0,"Lead"),
+            Line(1.0,2.0,"（はい）",listOf(Word(1.0,2.0,"（はい）",false,"（hai）"))),
+            Line(2.0,3.0,"(yeah)")),true,"Other",Credit("other"))
+        val shown=parenthesizedVocals(source)
+        assertEquals(1,shown.size)
+        assertEquals(listOf("はい","yeah"),shown.single().bg!!.map { it.text })
+        assertEquals("hai",shown.single().bg!![0].words!!.single().rom)
+        assertEquals(1.0,shown.single().bg!![0].words!!.single().t,0.0)
+        assertEquals(3,source.lines.size)
+        assertEquals("（はい）",source.lines[1].text)
     }
 }

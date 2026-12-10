@@ -227,7 +227,9 @@ object Audio {
         if (t - lastOnset > 4000 && onsetGaps.isNotEmpty()) { onsetGaps.clear(); bgTempo = 0f }
     }
 
-    fun dropBars() { vals.fill(0f); autoGains.forEach { it.reset() } }   // a new track learns its own level
+    // Track metadata changes are not a new audio calibration. Keep heights and learned gain;
+    // the next captured samples naturally transition to the new recording's actual level.
+    fun dropBars() { danceBeats.reset() }
 
     private fun updLabel() {
         val (t, tip) = when {

@@ -88,11 +88,11 @@ fun AmbientScreen(modifier: Modifier = Modifier) {
             val cover = S.b("aAmbCover"); val song = S.b("aAmbSong")
             if (!cover && !song) return
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (center) Arrangement.Center else Arrangement.Start, modifier = Modifier.widthIn(max = 420.dp)) {
-                if (cover) CoverArt(Modifier.size(if (song) 56.dp else 120.dp), corner = 12.dp, small = true)
+                if (cover) CoverArt(Modifier.size(if (song) 40.dp else 64.dp), corner = 10.dp, small = true, motion = false)
                 if (cover && song) Spacer(Modifier.width(14.dp))
                 if (song) Column(Modifier.weight(1f, fill = false), horizontalAlignment = if (center && !cover) Alignment.CenterHorizontally else Alignment.Start) {
-                    Text(E.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (E.artist.isNotEmpty()) Text(E.byLine(), fontSize = 15.sp, color = Color.White.copy(alpha = .65f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(E.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (E.artist.isNotEmpty()) Text(E.byLine(), fontSize = 13.sp, color = Color.White.copy(alpha = .65f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -102,23 +102,25 @@ fun AmbientScreen(modifier: Modifier = Modifier) {
                 Box(Modifier.weight(1f).fillMaxWidth().onSizeChanged { h = it.height.toFloat() }) {
                     LyricsPane(Modifier.fillMaxSize(), areaHeightPx = h, padStart = 24f, padEnd = 24f)
                 }
-                if (S.credPos != "lyrics" || !S.b("xRefCred")) Lyr.credit?.let { CreditsLine(it, Modifier.padding(horizontal=24.dp)) }
+
             }
         }
-        if (side) Row(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(if (lyricsOn) .42f else 1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween,
-                horizontalAlignment = if (lyricsOn) Alignment.Start else Alignment.CenterHorizontally) {
-                Clock(!lyricsOn); Song(!lyricsOn)
-                if (S.b("aAmbBars")) BarsView(Modifier.fillMaxWidth().height(56.dp))
+        Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (side) Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Song(true)
+                    Spacer(Modifier.height(8.dp))
+                    Clock(true)
+                }
+                if (lyricsOn) Words(Modifier.weight(1f).fillMaxHeight())
+            } else {
+                Song(true)
+                Spacer(Modifier.height(8.dp))
+                Clock(true)
+                if (lyricsOn) Words(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp)) else Spacer(Modifier.weight(1f))
             }
-            if (lyricsOn) Words(Modifier.weight(.58f).fillMaxHeight())
-        } else Column(Modifier.fillMaxSize().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(24.dp))
-            Clock(true)
-            if (lyricsOn) Words(Modifier.weight(1f).fillMaxWidth().padding(vertical = 16.dp)) else Spacer(Modifier.weight(1f))
-            Box(Modifier.padding(horizontal = 28.dp)) { Song(true) }
-            if (S.b("aAmbBars")) BarsView(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 16.dp, vertical = 6.dp))
-            if (!lyricsOn && !S.b("aAmbClock") && !S.b("aAmbCover") && !S.b("aAmbSong")) Text("", textAlign = TextAlign.Center)
+            if (S.b("aAmbBars")) BarsView(Modifier.fillMaxWidth().height(if (side) 48.dp else 64.dp))
+            if (lyricsOn) Lyr.credit?.let { CreditsLine(it, Modifier.fillMaxWidth().padding(top = 4.dp)) }
         }
     }
 }

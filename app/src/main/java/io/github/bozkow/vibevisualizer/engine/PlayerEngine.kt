@@ -862,7 +862,8 @@ object E {
     fun nudge() { activeAt = wall() }
 
     /** Ambient mode may dim the screen: on, music plays, nothing's open, the app is on screen (not in a small window). */
-    private fun canAmbient() = S.b("aAmbient") && playingState && settingsPage == null && sheet == null && !wizard && !seeking && !inPip && visible
+    private fun canRemainAmbient() = S.b("aAmbient") && settingsPage == null && sheet == null && !wizard && !seeking && !inPip && visible
+    private fun canAmbient() = playingState && canRemainAmbient()
 
     /** The controls may hide: music plays, nothing's open over the player, nobody's dragging the seek bar. */
     private fun canHide() = playingState && S.str("uiHide") != "never" && settingsPage == null && sheet == null && !wizard && (!seeking || quietSeek)
@@ -879,7 +880,7 @@ object E {
     private fun hideTick() {
         val amb = canAmbient()
         if (!ambient && amb && wall() - activeAt > (S.str("aAmbientSec").toIntOrNull() ?: 30) * 1000L) { ambient = true; CanvasVideo.syncPlay() }   // the Canvas rests
-        else if (ambient && !amb) { ambient = false; CanvasVideo.syncPlay() }
+        else if (ambient && !canRemainAmbient()) { ambient = false; CanvasVideo.syncPlay() }
         val can = canHide() || ambient
         if (!uiHidden && can && wall() - activeAt > (S.str("aHideSec").toIntOrNull() ?: 3) * 1000L) uiHidden = true
         // Playback/session reports can briefly pause or disconnect without a touch. They must not reveal the controls.

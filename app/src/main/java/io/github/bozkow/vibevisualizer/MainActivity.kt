@@ -91,9 +91,6 @@ class MainActivity : ComponentActivity() {
                 pipParams(pl && pip)
             }
         }
-        lifecycleScope.launch {
-            snapshotFlow { Lyr.credit to Lyr.lines }.collect { pipParams(E.playingState && S.b("aPip")) }
-        }
         lifecycleScope.launch { snapshotFlow { S.b("aLock") }.collect { setShowWhenLocked(it) } }
         E.unlock = { go ->
             val km = getSystemService(android.app.KeyguardManager::class.java)
@@ -110,11 +107,13 @@ class MainActivity : ComponentActivity() {
         // down by itself; a touch brings the full rate back. Anywhere lyrics show, it mustn't: no low vote, no mode pinned, and the
         // system's own saving on the refresh rate off, as the owner's S25 dropped to 1 Hz in the lyrics
         lifecycleScope.launch {
-            snapshotFlow { listOf(S.str("fpscap"), S.low, E.ambient && !E.ambientMoves(), E.lyricsVisible() && io.github.bozkow.vibevisualizer.engine.Lyr.lines > 0 && E.settingsPage == null) }.collectLatest { (c, low, clock, words) ->
+            snapshotFlow { listOf(S.str("fpscap"), S.low, E.ambient && !E.ambientMoves(), E.lyricsVisible() && io.github.bozkow.vibevisualizer.engine.Lyr.lines > 0 && E.settingsPage == null, E.ambient) }.collectLatest { values ->
+                val (c, low, clock, words) = values
+                val ambient = values[4] == true
                 // Ambient's clock: down to 10 Hz only once the way into it has finished (the screen fades to black over 1.5 s;
                 // at 10 Hz from the start that fade stuttered, 0.46.4); out of it, back at once (a newer state cancels the wait)
                 if (clock == true) kotlinx.coroutines.delay(2000)
-                refreshRate(if (clock == true) 10f else if (low == true) 60f else (c as String).toFloatOrNull() ?: 0f, pin = clock == true, saving = clock == true || words != true)
+                refreshRate(if (clock == true) 10f else if (ambient) 30f else if (low == true) 60f else (c as String).toFloatOrNull() ?: 0f, pin = clock == true, saving = clock == true || words != true)
             }
         }
     }
@@ -206,15 +205,6 @@ class MainActivity : ComponentActivity() {
         fun act(a: String, icon: Int, title: String, req: Int) = android.app.RemoteAction(android.graphics.drawable.Icon.createWithResource(this, icon), title, title,
             android.app.PendingIntent.getBroadcast(this, req, Intent(PIP_ACTION).setPackage(packageName).putExtra("a", a), android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT))
         val playing = E.playingState
-        val links = Lyr.credit?.let { c -> io.github.bozkow.vibevisualizer.lyrics.attributionPeople(c) }.orEmpty()
-            .distinctBy { it.second.url }.mapNotNull { (role, person) ->
-                val url = io.github.bozkow.vibevisualizer.lyrics.contributorUrl(person) ?: return@mapNotNull null
-                val label = "$role ${person.username}"
-                android.app.RemoteAction(android.graphics.drawable.Icon.createWithResource(this, if (role == "Uploaded by") R.drawable.pip_uploader else R.drawable.pip_maker), label, label,
-                    android.app.PendingIntent.getActivity(this, url.hashCode(), Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)),
-                        android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT))
-            }
-        if (links.isNotEmpty()) return links + act("toggle", if (playing) R.drawable.pip_pause else R.drawable.pip_play, if (playing) "Pause" else "Play", 2)
         return listOf(act("prev", R.drawable.pip_prev, "Previous", 1),
             act("toggle", if (playing) R.drawable.pip_pause else R.drawable.pip_play, if (playing) "Pause" else "Play", 2),
             act("next", R.drawable.pip_next, "Next", 3))
@@ -227,6 +217,7 @@ class MainActivity : ComponentActivity() {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         E.inPip = isInPictureInPictureMode
+        if (!isInPictureInPictureMode) E.poke() // Returning is user activity: restart the full Always-on wait.
         if (!isInPictureInPictureMode && !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) E.onVisible(false)
     }
 

@@ -103,8 +103,8 @@ object Defaults {
         "aWgSong" to true,      //   the song under the lyrics
         "aWgCtl" to true,       //   play / pause, previous, next
         "aWgBg" to "cover",     //   background: cover (blurred), black, clear
-        "aHideStatus" to false, // hide the status bar (swipe down to see it)
-        "aHideNav" to false,    // hide the navigation bar (swipe up to see it)
+        "aHideStatus" to true, // hide the status bar (swipe down to see it)
+        "aHideNav" to true,    // hide the navigation bar (swipe up to see it)
         "aTrSvc" to "google",   // the translation service: google, deepl, libre, openai (any OpenAI-compatible), gemini
         "aDesign" to "glass",   // the design: Glass only since 0.50.0 (kept so old backups still read)
     )

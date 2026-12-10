@@ -14,9 +14,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Tiny asynchronous video snapshots for palette/contrast, never per-frame. Each sample reflects the current scene,
+/** Tiny asynchronous video snapshots: colour analysis at 5Hz, optional background frames at the source cadence. Each sample reflects the current scene,
  *  including a genuinely dark cut. Palette analysis runs off main; extraction pauses when the video is hidden or still. */
-internal class FrameColors(private val view: () -> TextureView?, private val moving: () -> Boolean, private val onFrame: (suspend (Bitmap) -> Unit)? = null, private val set: (VideoPalette?) -> Unit) {
+internal class FrameColors(private val view: () -> TextureView?, private val moving: () -> Boolean, private val onFrame: (suspend (Bitmap) -> Unit)? = null, private val intervalMs: () -> Double = { 200.0 }, private val frameVersion: () -> Long? = { null }, private val set: (VideoPalette?) -> Unit) {
     private var job: Job? = null
     val running get() = job?.isActive == true
 
@@ -28,18 +28,27 @@ internal class FrameColors(private val view: () -> TextureView?, private val mov
             val w = 48; val h = 85
             val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             var sampled = false
+            var previousVersion: Long? = null
+            var lastPalette = Double.NEGATIVE_INFINITY
             var nextSample = io.github.bozkow.vibevisualizer.core.now() + 200.0
             while (true) {
-                delay((nextSample - io.github.bozkow.vibevisualizer.core.now()).toLong().coerceAtLeast(1L))
-                nextSample = io.github.bozkow.vibevisualizer.core.now() + 200.0
-                // Five color samples per second; a cancelled/hidden player makes no readback requests
+                delay(kotlin.math.ceil(nextSample-io.github.bozkow.vibevisualizer.core.now()).toLong().coerceAtLeast(1L))
+                val timeNow = io.github.bozkow.vibevisualizer.core.now()
+                val period = intervalMs().coerceAtLeast(1000.0/120)
+                // Keep a stable deadline grid. Late callbacks skip ahead instead of queuing catch-up copies.
+                nextSample = if (timeNow-nextSample > period) timeNow+period else nextSample+period
+                // One request at a time; repeated/hidden/still frames never accumulate a capture queue.
                 if ((!moving() && sampled) || E.quiet || !E.visible || S.low || E.ambient) continue
+                val version = frameVersion()
+                if (sampled && version != null && version == previousVersion) continue
                 val f = copyFrame(bitmap) ?: continue
-                // Only the tiny GPU readback runs on main; colour extraction and luminance run together off it.
-                val palette = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Visuals.barsFrom(f) } ?: continue
-                set(palette)
-                // Reuse this same tiny snapshot before the next PixelCopy overwrites its buffer.
+                val time = io.github.bozkow.vibevisualizer.core.now()
+                if (time-lastPalette >= 200.0) {
+                    val palette = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Visuals.barsFrom(f) }
+                    if (palette != null) { set(palette); lastPalette = time }
+                }
                 onFrame?.invoke(f)
+                previousVersion = version
                 sampled = true
             }
         }

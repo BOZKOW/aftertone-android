@@ -98,6 +98,10 @@ import io.github.bozkow.vibevisualizer.engine.Images
 import io.github.bozkow.vibevisualizer.engine.Lyr
 import io.github.bozkow.vibevisualizer.lyrics.Credit
 import io.github.bozkow.vibevisualizer.lyrics.Person
+import io.github.bozkow.vibevisualizer.lyrics.attributionPeople
+import io.github.bozkow.vibevisualizer.lyrics.attributionSources
+import io.github.bozkow.vibevisualizer.lyrics.contributorUrl
+import io.github.bozkow.vibevisualizer.lyrics.providerName
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -262,9 +266,9 @@ fun LyricsPane(modifier: Modifier = Modifier, areaHeightPx: Float = 0f, stablePl
                         view.dragged = false
                     }
                 }) {
-                // Refined credits (Spicy Lyrics 6.4.50): right under the last line (not in picture-in-picture: its own small
-                // line says where the lyrics are from)
-                if (n > 0 && !compact && S.credPos == "lyrics" && S.b("xRefCred")) {
+                // PiP always keeps attribution as the final lyric entry, independent of the full-screen preference.
+                if (n > 0 && compact && E.inPip) Lyr.credit?.let { PipCreditsLayer(it,padStart,padEnd) }
+                else if (n > 0 && !compact && !E.ambient && S.credPos == "lyrics" && S.b("xRefCred")) {
                     val c = Lyr.credit
                     if (c != null) {
                         RefinedCreditsLayer(c, padStart, padEnd)
@@ -444,6 +448,32 @@ internal fun CreditDetails() {
 }
 
 /** Keep pinned attribution until this measured block is actually readable, rather than guessing from song state. */
+@Composable
+private fun PipCreditsLayer(c: Credit, padStart: Float, padEnd: Float) {
+    val view = Lyr.view
+    val owner = remember(c) { Any() }
+    var height by remember(c) { mutableIntStateOf(0) }
+    androidx.compose.runtime.DisposableEffect(owner) { onDispose { view.clearCredits(owner) } }
+    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
+        val viewport = with(LocalDensity.current) { maxHeight.toPx() }
+        val readable by remember(view,height,viewport) { androidx.compose.runtime.derivedStateOf {
+            io.github.bozkow.vibevisualizer.lyrics.creditsReadable(view.creditsY,height.toFloat(),viewport,view.creditsOpacity)
+        } }
+        androidx.compose.runtime.SideEffect { view.reportCredits(owner,height.toFloat(),readable) }
+        Column(Modifier.fillMaxWidth().offset { IntOffset(view.creditsX.roundToInt(),view.creditsY.roundToInt()) }
+            .wrapContentHeight(unbounded=true).onSizeChanged { height=it.height }
+            .padding(start=padStart.dp,end=padEnd.dp).graphicsLayer { alpha=view.creditsOpacity },
+            verticalArrangement=Arrangement.spacedBy(1.dp)) {
+            if (c.writers.isNotEmpty()) Text("Written by " + c.writers.joinToString(", "),fontSize=9.sp,color=Color.White.copy(alpha=.65f))
+            Text(if(c.source=="file") "From your file" else attributionSources(c).joinToString(" + ") { providerName(it.source,Lyr.PROVIDERS) },fontSize=9.sp,color=Color.White.copy(alpha=.7f))
+            attributionPeople(c).forEach { (role,person) ->
+                val link=contributorUrl(person)
+                Text("$role ${person.username}",Modifier.then(if(link!=null) Modifier.clickable { openUrl(link) } else Modifier),fontSize=9.sp,color=Color.White.copy(alpha=.7f))
+            }
+        }
+    }
+}
+
 @Composable
 private fun RefinedCreditsLayer(c: Credit, padStart: Float, padEnd: Float) {
     val view = Lyr.view

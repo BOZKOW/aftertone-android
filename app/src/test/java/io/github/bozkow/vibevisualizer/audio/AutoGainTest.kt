@@ -43,6 +43,15 @@ class AutoGainTest {
             assertTrue(accent < 1.1f)
         }
     }
+    @Test fun inheritedCalibrationAdaptsWithoutAnInitialGainJump() {
+        val g = AutoGain()
+        val previous = run(g,bars(.2f),10000)
+        val first = g.gain(bars(.6f),64,16.0)
+        assertEquals(previous,first,.02f)
+        val settled=run(g,bars(.6f),10000)
+        assertTrue(settled < first)
+        assertTrue(AutoGain.output(.6f*first) > AutoGain.output(.2f*previous))
+    }
     private fun bars(v: Float, n: Int = 64) = FloatArray(n) { v }
     private fun run(g: AutoGain, raw: FloatArray, ms: Int): Float { var x = 0f; repeat(ms / 16) { x = g.gain(raw, raw.size, 16.0) }; return x }
 

@@ -318,7 +318,7 @@ private fun pages(): List<Page> = listOf(
         Item.Sl("learlyMs", "Early scroll time (ms)", 0, 800, 10, "How far ahead of the line the scroll starts.", fmt = { "$it ms" }),
         Item.Sub("Credits"),
         Item.Sw("xRefCred", "Refined credits (experimental)", "Quiet credits right below the last line: the songwriters, then the source, dim until the last line is sung, scrolled into view as the song ends. Turning it on moves the credits under the lyrics (below); off, they go back to the corner. Adapted from Spicy Lyrics 6.4.50."),
-        Item.Ch("credPos", "Lyrics credits", listOf("corner" to "Player footer", "lyrics" to "Under the lyrics"), "Show source and contributor attribution in the player footer or at the end of the lyrics. Focus always uses the footer."),
+        Item.Ch("credPos", "Lyrics credits", listOf("corner" to "Player footer", "lyrics" to "Under the lyrics"), "Show source and contributor attribution in the player footer or at the end of the lyrics. Full-screen Focus uses the footer. PiP always places credits after the last lyric line."),
         Item.Sw("lcredLast", "Credits follow the last singer", "With credits under the lyrics: when a song ends on a line sung from the right, the credits move to the right too."),
     ), sub = "Sources, your lyrics files, size, font, the lyrics style, scrolling, credits", group = 1),
     Page("timing", "Lyrics timing", Icons.Rounded.Timer, listOf(

@@ -1,15 +1,11 @@
-Aftertone 0.69.5
+Aftertone 0.69.6
 
-- Added soft, live portrait Canvas blur behind the cover/header, controls, or both.
-- Regional Canvas blur now follows the player layout and stops when Canvas is absent or fully blurred.
-- Cover/header blur includes the camera-cutout area.
-- Kept lyrics in place when playback controls appear or hide, while preserving cover resizing.
-- Increased bass, midrange and treble sensitivity with smooth frequency transitions.
-- Improved automatic sensitivity recovery after sustained loud and quiet passages while preserving beat dynamics.
-- Changed the default visualizer response setting to 0.
-- Fixed romanization of backing vocals, including missing-reading fallback with translation disabled.
-- Restored word boundaries and wrapping for long romanized lines instead of shrinking a whole timed run.
-- Renewed installation verification earlier during active use without blocking valid lyric requests on renewal errors.
-- Added a persistent notice when installation verification is required; provider denials no longer claim verification expired.
-- Increased portrait header clearance for all static and line-synced lyrics, including short snippets and full songs.
-- Dynamic backgrounds now blur and warp the animated artwork using the existing artwork colour samples, with smooth frame blending and a still-cover fallback.
+- Moved smaller still artwork and song details to the top of Always-on mode, with the clock below and credits beneath the visualizer.
+- Kept long Always-on titles on one line with an ellipsis and limited moving Always-on content to 30 FPS.
+- Kept Always-on mode dim during playback pauses and restarted its inactivity timer after returning from PiP.
+- Simplified PiP actions to Previous, Play/Pause and Next; placed credits after the final lyric in every style.
+- Made animated-artwork backgrounds follow the artwork frame cadence while retaining 5 FPS colour analysis and matching the normal background blur setting.
+- Fixed backing-vocal romanization detection with Japanese punctuation and preserved readings when grouping parenthesized backing lines.
+- Preserved visualizer heights and automatic gain across song changes, with gradual adaptation to the next track.
+- Made captured-spectrum smoothing consistent across different audio callback rates and cleared stale samples when capture stops.
+- Hid Android status and navigation bars by default on new installations and after resetting settings.

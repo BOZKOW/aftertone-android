@@ -24,7 +24,7 @@ The visualizer needs audio available on this phone. When music plays on another 
 
 New installations keep lyrics off until you enable them. Focus is the default lyrics style, with Bloom and Spring available in Settings. Canvas and animated artwork are enabled where available, while shrinking the cover during Canvas playback is off. Other compatible music players are followed automatically after Android notification access is granted.
 
-The Aftertone font preset uses Outfit for both the interface and lyrics. System and Spicy Lyrics (Inter) presets are also available. Always-on display (AOD) is an optional in-app dimmed screen, off by default; it does not replace Android’s system AOD. Help & about offers a confirmed reset to the current settings defaults while retaining files and installation verification. Existing saved preferences are preserved across updates.
+The Aftertone font preset uses Outfit for both the interface and lyrics. System and Spicy Lyrics (Inter) presets are also available. Always-on display (AOD) is an optional in-app dimmed screen, off by default; it does not replace Android’s system AOD. It uses smaller still artwork, a clock, optional lyrics and a visualizer capped at 30 FPS, with credits underneath. Long song names end with an ellipsis. Bluetooth playback changes keep it dim, while returning from PiP restarts the inactivity timer. Help & about offers a confirmed reset to the current settings defaults while retaining files and installation verification. Existing saved preferences are preserved across updates.
 
 ## Optional lyrics
 

@@ -126,18 +126,7 @@ private fun PipScreen() {
     Column(Modifier.fillMaxSize()) {
         if (Lyr.lines > 0) {
             LyricsPane(Modifier.fillMaxWidth().weight(1f), compact = true, padStart = 12f, padEnd = 12f)
-            // Attribution is visible in the window; Android's PiP menu supplies direct profile actions.
-            Lyr.credit?.let { c ->
-                val sources = io.github.bozkow.vibevisualizer.lyrics.attributionSources(c)
-                Text(if (c.source == "file") "From your file" else sources.joinToString(" + ") {
-                    io.github.bozkow.vibevisualizer.lyrics.providerName(it.source,Lyr.PROVIDERS)
-                }, Modifier.padding(horizontal = 12.dp), fontSize = 9.sp, color = Color.White.copy(alpha=.65f))
-                io.github.bozkow.vibevisualizer.lyrics.attributionPeople(c).forEach { (role, p) ->
-                    Text("$role ${p.username}", Modifier.padding(horizontal = 12.dp).then(
-                        io.github.bozkow.vibevisualizer.lyrics.contributorUrl(p)?.let { url -> Modifier.clickable { openUrl(url) } } ?: Modifier),
-                        fontSize = 9.sp, color = Color.White.copy(alpha=.7f))
-                }
-            }
+
         }
         else Box(Modifier.fillMaxWidth().weight(1f).padding(12.dp), contentAlignment = Alignment.CenterStart) {
             Column {

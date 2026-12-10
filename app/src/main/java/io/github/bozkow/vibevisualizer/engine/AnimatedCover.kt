@@ -21,6 +21,7 @@ import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import io.github.bozkow.vibevisualizer.core.Net
+import io.github.bozkow.vibevisualizer.core.S
 import io.github.bozkow.vibevisualizer.core.Net.await
 import io.github.bozkow.vibevisualizer.core.Vibe
 import io.github.bozkow.vibevisualizer.core.wall
@@ -253,12 +254,19 @@ object AnimatedCover {
             // and caches cleanly
             trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
                 .setMaxVideoSize(1080, 1440).setMaxVideoBitrate(3_600_000).build()
+            setVideoFrameMetadataListener { _, _, _, _ -> motionFrames.incrementAndGet() }
             addListener(listener); player = this
         }
     }
 
     /** Its colours for the bars (under the Canvas's, when one plays): kept while it moves from one cover to another. */
-    private val colors = FrameColors({ view?.get() }, { player?.isPlaying == true }, onFrame = { Visuals.setMotionFrame(it) }) { stale = false; Visuals.setMotionColors(it) }
+    private val motionFrames = java.util.concurrent.atomic.AtomicLong()
+    private fun backgroundFramesLive() = S.bgStyle == "dynamic" && !CanvasVideo.cvlive && !S.low && !S.calm && !E.quiet && !E.ambient && E.visible && player?.isPlaying == true
+    internal fun backgroundFrameDebug() = "fps=${player?.videoFormat?.frameRate} decoded=${motionFrames.get()} intervalMs=${motionFrameIntervalMs(player?.videoFormat?.frameRate ?: 30f,S.str("fpscap").toIntOrNull() ?: 60,backgroundFramesLive())}"
+    private val colors = FrameColors({ view?.get() }, { player?.isPlaying == true },
+        onFrame = { Visuals.setMotionFrame(it) },
+        intervalMs = { motionFrameIntervalMs(player?.videoFormat?.frameRate ?: 30f,S.str("fpscap").toIntOrNull() ?: 60,backgroundFramesLive()) },
+        frameVersion = { if(backgroundFramesLive()) motionFrames.get() else null }) { stale = false; Visuals.setMotionColors(it) }
     private var stale = false   // another song came since its colours were found: they go with its cover
 
     /** Another song (or the same one again): what it found goes when its cover does; one that stays looks again. */

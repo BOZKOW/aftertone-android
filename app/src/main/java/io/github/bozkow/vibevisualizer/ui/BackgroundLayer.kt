@@ -72,6 +72,7 @@ import io.github.bozkow.vibevisualizer.engine.E
 import io.github.bozkow.vibevisualizer.engine.Lyr
 import io.github.bozkow.vibevisualizer.engine.Visuals
 import io.github.bozkow.vibevisualizer.engine.AnimatedCover
+import io.github.bozkow.vibevisualizer.engine.artworkBackgroundGaussianBlur
 import io.github.bozkow.vibevisualizer.ui.theme.Bg
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -136,6 +137,7 @@ uniform float mixv;
 uniform float sat;
 uniform float dim;
 uniform float pulse;
+half4 sampleImage(float2 p, bool old) { return old ? prev.eval(p) : img.eval(p); }
 half4 main(float2 fc) {
     float2 uv = fc / res;
     float aspect = res.x / res.y;
@@ -149,8 +151,8 @@ half4 main(float2 fc) {
     q += 0.05 * float2(sin((p.x + p.y) * 4.3 + t * 0.9), cos((p.x - p.y) * 3.7 - t * 1.1));
     q += 0.025 * float2(sin(length(p) * 9.0 - t * 1.3), cos(length(p) * 7.0 + t));
     float2 st = clamp(q + 0.5, 0.0, 1.0) * 128.0;
-    half4 c = img.eval(st);
-    if (mixv < 1.0) c = mix(prev.eval(st), c, mixv);
+    half4 c = sampleImage(st,false);
+    if (mixv < 1.0) c = mix(sampleImage(st,true), c, mixv);
     half l = dot(c.rgb, half3(0.213, 0.715, 0.072));
     c.rgb = clamp((mix(half3(l), c.rgb, sat) - 0.5) * 1.06 + 0.5, 0.0, 1.0);
     c.rgb *= (1.0 - dim);
@@ -168,10 +170,19 @@ private fun LiquidBackground() {
     val src = (if (motion) Visuals.motionFrame else Visuals.kwSrc) ?: return
     val prev = (if (motion) Visuals.motionFramePrev else Visuals.kwPrev) ?: src
     val shader = remember { RuntimeShader(LIQUID) }
-    fun bs(b: Bitmap) = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }
+    fun bs(b: Bitmap) = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+        filterMode = BitmapShader.FILTER_MODE_LINEAR
+        setLocalMatrix(android.graphics.Matrix().apply { setScale(128f/b.width,128f/b.height) })
+    }
     val imgS = remember(src) { bs(src) }
     val prevS = remember(prev) { bs(prev) }
     val brush = remember(shader) { ShaderBrush(shader) }
+    // Blur the small warped output once on the GPU. Sparse source taps leave recognizable
+    // sharp islands; a Gaussian pass gives animated artwork the same soft background treatment.
+    val motionBlur = remember(S.bgblur) {
+        val radius = artworkBackgroundGaussianBlur(S.bgblur,320f,.82f)
+        if(radius > 0f) android.graphics.RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP).asComposeRenderEffect() else null
+    }
     // drawn small (320 px on its long side) and stretched with smooth filtering, as Spicy Lyrics Mobile and the web's
     // Kawarp draw it: the picture is a blur anyway, and the shader runs for about 1/50 of the screen's pixels
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -180,7 +191,7 @@ private fun LiquidBackground() {
         val k = 320f / maxOf(fw, fh)
         val sw = (fw * k).roundToInt().coerceAtLeast(1); val sh = (fh * k).roundToInt().coerceAtLeast(1)
         Canvas(Modifier.layout { m, _ -> val p = m.measure(Constraints.fixed(sw, sh)); layout(fw, fh) { p.place(0, 0) } }
-            .graphicsLayer { transformOrigin = TransformOrigin(0f, 0f); scaleX = fw / sw.toFloat(); scaleY = fh / sh.toFloat(); compositingStrategy = CompositingStrategy.Offscreen }) {
+            .graphicsLayer { transformOrigin = TransformOrigin(0f, 0f); scaleX = fw / sw.toFloat(); scaleY = fh / sh.toFloat(); compositingStrategy = CompositingStrategy.Offscreen; renderEffect = if (motion) motionBlur else null }) {
             E.bgTick.longValue
             shader.setInputShader("img", imgS); shader.setInputShader("prev", prevS)
             shader.setFloatUniform("res", size.width, size.height)
@@ -201,9 +212,17 @@ private val BGL = arrayOf(floatArrayOf(1f, 1f, .06f, .05f, 1.25f, 1f), floatArra
 private fun LayersBackground() {
     Visuals.bakeVer
     val motion = AnimatedCover.ready && !S.calm && !E.quiet && !E.ambient && Visuals.motionFrame != null
-    val sp = if (motion) List(3) { Visuals.motionFrameGraded?.asImageBitmap() } else Visuals.sprites.map { it?.asImageBitmap() }
-    val prev = if (motion) List(3) { Visuals.motionFrameGradedPrev?.asImageBitmap() } else Visuals.spritesPrev.map { it?.asImageBitmap() }
-    Canvas(Modifier.fillMaxSize()) {
+    val sp = if (motion) List(3) { Visuals.motionFrame?.asImageBitmap() } else Visuals.sprites.map { it?.asImageBitmap() }
+    val prev = if (motion) List(3) { Visuals.motionFramePrev?.asImageBitmap() } else Visuals.spritesPrev.map { it?.asImageBitmap() }
+    val grade = remember(S.sat,S.bri) { backgroundGradeNative(Visuals.bgSat().toFloat(),Visuals.bgBri().toFloat()) }
+    val blur = remember(S.bgblur) { val radius=artworkBackgroundGaussianBlur(S.bgblur,320f); if(radius > 0f) android.graphics.RenderEffect.createBlurEffect(radius,radius,Shader.TileMode.CLAMP) else null }
+    val fx = remember(grade,blur) { (if(blur != null) android.graphics.RenderEffect.createChainEffect(grade,blur) else grade).asComposeRenderEffect() }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val fw=constraints.maxWidth; val fh=constraints.maxHeight
+    val factor=if(motion) 320f/maxOf(fw,fh).coerceAtLeast(1) else 1f
+    val sw=(fw*factor).roundToInt().coerceAtLeast(1); val sh=(fh*factor).roundToInt().coerceAtLeast(1)
+    Canvas(Modifier.layout { m,_ -> val p=m.measure(Constraints.fixed(sw,sh)); layout(fw,fh) { p.place(0,0) } }
+        .graphicsLayer { transformOrigin=TransformOrigin(0f,0f); scaleX=fw/sw.toFloat(); scaleY=fh/sh.toFloat(); renderEffect=if(motion) fx else null }) {
         E.bgTick.longValue
         val w = size.width; val h = size.height; val pulse = Background.pulse; val D = hypot(w, h) * (1 + pulse * .18f); val t = Background.bgT.toFloat(); val W2 = 6.2832f / 40
         fun layers(imgs: List<androidx.compose.ui.graphics.ImageBitmap?>, alpha: Float) {
@@ -221,6 +240,7 @@ private fun LayersBackground() {
         if (fade < 1f && prev.any { it != null }) layers(prev, 1 - fade)
         if (pulse > .02f) drawRect(Color.White.copy(alpha = min(.12f, pulse * .1f)))
     }
+}
 }
 
 /** Settings → Background: Artist image or Cover art, blurred, with brightness and saturation. */

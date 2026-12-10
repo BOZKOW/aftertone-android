@@ -151,6 +151,7 @@ class LyricsRenderer {
     var allsung by mutableStateOf(false); private set
     private val moving = HashSet<Int>()
     private var lastWT = 0.0
+    private var pipFinalHeld = false
 
     // scrolling
     private val lyY = Tween(0f)
@@ -178,6 +179,8 @@ class LyricsRenderer {
     var leaving = false; private set
     private val leaveA = Tween(1f)
     var pressed = -1
+    var creditsOpacity by mutableStateOf(1f); private set
+    var creditsX by mutableStateOf(0f); private set
     var creditsY by mutableStateOf(0f); private set    // where credits under the lyrics go (screen y inside the view)
     /** The credits under the last line are on screen (clear of the fade at the view's foot). */
     private var creditsOwner: Any? = null
@@ -289,7 +292,7 @@ class LyricsRenderer {
                 d.rows.add(r)
                 // Romanization below: its own romanization right under it, word by word with it where it has words (kind 4:
                 // small, tucked away and out with it); the line's romanization under the line never had them
-                if (romMode == "below" && nonLatin(b.text) && (backgroundLineReading(b) != null || backgroundWordReading(b))) {
+                if (romMode == "below" && hasNonLatinLetters(b.text) && (backgroundLineReading(b) != null || backgroundWordReading(b))) {
                     val rRow = Row(4, .4f, 1.25f, .05f, 700, romanized = true)
                     if (sync && !bwds.isNullOrEmpty() && backgroundWordReading(b)) {
                         val bts = bwds.mapIndexed { k, w -> TS(w.t, w.end ?: if (k + 1 < bwds.size) bwds[k + 1].t else w.t + 1) }
@@ -541,6 +544,8 @@ class LyricsRenderer {
         }
         val aks = ak.toString()
         run { var n = lines.size - 1; while (n >= 0 && lines[n].dots) n--; val all = i > n || (i == n && (out || (e == null && pos >= (lines[n].t ?: 0.0) + 4))); if (all != allsung) allsung = all }
+        val holdLast = holdPipFinalLine(pipScroll(),S.xFocus,allsung,if(pipScroll()) E.curTime() else pos,durFn?.invoke() ?: 0.0)
+        if (holdLast != pipFinalHeld) { pipFinalHeld = holdLast; lActKey = "x" }
         if (si != lsi) {   // one line on takes the words' time; a seek, a break and the rest the usual half second
             val was = lines.getOrNull(si - 1)?.words?.lastOrNull()?.let { it.end ?: it.t }; val at = lines.getOrNull(si)?.takeIf { !it.dots }?.t
             stepMs = if (paced && si == lsi + 1 && was != null && at != null) scrollSecs(was, at) * 1000 else 550.0
@@ -569,7 +574,7 @@ class LyricsRenderer {
             val dist = abs(j - i)
             val fv = lfi != -2 && j == lfi && !lfo; val fn = lfi != -2 && lfnSet.contains(j); val fs = fn && lfsSet.contains(j)
             val fu = lfi != -2 && (j < lfi || (j == lfi && lfo) || (j > lfi && focusTimeline.ended(j, pos)))
-            val key = "$a$p$dp$sa${if (a) 0 else min(dist, 6)}$fv$fn$fs$fu"
+            val key = "$a$p$dp$sa${if (a) 0 else min(dist, 6)}$fv$fn$fs$fu$pipFinalHeld"
             if (a && !d.a) { d.activeAt = t; moving.add(j) }
             d.a = a; d.p = p; d.dp = dp; d.sa = sa; d.dist = dist; d.fv = fv; d.fn = fn; d.fs = fs; d.fu = fu
             // a new line in the Focus style starts where it belongs: from the default look they all showed at half strength and
@@ -610,6 +615,7 @@ class LyricsRenderer {
             // before it, it was still dim and blurred under its first words, sung and filled: "they should be white")
             else if (d.fn) { op = 1f; bl = 0f; dO = 180.0; eO = Ease.eOut; dB = 180.0; eB = Ease.eOut }
             else { op = 0f; bl = .35f; y = .6f * screenH; if (duet) x = if (d.opp) .06f * screenW else -.06f * screenW }
+            if (pipFinalHeld && d === lv.lastOrNull { !it.dots }) { op = 1f; bl = 0f; y = 0f; x = 0f }
             if (d.dots && (!d.fv || d.longBreak)) op = 0f   // a break's dots only while it's the one in focus (a long one has none)
             if (S.low) bl = 0f   // Low performance mode: they move and fade, never blur
         }
@@ -683,7 +689,8 @@ class LyricsRenderer {
         }
         val top = if (lineAtTop()) hh * topAt() else hh * .16f; if (el.top + y < top) y = top - el.top   // a tall line moves down so its top stays out of the fade
         var target = fitLine(el, y, pos)
-        if (allsung && !S.xFocus && !pipScroll() && S.credPos == "lyrics" && S.b("xRefCred")) {
+        if ((!S.xFocus && allsung && (pipScroll() || S.credPos == "lyrics" && S.b("xRefCred"))) ||
+            (pipScroll() && S.xFocus && el === lv.lastOrNull { !it.dots } && creditsHeight > 0f && (allsung || el.h+creditsHeight < H*.85f))) {
             val bottom = lv.lastOrNull()?.let { it.top + it.h } ?: 0f
             target = creditsEndTarget(target, bottom + F * .5f, creditsHeight, H, F * .25f)
         }
@@ -1195,8 +1202,15 @@ class LyricsRenderer {
         val st = isStatic
         drawnY = bleedTop.roundToInt() + baseY.roundToInt()
         // credits under the lyrics: right after the last line
-        val lastBottom = lv.lastOrNull()?.let { it.top + it.h } ?: 0f
-        val cy = baseY + lastBottom + F * .5f; if (abs(cy - creditsY) > .5f) creditsY = cy
+        val last = lv.lastOrNull { !it.dots }
+        val lastBottom = last?.let { it.top + it.h } ?: 0f
+        val followFocus = pipScroll() && S.xFocus && !st && !lyFree && last != null
+        val lastEnter = if (followFocus && enterAt > 0 && t-enterAt < 1300) Ease.eOut(((t-enterAt-min(abs(last!!.i-enterFrom),12)*45.0)/700).coerceIn(0.0,1.0)).toFloat() else 1f
+        val lastMove = if (followFocus) last!!.fy.value(t) + last.focusSlot.value(t) + last.pin.value(t) + 26*dens*(1-lastEnter) else 0f
+        val cy = baseY + lastBottom + F * .5f + lastMove
+        if (abs(cy - creditsY) > .5f) creditsY = cy
+        creditsX = if (followFocus) last!!.fx.value(t) else 0f
+        creditsOpacity = if (followFocus) (last!!.opacity.value(t)*la*lastEnter).coerceIn(0f,1f) else 1f
         var slide = 0f   // from the breaks above: their room coming or going (tops)
         val hush = quiet()
         // the line held at the top (pinned): where it is, so the lines passing under it fade out there

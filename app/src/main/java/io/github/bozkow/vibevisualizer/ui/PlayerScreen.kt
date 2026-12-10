@@ -1588,7 +1588,7 @@ private fun MotionCoverLayer() {
     AndroidView({ ctx -> TextureView(ctx) }, Modifier.fillMaxSize().graphicsLayer { alpha = a }, update = { AnimatedCover.attach(it, u) }, onRelease = { AnimatedCover.detach(it) })
 }
 
-private fun motionCoverOn() = S.b("aMotionCover") && !S.low && !E.dj && E.src != "none" && E.title != "Nothing playing"
+private fun motionCoverOn() = !E.ambient && S.b("aMotionCover") && !S.low && !E.dj && E.src != "none" && E.title != "Nothing playing"
 
 /** Artwork swaps within one fixed frame; only intentional layout travel moves the cover. */
 @Composable

@@ -83,6 +83,7 @@ class PhoneSound : Visualizer.OnDataCaptureListener {
     private var vis: Visualizer? = null
     private val out = FloatArray(1024)
     private var smooth = FloatArray(0)
+    private var captureAt = 0.0
     @Volatile var seq = 0; private set
     @Volatile var heardAt = 0.0; private set     // last time there was any sound
     var error: String? = null; private set
@@ -106,6 +107,7 @@ class PhoneSound : Visualizer.OnDataCaptureListener {
     @Synchronized fun stop() {
         vis?.let { runCatching { it.enabled = false }; runCatching { it.release() } }
         vis = null
+        out.fill(0f); smooth.fill(0f); heardAt = 0.0; captureAt = 0.0
     }
 
     override fun onWaveFormDataCapture(v: Visualizer?, wave: ByteArray?, rate: Int) {}
@@ -117,10 +119,15 @@ class PhoneSound : Visualizer.OnDataCaptureListener {
         val half = samplingRateMilliHz / 2000f
         synchronized(this) {
             if (smooth.size != n) smooth = FloatArray(n)
+            val captured = now()
+            // Output routes/drivers deliver FFT callbacks at different rates. Keep the same
+            // response time rather than making headphones with slower callbacks feel delayed.
+            val keep = if (captureAt == 0.0) 0f else captureSmoothing(captured-captureAt)
+            captureAt = captured
             var any = false
             for (k in 0 until n) {
                 val m = if (k == 0) abs(f[0].toFloat()) else hypot(f[2 * k].toFloat(), f[2 * k + 1].toFloat())
-                smooth[k] = smooth[k] * .35f + m * .65f
+                smooth[k] = smooth[k] * keep + m * (1f-keep)
                 if (m > 1.5f) any = true
             }
             for (i in 0 until 1024) {
