@@ -229,8 +229,7 @@ open class SessionFollower(private val accept: (String) -> Boolean) {
         onState?.invoke()
     }
 
-    /* ---- what the player told us, for "Copy debug info" (0.58.3: the DJ still glitched on the owner's phone and couldn't
-       be seen here; the last 60 events, the app's own decisions among them) ---- */
+    /* Bounded media-session trace for troubleshooting: the last 60 reports and app decisions. */
     private val trace = ArrayDeque<String>()
     private val t0 = SystemClock.elapsedRealtime()
     fun note(what: String) {

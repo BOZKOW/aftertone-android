@@ -241,7 +241,7 @@ object Updates {
         val last = prefs.getString("ran", "") ?: ""
         prefs.edit().putString("ran", BuildConfig.VERSION_NAME).apply()
         if (last.isEmpty() || last == BuildConfig.VERSION_NAME) return
-        // a card with what's new, at once (0.58.0, the owner's pick; it was a notice): the notes come with the app (its
+        // Read bundled release notes without another GitHub request.
         // RELEASE_NOTES.md as an asset), no request to GitHub
         Vibe.scope.launch {
             kotlinx.coroutines.delay(800)

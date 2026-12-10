@@ -140,8 +140,8 @@ fun ThickSeek(frac: () -> Float, onDrag: (Float) -> Unit, onDone: (Float) -> Uni
                 translate(0f, y) { drawLayer(backdrop) }
             } else under(Offset.Zero)
         }
-        // your bar, in the glass the rest of the app has (0.58.2, the owner: "keep my design but the glass from the rest"):
-        // its body (the dark base, the song's colour) and its rim catching the light at the top
+        // Use the shared glass fill and rim for the timeline.
+
         clipPath(clip) { inset(0f, y, 0f, y) { glassBody(0f, if (enabled) 1f else .5f) } }
         drawRoundRect(GlassRim, Offset(.5f, y + .5f), Size(w - 1f, h - 1f), r, style = Stroke(1.dp.toPx()))
         }

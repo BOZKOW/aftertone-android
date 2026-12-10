@@ -117,14 +117,12 @@ fun pipBalancedLineTop(view: Float, m: Float, h: Float, lead: Float, backing: Fl
  *  it ends (for the first row, its own start), and where its middle is and how tall it is (px down the line). */
 class WordRow(val at: Double, val lastEnd: Double, val y: Float, val h: Float)
 
-/** When the scroll to the next row or line starts: once the last word before it has been sung (from when that word started,
- *  it left while the word was still going, too soon by the owner's ear on 0.42.0), and no sooner than .8 s before the first
- *  word there, so it holds through a long pause. Never after that first word. */
+/** Start after the previous word finishes and no earlier than 0.8 s before the next word.
+ * Never postpone the move beyond that word's start. */
 fun scrollFrom(lastEnd: Double, first: Double): Double = minOf(first, maxOf(lastEnd, first - .8))
 
-/** How long (s) that scroll takes: it ends on the first word when there's time. Kept from crawling through a long pause (a
- *  slow scroll leaves rows cut in half the whole time, the owner's complaint on 0.41.6); with next to no gap, the usual half
- *  second, landing just after the first word, instead of a snap. */
+/** End on the next word when possible. Keep long gaps from producing a slow crawl;
+ * use a short transition for tightly spaced lines. */
 fun scrollSecs(lastEnd: Double, first: Double): Double { val d = first - scrollFrom(lastEnd, first); return if (d >= .35) d else .55 }
 
 /** The row the scroll should be on at [pos], -1 before the first. */

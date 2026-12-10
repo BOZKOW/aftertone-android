@@ -42,9 +42,8 @@ object Visuals {
     var cover: Bitmap? = null; private set              // the cover as loaded (or null: the default colors)
     var coverVer by mutableIntStateOf(0); private set   // bumps on every new cover (the UI redraws it)
     var accent by mutableStateOf(Color(0xFF8B7CFF)); private set
-    /** The glass's colour (0.56.0, the owner: "take colors from the canvas behind it too"): the Canvas's while one plays (or an
-     *  animated cover's), the cover's otherwise, whatever the bars' theme; the average of their colours. Read as the glass is
-     *  drawn, so a change redraws the glass alone (the accent, which redraws everything, follows a video only slowly). */
+    /** Derive glass tint from the active video or artwork independently of the visualizer theme.
+     * Read during drawing so tint changes do not trigger layout. */
     var glassTint by mutableStateOf(Color(0xFF8B7CFF)); private set
     private fun tintFrom() {
         val st = canvasBars ?: motionBars ?: barCols

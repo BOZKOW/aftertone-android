@@ -253,7 +253,7 @@ private fun NowPlaying(noLyricsNote: Boolean = false) {
             // Keep the frame square for both still and animated artwork, including lyric breaks.
             if (!(CanvasVideo.cvmode && S.b("cvNoArt"))) CoverArt(Modifier.aspectRatio(1f, matchHeightConstraintsFirst = true).canvasShrink().canvasBlurRegion(header = true), corner = 22.dp)
         }
-        if (S.view == "both") ExtraBars(Modifier.fillMaxWidth().height(visualizerHeight()).padding(bottom = 6.dp))   // (48 dp tall until 0.46.1; edge to edge in 0.46.2 only, the owner preferred it inside the margins)
+        if (S.view == "both") ExtraBars(Modifier.fillMaxWidth().height(visualizerHeight()).padding(bottom = 6.dp))   // Keep bars within the player margins.
         SongInfo(big = true, note = noLyricsNote && S.lyrics, name = false)
         AnimatedVisibility(!hidden, enter = expandVertically(expandFrom = Alignment.Top, clip = false) + fadeIn(), exit = shrinkVertically(shrinkTowards = Alignment.Top, clip = false) + fadeOut()) {
             Column { Transport(big = true); BottomBar() }
@@ -270,13 +270,9 @@ private fun LyricsScreen() {
     Crossfade(noLyrics(), label = "nolyrics") { big -> if (big) NowPlaying(noLyricsNote = true) else LyricsWithLyrics() }
 }
 
-/** The Lyrics screen upright (0.53.0, after Spicy Lyrics Mobile, the owner's pick): the song at the top, right under the
- *  status bar, no top line (a big cover, its name and artist beside it, translate / romanize and the heart at its end), the
- *  lyrics under it, then the bars, the credits and the seek bar, and the controls when they're woken. Notices come first,
- *  above the song, pushing it down while they show. With the
- *  Focus style's Cover in long breaks, the cover itself grows from its place into the lyrics' and goes back as the next
- *  line comes ([MovingCover]); the name stays. Without the cover (Settings → Player screen → Cover at the top): the name
- *  alone up there, and a break's cover fades in over the lyrics as before. */
+/** Portrait layout adapted from Spicy Lyrics Mobile: track header, lyrics, visualizer, credits
+ * and controls. Notices float above the header. Focus expands the cover into lyric breaks
+ * through [MovingCover] while the track text stays in the header. */
 @Composable
 private fun LyricsWithLyrics() {
     val browsing = Lyr.view.lyFree
@@ -304,11 +300,11 @@ private fun LyricsWithLyrics() {
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Lyr.view.covered = false } }
     Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
         Column(Modifier.fillMaxSize()) {
-            // no top line here (the owner's pick: the song as high as Spicy Lyrics has it); notices still come first
-            // (notices float over the song at the top, drawn last below: the owner's ask; they pushed it down)
+            // Notices float above the header without moving the lyric viewport.
+
             TopBar(Modifier.padding(horizontal = 24.dp), floatNotice = true, line = false, upNext = false, report = false, notices = false)
-            // (the song at the top is where the top's shade and the Canvas's blur reach down to, as the top line was and the
-            // controls are: the owner's ask)
+            // Include the header in the top shade and Canvas blur region.
+
             Box(Modifier.reportTop().canvasBlurRegion(header = true).onGloballyPositioned { headerAt = it.positionInRoot() }
                 .then(if (liftHeader) Modifier.drawWithContent { headerPicture.record { this@drawWithContent.drawContent() } } else Modifier)
                 .padding(start = 24.dp, end = 24.dp, bottom = 8.dp), contentAlignment = Alignment.TopCenter) {
@@ -331,12 +327,12 @@ private fun LyricsWithLyrics() {
                     CoverArt(Modifier.aspectRatio(1f, matchHeightConstraintsFirst = true).canvasShrink(), corner = 22.dp)
                 }
             }
-            // (lined up with the seek bar and the lyrics, 24 dp in: they reached 12 dp further out on both sides, the owner's pick)
+            // Align with the lyrics and timeline at a 24 dp inset.
 
             if (S.view == "both") ExtraBars(Modifier.fillMaxWidth().height(barsHeight).padding(horizontal = 24.dp))
             Column(Modifier.padding(horizontal = 24.dp)) { SongInfo(big = false, lyrics = true, name = false, restCover = rest) }
             AnimatedVisibility(!hidden, modifier = Modifier.onSizeChanged { controlsHeightPx = it.height }, enter = expandVertically(expandFrom = Alignment.Top, clip = false) + fadeIn(), exit = shrinkVertically(shrinkTowards = Alignment.Top, clip = false) + slideOutVertically(tween(if (Pop.calm) 0 else 300)) { it * 2 } + fadeOut()) {
-                // (higher above the gesture bar: the owner found them too low)
+                // Leave space above the gesture area.
                 Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp)) { Transport(big = false, mid = true); BottomBar(big = false, mid = true, lyricsToggles = true) }
             }
             Spacer(Modifier.height(hiddenGap))
@@ -352,16 +348,15 @@ private fun LyricsWithLyrics() {
     }
 }
 
-/** The cover of the song at the top, drawn over the screen at its place there ([slot]); in a long break ([k] going to 1) it
- *  grows into the middle of the lyrics' [area], as big as the break's cover was, and flows back as the next line comes
- *  (the owner: "make the cover get bigger, the text would stay"). Positions are in the root; [origin] is this layer's. */
+/** Animate the cover from [slot] into the lyric-break [area] as [k] approaches 1.
+ * Positions use root coordinates; [origin] identifies this drawing layer. */
 @Composable
 private fun MovingCover(slot: androidx.compose.ui.geometry.Rect, area: androidx.compose.ui.geometry.Rect, k0: Float, origin: Offset, nameBottom: Float = 0f, inBreak: Boolean = false) {
     val dens = androidx.compose.ui.platform.LocalDensity.current
     val cvk by animateFloatAsState(if (CanvasVideo.cvmode && S.b("cvShrink")) .56f else 1f, if (S.low || E.reduceMotion()) tween(0) else spring(.85f, Spring.StiffnessVeryLow), label = "cvcover")
     val k = k0.coerceIn(0f, 1f)
-    // big, from just under the name centred at the top down to the lyrics' foot, as wide as the margins allow (only the
-    // lyrics' area, under the whole song's place, made it look small: the owner)
+    // Expand between the track header and lyric footer, within the screen margins.
+
     val padH = with(dens) { 24.dp.toPx() }; val padV = with(dens) { 12.dp.toPx() }
     // (clear of the bars under it too: their tallest reach above their own room)
     val top = (if (nameBottom > 0f) nameBottom else area.top) + padV; val bottom = area.bottom - with(dens) { 28.dp.toPx() }
@@ -459,7 +454,7 @@ private fun LandscapeCanvas() {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val st = LandscapeStage(maxWidth.value, maxHeight.value)
         val start = if (cameraOnLeft()) 48.dp else 20.dp   // (as the cover's, without a Canvas)
-        // (the song in its big size, but the seek bar and the buttons at the stage's width: wider, as on 0.45.1, looked worse to the owner)
+        // Keep controls constrained to the landscape stage width.
         val dockW = maxOf(st.solid.dp - start, 220.dp)
         Row(Modifier.fillMaxSize().padding(start = start, top = 8.dp, bottom = 8.dp)) {
             Column(Modifier.width(dockW).fillMaxHeight().ambientOut().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.navigationBarsIgnoringVisibility).only(WindowInsetsSides.Vertical))) {
@@ -491,7 +486,7 @@ private fun LandscapeCover() {
     // only what of the status and navigation bars lies over the cover keeps its words clear of them
     val headIn = (with(dn) { WindowInsets.statusBarsIgnoringVisibility.getTop(dn).toDp() } - gapY).coerceAtLeast(0.dp)
     val footIn = (with(dn) { WindowInsets.navigationBarsIgnoringVisibility.getBottom(dn).toDp() } - gapY).coerceAtLeast(0.dp)
-    // further in on the camera's side: the owner's phone still had the cover in the hole with the room it reports
+    // Account for camera-side clearance when reported cutout insets are insufficient.
     Row(Modifier.fillMaxSize().padding(start = if (cameraOnLeft()) 48.dp else 20.dp), verticalAlignment = Alignment.CenterVertically) {
         val coverShape = RoundedCornerShape(18.dp * (S.i("aCoverR").coerceIn(0, 40) / 22f))
         Box(Modifier.size(side).ambientOut().onGloballyPositioned { Frost.cover = it.boundsInWindow() }) {
@@ -641,7 +636,7 @@ private fun TopBar(modifier: Modifier = Modifier, home: Boolean = false, side: B
     val devIcon = when (E.src) { "spotify" -> sd?.let { deviceIcon(it.type) }; "file" -> Icons.AutoMirrored.Rounded.QueueMusic; else -> null }
     Column(modifier.fillMaxWidth().then(if (report) Modifier.reportTop() else Modifier)) {
         // the status bar hidden: the line goes up where it was, either side of the camera, and takes no room here
-        // where it plays from and on: gone since 0.55.0 (the owner: "remove the playing from and on completely"); only the
+        // Only the home screen shows the source line; notices remain available here.
         // home screen keeps its line (the app's name). Notices stay
         val showLine = home && S.b("aTopLine")
         if (side && showLine) {
@@ -676,7 +671,7 @@ private fun TopBar(modifier: Modifier = Modifier, home: Boolean = false, side: B
         if (!notices) Unit
         else if (floatNotice) {
             Box(Modifier.fillMaxWidth().zIndex(1f).layout { m, c -> val p = m.measure(c.copy(minHeight = 0)); layout(p.width, 0) { p.place(0, 0) } }) { NoticeSpace(home, row = side, upNext = upNext) }
-            if (noticeGap) NoticeGap(home, upNext)   // ([noticeGap] false: on its side they float over the cover's top edge, the owner's pick)
+            if (noticeGap) NoticeGap(home, upNext)   // Landscape notices float over the cover instead of reserving vertical space.
         }
         else NoticeSpace(home, row = side, upNext = upNext)
     }
@@ -1063,16 +1058,16 @@ private fun TitleRow(big: Boolean, center: Boolean = false, toggles: Boolean = f
             else Box(Modifier.size(52.dp * ck).graphicsLayer { alpha = ck.coerceIn(0f, 1f) }) { CoverArt(Modifier.fillMaxSize(), corner = 10.dp, small = true) }
             Spacer(Modifier.width((if (header) 16.dp else 12.dp) * ck))
         }
-        // [header]: the buttons on the name's line and the heart on the artist's (the owner's sketch), so the artist and Up next
-        // have the column's whole width; the name and the artist still slide in step
+        // Header actions stay separate so the artist and Up next can use the full text column.
+
         if (header) {
             Column(Modifier.weight(1f)
                 .coverTitleTravel(coverTravel, (headerCoverSize() + 16.dp) * ck)
                 .onGloballyPositioned { textSlot?.invoke(it.boundsInRoot()) }.then(songText)) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalSlideGroup provides remember { SlideGroup() }) {
                     val k = when (S.str("aTitle")) { "s" -> .85f; "l" -> 1.18f; else -> 1f }   // Settings → Player screen → Song name size
-                    // (they slide out right up to the cover's edge, fading there: from the column's own edge they faded 16 dp short
-                    // of it, the owner's screenshot)
+                    // Extend the text fade to the cover edge.
+
                     val hl = if (ck > .01f) 16.dp * ck else bl
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) { Scrolling(E.title, 27f.times(k).sp, FontWeight.Bold, Color.White, (-.3).sp, hl, if (toggles && (Lyr.needTr || Lyr.needRom)) 0.dp else br, centerProgress = if (cover) coverTravel else 1f) }
@@ -1173,9 +1168,7 @@ private fun Scrolling(text: String, size: androidx.compose.ui.unit.TextUnit, wei
     }
 }
 
-/** Up next in the song at the top of the upright Lyrics screen (the owner's pick: there nothing moves for it): a small line
- *  under the artist, the next song's cover and name, in a song's last 30 s. Its room is always kept, empty otherwise, so the
- *  name doesn't shift when it comes. */
+/** Reserve a stable row below the artist for the next track during the final 30 seconds. */
 @Composable
 private fun UpNextLine(center: Boolean = false, centerProgress: Float = if (center) 1f else 0f) {
     val nx = Preload.shown?.takeIf { !E.inPip && !E.ambient }
@@ -1251,8 +1244,8 @@ private fun Transport(big: Boolean, mid: Boolean = false) {
         if (sp) CtlIcon(Icons.Rounded.Shuffle, "Shuffle", size = 40.dp, enabled = Spotify.spState != null && "toggling_shuffle" !in Spotify.disallows, on = Spotify.shuffle, dot = true) { Spotify.toggleShuffle() }
         else if (shuf != null) CustomIcon(shuf, 40.dp)
         else CtlIcon(if (Local.muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp, if (Local.muted) "Unmute" else "Mute", enabled = E.src == "file") { Local.muted = !Local.muted }
-        // Spicy Lyrics Mobile's transport (0.58.0, the owner's pick): its glyphs, skips 52 dp wide, play / pause 9.25/12 of that,
-        // no round button; held they shrink to .9, let go they bounce
+        // Transport geometry adapted from Spicy Lyrics Mobile; held buttons shrink before release.
+
         val skipW = 52.dp
         SpicyGlyph(SpicyGlyphs.skip, skipW, "Previous", E.src != "none", mirror = true, nudge = -1) { E.prev() }
         SpicyPlay(skipW * (9.25f / 12f))
@@ -1371,7 +1364,8 @@ private fun BarIcon(icon: ImageVector?, desc: String, on: Boolean, d: Dp = 54.dp
     val a by animateFloatAsState(if (enabled) 1f else .4f, tween(220), label = "barok")
     // on: filled white with a dark icon, as the translate and romanize buttons, so on and off can't be mistaken
     val fg = androidx.compose.ui.graphics.lerp(Color.White, Color(0xFF111116), k)
-    // off: the glass (0.55.0: the cover's colour, a sheen and a rim that catches the light, over the frost behind it)
+    /* Shared glass material: neutral shade, artwork tint, directional highlights and floating shadow.
+   Reuse the existing blurred backdrop rather than adding a blur pass per surface. */
     // (Liquid glass, the experiment: what's behind through a lens, clear)
     Box(Modifier.size(d).alpha(a).pressScale(src).clip(CircleShape)
         .then(if (grouped) Modifier else Modifier.liquidFrost().drawBehind { glassBody(0f, 1f - k) })
@@ -1442,7 +1436,7 @@ private fun SpicyPlay(width: Dp) {
     Box(Modifier.size(76.dp).pressScale(src, .9f)
         .quickClick(src, true, null) { E.haptic(); E.toggle() }
         .semantics { contentDescription = if (playing) "Pause" else "Play" }, contentAlignment = Alignment.Center) {
-        // (the swap your round button had: a quarter turn, a springy scale and a fade; the owner: "not 1:1 like Mobile")
+        // Combine a quarter-turn, scale spring and fade when the play state changes.
         AnimatedContent(playing, transitionSpec = {
             (if (Pop.calm) fadeIn(tween(120)) togetherWith fadeOut(tween(100))
             else (fadeIn(tween(140)) + scaleIn(spring(.55f, 500f), initialScale = .45f)) togetherWith (fadeOut(tween(110)) + scaleOut(tween(150), targetScale = .45f)))
@@ -1618,8 +1612,8 @@ fun Cover(modifier: Modifier = Modifier) {
     }
 }
 
-/** Every song's screen as one with a Canvas (the owner's wish): over the background without one, the blurred Canvas's grade. On a
- *  phone on its side, as the stage's backdrop there: flat, brightness .65 at the default slider. A colour you picked stays as it is. */
+/** Apply consistent background grading. Landscape Canvas uses a flat stage grade;
+ * explicitly selected background colors are preserved. */
 @Composable
 private fun ScreenGrade(wide: Boolean, stage: Boolean) {
     val behindLyrics = !wide && E.screen == "lyrics" && Lyr.lines > 0 && !lyricBreakCover()
@@ -1697,8 +1691,8 @@ private fun CanvasBackdrop(wide: Boolean, centred: Boolean, stage: LandscapeStag
                 // edge), over a long, eased fade into the blurred Canvas behind
                 // the desktop's: darker at the top and the foot, for the text over it
                 drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = .4f), .22f to Color.Transparent, .52f to Color.Transparent, 1f to Color.Black.copy(alpha = .7f)))
-                // where the fade starts: the sharp video keeps most of its side (from .3 it took nearly half, the owner's complaint on
-                // 0.43.0), a little later in the middle
+                // Keep most of the landscape video sharp, with a shorter central fade.
+
                 val s = .6f + .1f * c
                 drawRect(Brush.horizontalGradient(0f to Color.Black, *Array(6) { i -> (s + (1 - s) * EASE_AT[i]) to Color.Black.copy(alpha = EASE_A[i]) }), blendMode = BlendMode.DstIn)
                 // in the middle, the same fade on the left

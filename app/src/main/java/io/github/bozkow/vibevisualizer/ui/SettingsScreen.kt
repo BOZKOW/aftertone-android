@@ -199,7 +199,7 @@ private fun pages(): List<Page> = listOf(
         Item.Ch("aHideSec", "Hide them after", listOf("2" to "2 seconds", "3" to "3 seconds", "5" to "5 seconds", "10" to "10 seconds"), "How long untouched while music plays."),
         Item.Sw("aLike", "Like button", "The heart beside a Spotify song’s name, to save it to your Liked Songs."),
         Item.Sub("Buttons under the controls"),
-        Item.Txt("The round buttons under play and pause. Settings is always the last one. Grouped controls and the glass timeline are experimental, adapted from Spicy Lyrics."),
+        Item.Txt("The round buttons under play and pause. Settings is always the last one. Grouped controls and the timeline layout are experimental, adapted from Spicy Lyrics."),
         Item.Ch("aBar1", "First button", BAR_CHOICES),
         Item.Ch("aBar2", "Second button", BAR_CHOICES),
         Item.Ch("aBar3", "Third button", BAR_CHOICES),
@@ -466,9 +466,8 @@ private fun SettingsContent(background: Backdrop?) {
             val topInset = WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top)
             val navH = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
             Row(Modifier.fillMaxSize().windowInsetsPadding(cutoutInsets().only(WindowInsetsSides.Horizontal))) {
-                // the header: as it always was at rest; scrolled, what would lie over the list turns into an island (the title
-                // goes, the search floats on its own: frosted glass over the list, which runs on behind it, blurred there, to the
-                // screen's top), fading only at the very top and foot (the owner: "keep the same look ... transform to an island")
+                // Collapse the settings header into a floating search island as the list scrolls.
+
                 val statusH = topInset.asPaddingValues().calculateTopPadding()
                 val edges = Modifier.fillMaxSize().fadeEdges(statusH + 12.dp, navH + 24.dp)
                 // The list survives a section visit; its expanded header measurement must survive too.

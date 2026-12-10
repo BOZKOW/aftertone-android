@@ -164,7 +164,7 @@ class LyricsRenderer {
     var lineAtTop: () -> Boolean = { false }   // the line being sung at the top, not the middle (the small window's setting)
     var softScroll: () -> Boolean = { false }  // on its side: the scroll glides, on the words' timing (scrollSecs)
     var quiet: () -> Boolean = { false }       // under Settings' blur: the lines' own blur and shadow rest (E.quiet)
-    var pipScroll: () -> Boolean = { false }   // the small window: the scroll stays as it was up to 0.41.5, the owner's wish (pipSungRow, pipTallLineTop)
+    var pipScroll: () -> Boolean = { false }   // Preserve PiP row-based scrolling (pipSungRow and pipTallLineTop).
     private var stepMs = 550.0                 // how long the glide to where the lyrics are placed next takes
     private var lyFreeY = 0f; private var lyFreeAt = 0.0
     var dragged = false
@@ -488,9 +488,8 @@ class LyricsRenderer {
         return breakCoverWindow(pos, end, next, S.xFocus)
     }
 
-    // the song's time as the lyrics go by it: never a moment back. The Spotify app's reports can put the clock a little back
-    // just after a line has started (a correction); the lyrics went back to the line before for it and on again: they
-    // jumped down and up, in every style (the owner's recording). A seek back is further, and goes back as ever
+    // Ignore minor backward clock corrections; explicit seeks may still move lyrics backward.
+
     private var linePos = -1.0; private var linePosAt = 0.0
     fun frame(t: Double, rawPos: Double, viewOn: Boolean) {
         val pos = if (rawPos < linePos && linePos - rawPos < .4 && t - linePosAt < 2000) linePos else rawPos
@@ -648,8 +647,8 @@ class LyricsRenderer {
         val hh = H
         // the small window can keep the line being sung just under its top, the room going to the lines coming next
         // (Spicy Lyrics Mobile 0.17)
-        // (upright too since 0.54.0, the owner's pick after Spicy Lyrics Mobile: the line being sung right under the song at the
-        // top, a little room above it for the one before; the small window keeps its own, nearer its top)
+        // Portrait lyrics also follow the header; PiP retains its own smaller top inset.
+
         var y = if (lineAtTop()) hh * topAt() - el.top else hh * (if (S.xFocus) .44f else .38f) - (el.top + el.h / 2)   // Focus: in the middle
         // two lines sung at once (a duet, or lines whose times overlap, as some Spicy Lyrics syncs have): both in view,
         // the pair around the middle, or in the whole height when it's taller; taller than the view, the newer one whole
@@ -1456,8 +1455,7 @@ class LyricsRenderer {
     fun bump() { busyUntil = now() + 3000; tick.longValue++ }
     private var busyUntil = 0.0
     private var drawnPos = Double.NaN
-    /** The frame's redraw: only while the song moves on or something settles (0.58.1, the owner: "stop rendering what isn't
-     *  moving"). Paused and settled, the lyrics aren't drawn again at all. */
+    /** Redraw while playback advances or a transition settles; remain idle when paused and settled. */
     private fun frameBump(t: Double, pos: Double) {
         if (pos != drawnPos) { drawnPos = pos; busyUntil = t + 3000 }
         if (t < busyUntil) tick.longValue++

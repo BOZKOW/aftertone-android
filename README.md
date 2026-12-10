@@ -2,81 +2,68 @@
 
 # Aftertone for Android
 
-**A music visualizer that puts sound, color and motion on your screen.**
+**A music visualizer for the music you already listen to.**
 
-Aftertone follows music from Spotify and other Android players, or plays audio files from your phone. Audio-reactive bars, changing colors, album artwork and video backgrounds share one player, with optional synchronized lyrics alongside them.
+Aftertone turns audio into moving bars, color and artwork. Follow Spotify or another compatible Android music player, or play files from your phone. Use it as a full-screen visualizer, add optional lyrics, or keep it nearby in picture-in-picture.
 
-[Download for Android](https://github.com/BOZKOW/aftertone-android/releases) · [Report a problem](https://github.com/BOZKOW/aftertone-android/issues) · [Service status](https://status.bozkow.cz)
+[Download](https://github.com/BOZKOW/aftertone-android/releases) · [Report a problem](https://github.com/BOZKOW/aftertone-android/issues) · [Service status](https://status.bozkow.cz)
 
-## Make music visible
+## Features
 
-- **Audio-reactive visualization.** Bass, mids and treble respond independently, with adjustable sensitivity, bar spacing, colors and motion. Automatic color contrast helps the bars stand out against changing backgrounds.
-- **Artwork and moving backgrounds.** Album colors shape the scene. The dynamic background blurs and warps animated artwork when it is available. Spotify Canvas and Apple Music animated artwork can add motion where available; still artwork remains the fallback. In portrait, optional soft Canvas blur follows the cover/header, controls, or both, and skips redundant passes when the whole Canvas is already blurred.
-- **A player that fits your screen.** Portrait and landscape layouts, customizable shortcut controls, frosted and Liquid Glass styles, picture-in-picture and an in-app always-on display (AOD).
-- **Your music sources.** Follow compatible Android media sessions or use the built-in local-file player with background playback. Available song information and controls depend on what the music app exposes.
-- **Control over performance.** Frame-rate limits, Low performance mode and reduced-motion options let you balance movement, effects and battery use.
+- **Audio visualization.** Independent bass, midrange and treble response, automatic sensitivity, adjustable bar spacing and colors that adapt to the background.
+- **Artwork and backgrounds.** Album colors, animated artwork and Spotify Canvas where available, with configurable blur and brightness.
+- **Player controls.** Track information, seeking and playback controls from compatible Android media sessions, plus a built-in local-file player.
+- **Flexible layouts.** Portrait, landscape, picture-in-picture, customizable shortcuts, frosted glass and Liquid Glass styles.
+- **Always-on mode.** An optional dimmed screen with a clock, still artwork, lyrics and visualizer. This runs inside Aftertone; it does not replace Android's system AOD.
+- **Performance settings.** Frame-rate limits, reduced motion and a Low performance mode.
 
-The visualizer stays enabled for local playback; its shortcut opens visualization settings. It temporarily slides away with the controls while you browse lyrics.
-
-The visualizer needs audio available on this phone. When music plays on another device without local audio, the bars turn off; any available song information and playback controls can remain active.
-
-## Starts with visualization
-
-New installations keep lyrics off until you enable them. Focus is the default lyrics style, with Bloom and Spring available in Settings. Canvas and animated artwork are enabled where available, while shrinking the cover during Canvas playback is off. Other compatible music players are followed automatically after Android notification access is granted.
-
-The Aftertone font preset uses Outfit for both the interface and lyrics. System and Spicy Lyrics (Inter) presets are also available. Always-on display (AOD) is an optional in-app dimmed screen, off by default; it does not replace Android’s system AOD. It uses smaller still artwork, a clock, optional lyrics and a visualizer capped at 30 FPS, with credits underneath. Long song names end with an ellipsis. Bluetooth playback changes keep it dim, while returning from PiP restarts the inactivity timer. Help & about offers a confirmed reset to the current settings defaults while retaining files and installation verification. Existing saved preferences are preserved across updates.
+The visualizer needs audio on this phone. When playback moves to another device, the bars turn off; available track information and controls can remain active. Audio capture and media controls depend on what Android and the music player expose.
 
 ## Optional lyrics
 
-Lyrics are **off by default on new installations**. Enable them to add line- or word-synchronized lyrics, duets and background vocals, romanization and translation. Focus, Bloom and Spring offer different ways to follow the words.
+Lyrics are off by default. Enable them to use online providers or import `.lrc` and `.ttml` files. Aftertone supports static, line-synchronized and word-synchronized lyrics, duets, background vocals, romanization and translation.
 
-Use supported online providers or import your own `.lrc` and `.ttml` files. Provider priority, lyric timing and translation options are configurable. Source and contributor credits appear with the lyrics. Online content depends on provider availability and access.
+Focus, Bloom and Spring provide different lyric presentations. Provider priority, timing and appearance are configurable. Provider and contributor credits accompany the lyrics. Online features depend on provider availability and access; Spicy Lyrics approval is pending.
 
-## Get started
+## Getting started
 
-**Android 12 or newer. Aftertone is currently a beta.**
+**Android 12 or newer. Aftertone is in beta.**
 
-1. Download `aftertone-android.apk` from [Releases](https://github.com/BOZKOW/aftertone-android/releases) and open it. Android may ask you to allow installation from your browser.
-2. Follow the setup guide. Grant notification access to discover the music apps’ media sessions, then select your audio source and visualization preferences.
-3. Play music in a compatible app, or choose a local audio file in Aftertone.
-4. If you want lyrics, turn on **Settings → Enable Lyrics**. Follow the browser verification there for hosted Spicy Lyrics access. No personal server or provider API key is needed.
+1. Download `aftertone-android.apk` from [Releases](https://github.com/BOZKOW/aftertone-android/releases) and install it. Android may ask you to allow installation from your browser.
+2. Follow the setup guide. Grant notification access for music-player integration and select an audio source.
+3. Play music in a compatible app, or open a local audio file in Aftertone.
+4. For lyrics, open **Settings → Enable Lyrics** and complete browser verification when requested. No personal server or provider API key is needed.
 
-For an existing installation, use **Settings → Help & about → Update now**. Updates retain settings and imported files; there is no need to uninstall.
+Updates are available in **Settings → Help & about** and install over the existing app. Keep the app installed to retain your settings and imported files.
 
-## Permissions and online services
+## Privacy and permissions
 
-Notification access is used to discover Android media sessions for track information, timing and controls. Aftertone does not use notification contents. Android may also require microphone permission for audio analysis; choosing the microphone source lets the visualizer react to sound around you. Audio analysis happens on the device, and audio is not uploaded.
+Audio analysis runs on the device; audio is not uploaded. Notification access discovers media sessions for track information, timing and controls. Aftertone does not read notification contents. Android also requires microphone permission for audio capture; the optional microphone source analyzes sound around you.
 
-Online artwork, video and lyric lookups send the metadata needed to find the content to the relevant services. Hosted providers use **https://vibe.bozkow.cz**; their secret keys stay on the server. Service status is available at [status.bozkow.cz](https://status.bozkow.cz). Local lyric files are not uploaded for lookup.
+Online lookups send track identifiers or metadata to content services. Hosted providers use an HTTPS backend with secret keys kept server-side. Installation verification uses public-key identifiers and Aftertone's own Cloudflare Turnstile enrollment, not the Spicy client SDK. The service and Cloudflare receive IP addresses and browser/connection information during verification. Artwork and video may load directly from provider CDNs.
 
-Browser verification uses Aftertone’s own Cloudflare Turnstile enrollment, not the Spicy client SDK. The service and Cloudflare receive IP addresses and browser/connection information during verification. Artwork and video requests also contact their providers and CDNs directly.
+Optional translation sends lyric text to the selected service. DeepL and AI services can receive full-song context; Google may supply missing romanization even when translation is off. Permission for external processing, source merging and Canvas integrations remains unresolved.
 
-Optional translation sends lyric text to the selected provider. DeepL and AI translation can receive full-song context; missing romanization can use Google even with translation turned off. Spicy approval and permission for external processing, source merging and Canvas integrations remain unresolved. Working access does not establish approval.
+Local lyric files are not uploaded for lookup. Spicy-derived caches are limited to seven or at most thirty days from verified original fetching; reuse does not extend their lifetime. Online lyric text and timings have no export feature and are excluded from Android backup. The full notice, including cleanup and widget limitations, is in **Settings → Help & about → Privacy & online services**.
 
-Spicy-derived cached content requires verified original-fetch information and expires within seven or at most thirty days, including derivatives. Reusing or saving it does not renew its age. Downloaded lyrics and timings have no export feature and are excluded from Android backup. See **Settings → Help & about → Privacy & online services** for the full in-app notice and background cleanup/widget limitations.
+## Troubleshooting
 
-Aftertone does not require an account for local playback, visualization or Android media-session following. Provider access and optional Spotify Web API features have their own requirements.
+Use **Settings → Help & about → Report a problem** or **Copy troubleshooting details**. Reports can include your device, settings, current music app, song and lyrics provider. Review them before sharing. Reports are not submitted automatically; submitting a GitHub issue requires a GitHub account.
 
-## Report a problem
+## Building
 
-Open **Settings → Help & about → Report a problem**. Describe the issue and review the report before submitting it on GitHub. Optional troubleshooting details can include the current song, music app, lyrics provider, device information and relevant settings. You can also copy the details to share yourself.
-
-Reports are not submitted automatically. A GitHub account is needed to submit an issue; copying a report does not require one. Keep private information out of anything you share.
-
-## Development
-
-Native Kotlin and Jetpack Compose, with Material 3 Expressive, Media3, OkHttp and kuromoji. The project uses AGP 9.4, compileSdk 37 and minSdk 31.
+Aftertone is a native Kotlin app using Jetpack Compose, Material 3 Expressive, Media3, OkHttp and kuromoji. It uses compileSdk 37, targetSdk 36 and minSdk 31.
 
 ```sh
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-GitHub Actions builds pushes. Tags in the form `android-vX.Y.Z` build signed APK releases using `RELEASE_NOTES.md`. Tagged builds require the existing release-signing secrets so they remain compatible with installed versions. Both the Aftertone APK filename and its legacy download alias are published for updater compatibility.
-
-See [backend documentation](backend/README.md) for the hosted service and [release notes](https://github.com/BOZKOW/aftertone-android/releases) for version-specific changes.
+GitHub Actions builds APKs. Release tags use `android-vX.Y.Z`; signing configuration is required to produce updates compatible with existing installations. See [backend documentation](backend/README.md) for the service and [Releases](https://github.com/BOZKOW/aftertone-android/releases) for version history.
 
 ## Credits and license
 
-Made by [BOZKOW](https://github.com/BOZKOW), [Claude Code](https://claude.com/claude-code), [NikkiHonzulu](https://github.com/NikkiHonzulu) and [Codex](https://openai.com/codex/). **Aftertone is unofficial and is not made by, endorsed by, or affiliated with Spicy Lyrics.** Its lyrics animation and selected player features are adapted from [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics) and [Spicy Lyrics Mobile](https://github.com/spicylyrics/mobile).
+Made by [BOZKOW](https://github.com/BOZKOW), [Claude Code](https://claude.com/claude-code), [NikkiHonzulu](https://github.com/NikkiHonzulu) and [Codex](https://openai.com/codex/).
 
-Aftertone is licensed under the [GNU Affero General Public License v3.0](LICENSE). See [Credits and acknowledgements](docs/CREDITS.md) for the detailed origins of adapted features, contributors, fonts, libraries and artwork.
+**Aftertone is unofficial and is not made by, endorsed by, or affiliated with Spicy Lyrics.** Its lyrics animation and selected player features are adapted from [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics) and [Spicy Lyrics Mobile](https://github.com/spicylyrics/mobile).
+
+Licensed under [AGPL-3.0](LICENSE). See [Credits and acknowledgements](docs/CREDITS.md) for third-party code, fonts, libraries and artwork.

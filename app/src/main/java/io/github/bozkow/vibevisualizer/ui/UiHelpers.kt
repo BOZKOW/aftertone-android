@@ -83,18 +83,15 @@ import androidx.compose.ui.unit.sp
 import io.github.bozkow.vibevisualizer.core.S
 import io.github.bozkow.vibevisualizer.engine.E
 
-/* ---- Glass (0.55.0, the owner's pick: frosted, tinted with the song's colour, everywhere) ----
-   Over what's behind it (blurred already: the player's frost, the blurred background under Settings and the sheets) a
-   little shade so white words read on anything, a touch of the cover's colour, a sheen from the top, and a rim that catches
-   the light along the top and again faintly at the foot; a soft shadow under the pieces that float. It looked "cheap" as a
-   flat white film with an even thin edge. Never a live blur of its own. ---- */
+/* Shared glass material: neutral shade, artwork tint, directional highlights and floating shadow.
+   Reuse the existing blurred backdrop rather than adding a blur pass per surface. */
 val GlassFill = Color.Black.copy(alpha = .16f)
 val GlassEdge = Color.White.copy(alpha = .22f)
 
 /** The rim: bright along the top, fading down the sides, a faint line of light again at the foot. With Liquid glass (the
  *  experiment, the whole design): the light catching it at the top left, brighter, a glint again at the bottom right. */
-// (0.56.1, the owner: "too bright… get the glass from Spicy Lyrics Mobile", its 0.19's: SpicyGlass in SpicyTokens.kt: a 1 px ring
-// at .16 white, a bright line along the top at .36 and a fainter one at the foot at .18)
+// Directional frost highlights: strongest at the top, with a fainter lower rim.
+
 private val FrostRim: Brush = Brush.verticalGradient(0f to Color.White.copy(alpha = .36f), .14f to Color.White.copy(alpha = .16f), .86f to Color.White.copy(alpha = .16f), 1f to Color.White.copy(alpha = .18f))
 private val LiquidRim: Brush = Brush.linearGradient(0f to Color.White.copy(alpha = .44f), .3f to Color.White.copy(alpha = .12f), .62f to Color.White.copy(alpha = .04f), 1f to Color.White.copy(alpha = .25f))
 val GlassRim: Brush get() = if (liquidOn()) LiquidRim else FrostRim
@@ -116,7 +113,7 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.glassBody(shade: Float = .1
     // One material throughout the app: the player's capsule, over each surface's existing backdrop.
     // Keep shade in the API for callers; panels no longer get a separate opaque plate.
     drawRect(GlassFill.copy(alpha = GlassFill.alpha * k))
-    // your own touch over it (0.58.1, the owner: "not 1:1 like Spicy Lyrics Mobile"): a light wash of the song's colour
+    // Add the current artwork or Canvas tint.
     // (the Canvas's while one plays)
     drawRect(io.github.bozkow.vibevisualizer.engine.Visuals.glassTint.copy(alpha = .08f * k))
 }

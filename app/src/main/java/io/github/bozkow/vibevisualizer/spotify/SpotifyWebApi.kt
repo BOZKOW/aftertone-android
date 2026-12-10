@@ -88,8 +88,8 @@ object Spotify {
     private var likeTok = 0
     private var spLibOld = false
 
-    // Spotify's Web API isn't used since 0.57.0 (the owner: "everything local", what plays and its controls from Android; the
-    // Spotify app is followed as any music app, through its media session). The code stays, never connected
+    // Android media sessions supply playback state and controls; legacy Web API paths remain disconnected.
+
     val connected get() = false
     fun hasScope(x: String) = cfg.spScope.isEmpty() || cfg.spScope.split(' ').contains(x)   // unknown (older logins): just try
 

@@ -72,8 +72,7 @@ fun VibeRoot() {
             val covered = (!live && setT.currentState && setT.isIdle) || (wizT.currentState && wizT.isIdle)
             val sK by animateFloatAsState(if (live && E.settingsPage != null) 1f else 0f, tween(if (E.settingsPage != null) 320 else 240), label = "sblur")
             androidx.compose.runtime.SideEffect { E.quiet = live && sK >= .99f && E.settingsPage != null && !E.inPip }
-            // Glass: the player blurs behind the sheets (and behind the heat warning)
-            // (every window since 0.58.0: questions and the App updated card too, the owner: "blur behind every window")
+            // Reuse the player backdrop for sheets, dialogs and update cards.
             val win = E.sheet != null || E.noticeOpen != null || E.ask != null || io.github.bozkow.vibevisualizer.engine.Updates.updated != null
             val qK by animateFloatAsState(if (win && !S.low) 1f else 0f, tween(260), label = "qblur")
             // Settings blur too while a window is open over them (it blurred only the player, under Settings' own blur)

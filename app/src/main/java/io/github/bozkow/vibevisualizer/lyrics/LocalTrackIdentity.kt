@@ -14,7 +14,7 @@ internal fun localTrackIdentity(file: String, title: String?, artist: String?, a
         duration = duration.takeIf { it.isFinite() && it > 0 } ?: 0.0, file = file, year = year)
 }
 
-/** Online cache identity is stricter than the owner's manually associated TTML/LRC keys. */
+/** Online lookup keys require stricter identity matching than manually associated local lyric files. */
 internal fun onlineLyricsIdentity(m: SongMeta): String = if (m.file.isNotBlank())
     listOf("local-v2", m.uri, m.file, m.title, m.artist, m.album, m.isrc, m.duration.toString()).joinToString("|")
 else listOf(m.id, m.artist, m.title, Math.round(m.duration).toString()).joinToString("|")

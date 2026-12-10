@@ -91,12 +91,10 @@ object Net {
         online.value = nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
-
     fun mark(name: String, ms: Long?, status: Int?) { stats[name] = NetStat(ms, status, System.currentTimeMillis()) }
 
-    // an answer that came as its wait was given up (a timeout, a song change) is closed here, never on the waiter's own
-    // thread: that's often the main thread, and closing an https answer writes to the network (Android stops the app for
-    // that: a crash on the owner's phone, 0.49.1)
+    // Close abandoned HTTP responses on a worker; TLS cleanup may perform network I/O.
+
     private val closer = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "vv-close").apply { isDaemon = true } }
 
     suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->

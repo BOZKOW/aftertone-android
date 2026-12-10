@@ -103,9 +103,8 @@ class MainActivity : ComponentActivity() {
             window.attributes = window.attributes.apply { screenBrightness = if (on) minOf(sys, S.i("aAmbBright").coerceIn(3, 60) / 100f) else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
         } }
         lifecycleScope.launch { snapshotFlow { S.b("aHideStatus") to S.b("aHideNav") }.collect { bars() } }
-        // Ambient mode with only its clock asks for little (10 Hz): nothing new is drawn, and a variable-rate (LTPO) screen idles right
-        // down by itself; a touch brings the full rate back. Anywhere lyrics show, it mustn't: no low vote, no mode pinned, and the
-        // system's own saving on the refresh rate off, as the owner's S25 dropped to 1 Hz in the lyrics
+        // Use a low refresh-rate vote for the AOD clock, restoring the normal vote on interaction.
+        // Disable display power-saving while lyrics animate; some Samsung panels otherwise drop to 1 Hz.
         lifecycleScope.launch {
             snapshotFlow { listOf(S.str("fpscap"), S.low, E.ambient && !E.ambientMoves(), E.lyricsVisible() && io.github.bozkow.vibevisualizer.engine.Lyr.lines > 0 && E.settingsPage == null, E.ambient) }.collectLatest { values ->
                 val (c, low, clock, words) = values

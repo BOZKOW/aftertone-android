@@ -118,7 +118,7 @@ object E {
     /** Every message goes to the space at the top: hard errors with their one button, notices (good news, warnings,
      *  waits) as words alone, with nothing to press. */
     fun snack(n: Snack) {
-        // only errors are shown since 0.58.0 (the owner: "get rid of all the notifications except errors, not warnings")
+        // Warnings do not enter the persistent notice queue.
         if (n.kind != "err") return
         if (notes.any { it.msg == n.msg }) return
         notes.add(n); while (notes.size > 4) notes.removeAt(1)
@@ -275,8 +275,8 @@ object E {
     fun onMediaTrack(force: Boolean = false, settled: Boolean = false) {
         if (src != "media") return
         val t0 = MediaApps.title; if (t0.isEmpty()) return
-        // into or out of Spotify's DJ only once it holds for 1.5 s: while the DJ talks over a song's start, the Spotify app
-        // swaps its item between the DJ and the song again and again, and everything switched with it every second (the owner)
+        // Debounce DJ transitions for 1.5 s; Spotify may alternate between DJ and track metadata.
+
         val djNow = MediaApps.pkg == SpotifyApp.PKG && isDjItem(MediaApps.artist, MediaApps.durMs)
         MediaApps.note("app: track '" + t0 + "' dj=" + dj + " djNow=" + djNow + (if (settled) " settled" else "") + (if (force) " force" else ""))
         if (!settled && !force && djNow != dj && title.isNotEmpty()) {
@@ -293,8 +293,8 @@ object E {
         curArtistId = ""
         // Spotify's DJ talking (the Spotify app names it "Up next" by "DJ X", a few seconds long): its note and its own picture
         if (MediaApps.pkg == SpotifyApp.PKG && isDjItem(MediaApps.artist, MediaApps.durMs)) {
-            // already in the DJ: only its name and a new picture (each update of the DJ's item cleared everything and set it
-            // all up again: the owner's "the DJ is still tweaking")
+            // Update DJ metadata without resetting the player.
+
             if (dj) {
                 if (title != t0 || artist != MediaApps.artist) { title = t0; artist = MediaApps.artist }
                 val b = MediaApps.cover()
@@ -331,8 +331,8 @@ object E {
         if (!mediaArt) Vibe.scope.launch {
             delay(700)   // (the real picture often follows the name within a moment)
             if (tok != coverTok || mediaArt) return@launch
-            // no picture with it, but its address (the Spotify app's spotify:image:…, read as Spicy Lyrics reads it): covers
-            // went missing in 0.57.0, the owner's report
+            // Artwork may arrive as a URI before its bitmap is available.
+
             for (u in MediaApps.artUrls()) if (setCover(u, "From " + MediaApps.appName(), tok, canApply = { !mediaArt })) { mediaArt = true; return@launch }
             MediaApps.mediaFileUri?.let { uri ->
                 val art = Images.embedded(uri)
@@ -460,10 +460,8 @@ object E {
     private var mediaArtSig: IntArray? = null
     private var mediaArtW = 0
 
-    /** Is [bm] another picture than the one shown? 0 the same, 1 the same one sharper, 2 a different one. The Spotify app
-     *  sends its picture again with every update as a new image (20 in a third of a second as a song starts and all through
-     *  the DJ, at 300 and 540 px: the owner's debug info, 0.58.3), and each one played the cover's change and faded the
-     *  colours anew: the DJ "switching songs every second". So what it shows is compared, not which image it is. */
+    /** Compare artwork content rather than bitmap identity. Returns 0 for equal content,
+     * 1 for a sharper copy, and 2 for different artwork. Spotify frequently reissues bitmap instances. */
     private fun picNews(bm: android.graphics.Bitmap): Int {
         if (bm.generationId == mediaArtGen) return 0
         val s = picSig(bm) ?: return 2
@@ -510,9 +508,8 @@ object E {
     private var appShown = ""; private var appArt = false
     fun onAppSong(t: String, a: String, art: android.graphics.Bitmap?) {
         if (t.isEmpty() || t == title || src != "spotify" || aheadId.isNotEmpty()) return   // (a skip from here: shown already)
-        // the DJ talking, as the Spotify app names it ("Up next" in your language, by "DJ X", a few seconds long): the Web API
-        // didn't always say so (an item of an unknown kind), and its lookups for a song called "Up next" found nothing or
-        // the wrong thing (the owner: the DJ "doesn't work"). Its note shows, with the DJ's own picture
+        // Recognize short DJ announcements before attempting a song lookup.
+
         if (isDjItem(a, SpotifyApp.durMs)) {
             if (!dj) onSpDj()
             djApp = true   // (also when the Web API saw the DJ first: the app's next song ends it)
@@ -566,8 +563,7 @@ object E {
      *  back. */
     var dj = false; private set
 
-    /** The Spotify app's details changed without a new name (its picture often comes after the name): while the DJ talks,
-     *  the picture is the DJ's own, which the Web API never gives (the owner: "the DJ keeps the last cover"). */
+    /** Refresh artwork received after track metadata, including the DJ's own artwork. */
     fun onAppMeta() {
         if (src != "spotify") return
         if (SpotifyApp.year.isNotBlank()) year = SpotifyApp.year
@@ -604,8 +600,8 @@ object E {
         val named = SpotifyApp.title.isNotEmpty() && SpotifyApp.title != title   // the Spotify app's name for it, when it has moved on
         title = if (named) SpotifyApp.title else "DJ"; artist = if (named) SpotifyApp.artist else "Spotify"; year = ""; album = ""; status = "Spotify"; trackVer++
         if (named) appShown = title
-        // the DJ's own picture, as the Spotify app shows it (the Web API often names the DJ first, and the app's report of the
-        // same name then changed nothing: the last song's cover stayed, the owner's screenshot); it may come a moment later
+        // DJ artwork may arrive after its name; refresh it independently.
+
         djArtKey = ""; djCover()
         // its note shows also with No lyrics notice off: it's about the DJ, not a song without lyrics
         Lyr.clear("Lyrics aren’t available with the DJ", "The DJ talks between the songs and mixes them together, so there’s nothing to line lyrics up with. They’re back with the next song.", "none", always = true)
@@ -1083,9 +1079,8 @@ object E {
     fun shareIntent(text: String) = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
 }
 
-/** An item the Spotify app plays that is its DJ talking, not a song: by its DJ's name ("DJ X", Spotify's DJ; "DJ Livi", the
- *  Spanish one) and, when its length is known, a short one (the owner's showed 0:05). A real song by an artist of that name
- *  runs longer than 90 s. */
+/** Identify short Spotify DJ announcements by presenter name and duration.
+ * Longer tracks by artists with similar names remain ordinary songs. */
 fun isDjItem(artist: String, durMs: Long): Boolean {
     val a = artist.trim()
     if (!a.equals("DJ X", ignoreCase = true) && !a.equals("DJ Livi", ignoreCase = true)) return false

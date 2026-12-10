@@ -237,8 +237,7 @@ fun NoticeDetail() {
 @Composable
 private fun Modifier.glassCard(): Modifier = this.glass(RoundedCornerShape(20.dp))
 
-/** Just updated (0.58.0, the owner's pick: a card at once, not a notice): the version and what's new in it, from the notes that
- *  come with the app; OK closes it, and it doesn't come again until the next update. */
+/** Show bundled release notes once after an update, dismissed with OK. */
 @Composable
 fun UpdatedCard() {
     val u = io.github.bozkow.vibevisualizer.engine.Updates.updated

@@ -4,11 +4,9 @@ Aftertone is an unofficial project. It is not made by, endorsed by, or affiliate
 
 Made by [BOZKOW](https://github.com/BOZKOW), [Claude Code](https://claude.com/claude-code), [NikkiHonzulu](https://github.com/NikkiHonzulu) and [Codex](https://openai.com/codex/).
 
-Codex-assisted changes can also be identified by their Codex co-author attribution in the Git commit history.
-
 The lyrics animation (word and letter springs, fill gradient, line dimming and blur), the instrumental-break dots, the
 credits layout and the way romanization is done are adapted from [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics)
-by Spikerko and the Spicy Lyrics contributors (GNU AGPL-3.0). Its spring model is itself a port of
+by Spikerko and the Spicy Lyrics contributors (GNU AGPL-3.0). Its spring model is adapted from
 [spr](https://github.com/Fraktality/spr) by Fraktality (MIT).
 
 Features adapted from [Spicy Lyrics Mobile](https://github.com/spicylyrics/mobile) by TheX24 (GNU AGPL-3.0): background vocals in
@@ -19,13 +17,16 @@ file names, word timing in LRC lyrics and the translations under their lines, th
 behind the lyrics, the small window's line at the top, the One UI widget size fix, Apple Music's animated covers, your
 own background color, Keep syllable pace, the language of the lyrics' own translations, the Unison, LRCMux, lrc.red,
 KuGou, QQ Music and Kuwo sources, the translation services, session stickiness, Spicy Lyrics' Canvas service, Ambient
-mode, the widget, the Now Playing layout, its glass (0.19), its transport and timeline, reading the Spotify song ID and
+mode, the widget, the Now Playing layout, its transport and timeline, reading the Spotify song ID and
 the player's own buttons from Android, Chinese read by word, keeping lyrics longer, and the optional lyric-source
 merge matcher (preferred wording with safely matched donor timing). Its LRCMux source is itself
 adapted from Lyrica's lrcmux adapter (MIT).
 
-Japanese, Korean and Chinese romanization by line, Join split words, Up next and the name scrolling follow Spicy Lyrics
+Japanese, Korean and Chinese romanization by line, Join split words, Up next and name scrolling are adapted from Spicy Lyrics
 6.5 (romanization by TheX24 for Spikerko/spicy-lyrics).
+
+Winter decorations are inspired by Spicy Lyrics' winter mode and implemented with Aftertone's native Android renderer.
+Aftertone's frosted and Liquid Glass materials use its native Android renderer.
 
 Aftertone’s default app and lyrics font is [Outfit](https://github.com/Outfitio/Outfit-Fonts), bundled with its SIL Open Font License 1.1.
 
@@ -34,6 +35,5 @@ License 1.1). Japanese romanization uses [kuromoji](https://github.com/atilika/k
 the dictionaries of [pinyin](https://github.com/hotoo/pinyin) 4.0.0 by 闲耘 (MIT).
 
 The optional dance artwork is fetched from [Guyutongxue’s project](https://github.com/guyutongxue/shigure-ui-dance-css), which credits [ががめ](https://x.com/utsugame) for the original animation and illustration. The artwork and its CSS are not bundled in the APK.
-
 
 Aftertone is licensed under the [GNU AGPL-3.0](../LICENSE). Existing copyright and licence notices remain in the source files.
