@@ -9,7 +9,7 @@ credits layout and the way romanization is done are adapted from [Spicy Lyrics](
 by Spikerko and the Spicy Lyrics contributors (GNU AGPL-3.0). Its spring model is adapted from
 [spr](https://github.com/Fraktality/spr) by Fraktality (MIT).
 
-Features adapted from [Spicy Lyrics Mobile](https://github.com/spicylyrics/mobile) by TheX24 (GNU AGPL-3.0): background vocals in
+Features adapted/inspired from [Spicy Lyrics Mobile](https://github.com/spicylyrics/mobile) by TheX24 (GNU AGPL-3.0): background vocals in
 brackets and a song's own lyrics delay, the lyric clock that reads music apps' position reports, the timing kept per
 audio output, the lookup order (the first source alone, then the rest at once, better timing winning), the back-off
 for failing sources, independently bounded source requests, the song-change handling at the end of a track, the cleaning of
