@@ -66,7 +66,7 @@ fun AmbientScreen(modifier: Modifier = Modifier) {
             val now = java.util.Date()
             val pat = if (android.text.format.DateFormat.is24HourFormat(ctx)) "HH:mm" else "h:mm"
             val loc = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]   // follows a language change while it's open
-            Column(horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start) {
+            Column(Modifier.padding(horizontal = 24.dp), horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start) {
                 if (S.b("aAmbClock")) {
                     // a new minute rolls in from below
                     androidx.compose.animation.AnimatedContent(java.text.SimpleDateFormat(pat, loc).format(now),
@@ -87,7 +87,7 @@ fun AmbientScreen(modifier: Modifier = Modifier) {
         @Composable fun Song(center: Boolean) {
             val cover = S.b("aAmbCover"); val song = S.b("aAmbSong")
             if (!cover && !song) return
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (center) Arrangement.Center else Arrangement.Start, modifier = Modifier.widthIn(max = 420.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (center) Arrangement.Center else Arrangement.Start, modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 420.dp)) {
                 if (cover) CoverArt(Modifier.size(if (song) 40.dp else 64.dp), corner = 10.dp, small = true, motion = false)
                 if (cover && song) Spacer(Modifier.width(14.dp))
                 if (song) Column(Modifier.weight(1f, fill = false), horizontalAlignment = if (center && !cover) Alignment.CenterHorizontally else Alignment.Start) {
@@ -100,12 +100,14 @@ fun AmbientScreen(modifier: Modifier = Modifier) {
             var h by remember { mutableFloatStateOf(0f) }
             Column(m) {
                 Box(Modifier.weight(1f).fillMaxWidth().onSizeChanged { h = it.height.toFloat() }) {
-                    LyricsPane(Modifier.fillMaxSize(), areaHeightPx = h, padStart = 24f, padEnd = 24f)
+                    // Own the side inset once, inside the renderer, leaving room for edge glows.
+                    // Main vocals align left and duet vocals align right across the available width.
+                    LyricsPane(Modifier.fillMaxSize(), areaHeightPx = h, padStart = 24f, padEnd = 24f, edgeFeather = 48.dp)
                 }
 
             }
         }
-        Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (side) Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Song(true)
@@ -119,8 +121,8 @@ fun AmbientScreen(modifier: Modifier = Modifier) {
                 Clock(true)
                 if (lyricsOn) Words(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp)) else Spacer(Modifier.weight(1f))
             }
-            if (S.b("aAmbBars")) BarsView(Modifier.fillMaxWidth().height(if (side) 48.dp else 64.dp))
-            if (lyricsOn) Lyr.credit?.let { CreditsLine(it, Modifier.fillMaxWidth().padding(top = 4.dp)) }
+            if (S.b("aAmbBars")) BarsView(Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(if (side) 48.dp else 64.dp))
+            if (lyricsOn) Lyr.credit?.let { CreditsLine(it, Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp)) }
         }
     }
 }

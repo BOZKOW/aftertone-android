@@ -123,7 +123,7 @@ private fun bandStops(a: Float, b: Float, rp: Float, ends: Float, middle: Float)
  *  placed and where they're touched. Not the Focus style's: its lines fly in and out by themselves. */
 @Composable
 fun LyricsPane(modifier: Modifier = Modifier, areaHeightPx: Float = 0f, stablePlacementHeight: Boolean = false, compact: Boolean = false, padStart: Float = 22f, padEnd: Float = 30f, problems: Boolean = true, behind: Boolean = false,
-               startRoom: androidx.compose.ui.unit.Dp = 40.dp) {
+               startRoom: androidx.compose.ui.unit.Dp = 40.dp, edgeFeather: androidx.compose.ui.unit.Dp = 0.dp) {
     val gc = LocalGraphicsContext.current
     val view = Lyr.view
     val dens = LocalDensity.current
@@ -231,6 +231,12 @@ fun LyricsPane(modifier: Modifier = Modifier, areaHeightPx: Float = 0f, stablePl
                     // the clear band: sharp between two fades (wider for a line too tall for it)
                     val t = (view.bandTop() / h).coerceIn(0.001f, .98f); val b = (view.bandBottom() / h).coerceIn(t + .001f, .999f)
                     drawRect(Brush.verticalGradient(0f to Color.Transparent, t to Color.Black, b to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                }
+                // A tall active line can expand the clear band all the way to the viewport edge.
+                // Keep a separate, bounded feather so it never becomes a hard cut above the AOD bars.
+                if (h > 0 && edgeFeather > 0.dp) {
+                    val feather = (edgeFeather.toPx() / h).coerceIn(.001f, .25f)
+                    drawRect(Brush.verticalGradient(*bandStops(0f,1f,feather,0f,1f)), blendMode = BlendMode.DstIn)
                 }
             }
             // the area itself, inside all that: where the lines are touched (out there they're only seen behind the rest, and the
