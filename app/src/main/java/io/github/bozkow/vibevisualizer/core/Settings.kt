@@ -45,7 +45,7 @@ object Defaults {
         "lprov" to "spicy:1,spotify:1,lrclib:1,netease:1", "loff" to 0, "lsize" to 100, "lblur" to true,
         "winterMode" to "december", "winterReact" to true, "winterWhen" to "all", "winterAmount" to 100,
         "winterFrost" to true, "winterAlways" to false, "winterLyrics" to true,
-        "canvasOn" to true, "cvCameraSoft" to true, "cvPlayerBlur" to "both", "low" to false, "perfAsk" to true, "anim" to "system", "lDesync" to "ask", "design" to "glass",
+        "canvasOn" to true, "cvCameraSoft" to true, "cvPlayerBlur" to "both", "low" to false, "anim" to "system", "lDesync" to "ask", "design" to "glass",
         "uiHide" to "idle", "xRefCred" to true, "xScrub" to true, "xSkeleton" to true, "xKeep" to true, "xBgPop" to true,
         "xDance" to false, "xDancePart" to "all", "xDanceBeat" to true, "xRefSimple" to true, "ljoin" to false, "lbgBr" to false,   // (xRefSimple: Bloom is always refreshed since 0.52.0; ljoin: ljoinMode != "off", for backups)
         // Android only

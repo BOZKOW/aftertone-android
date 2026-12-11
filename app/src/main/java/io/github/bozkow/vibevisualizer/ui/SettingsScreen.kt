@@ -367,14 +367,13 @@ private fun pages(): List<Page> = listOf(
     Page("perf", "Performance & battery", VIcons.bolt, listOf(
         Item.Sw("low", "Low performance mode", "For a slower or hot phone: no animations, blurs or frost, no moving background, the cover's colours even with a Canvas, 30 frames a second."),
         Item.Sw("aSaverLow", "Low performance mode with Power saving", "Turns on by itself while the phone’s Power saving is on, and off again when it ends (if it came on that way)."),
-        Item.Sw("perfAsk", "Suggest Low performance mode when needed", "Watches how smoothly the app runs while a song plays. If the phone can’t keep up or the battery is low, a card offers to turn Low performance mode on."),
         Item.Sub("Comfort"),
         Item.Sw("aCalm", "Motion sickness", "Less movement on screen. The lyrics stay where they are and change line with a soft fade instead of scrolling, the words fill in without bouncing or lifting, lines don't fly in or out, long names end in “…” instead of sliding, the background holds still and screens change without sliding. The lyrics keep exact time; the bars and the Canvas still move."),
         Item.Sub("Smoothness"),
         Item.Ch("fpscap", "Limit frame rate", listOf("0" to "Off (as fast as the screen)", "30" to "30 fps", "60" to "60 fps", "90" to "90 fps", "120" to "120 fps"), "How often the animations redraw. 60 fps by default: more is smoother on a 120 Hz screen but warms the phone up and uses more battery."),
         Item.Ch("anim", "Animations", listOf("system" to "Follow the system setting", "on" to "Always on", "off" to "Off"), "“Follow the system setting” turns the animations off when Android’s Remove animations is on (Settings → Accessibility)."),
         Item.Sw("fps", "Show FPS"),
-    ), sub = "Low performance mode, Power saving, the heat warning, frame rate, animations", group = 3),
+    ), sub = "Low performance mode, Power saving, frame rate, animations", group = 3),
     Page("exp", "Experiments", Icons.Rounded.Science, listOf(
         Item.Txt("Ideas being tried out. They may change, or go away, in a later version. The lyrics ones (the Focus style, Refined credits, Background vocal pop-out, Keep overlapping lines) are in Lyrics, beside what they go with."),
         Item.Sub("Player previews"),

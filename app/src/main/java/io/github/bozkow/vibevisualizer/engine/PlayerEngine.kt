@@ -3,8 +3,6 @@ package io.github.bozkow.vibevisualizer.engine
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
-import android.os.BatteryManager
-import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -915,7 +913,6 @@ object E {
 
     fun frame(t: Double) {
         Lyr.checkRetention()
-        Perf.tick(t)
         // Limit frame rate: time adds up between screen refreshes and a frame is drawn once a whole frame's worth has
         // passed, so 60 on a 120 Hz screen really gives 60
         val cap = S.str("fpscap").toIntOrNull() ?: 0
@@ -1065,15 +1062,6 @@ object E {
         runCatching { io.github.bozkow.vibevisualizer.spotify.SessionListener.current?.requestUnbind() }
         runCatching { Vibe.app.stopService(Intent(Vibe.app, io.github.bozkow.vibevisualizer.media.PlaybackService::class.java)) }
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ android.os.Process.killProcess(android.os.Process.myPid()) }, 400)
-    }
-
-    /* ================= battery: offer Low performance mode when it's low ================= */
-    fun batteryCheck() {
-        val bm = Vibe.app.getSystemService(BatteryManager::class.java) ?: return
-        val lvl = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-        if (!bm.isCharging && lvl in 1..20) Perf.suggest("battery", lvl / 100.0)
-        val pm = Vibe.app.getSystemService(PowerManager::class.java)
-        if (pm?.isPowerSaveMode == true && !S.low && !S.b("aSaverLow")) Perf.suggest("saver", 0.0)   // with "With Power saving" on, it's turned on instead
     }
 
     fun shareIntent(text: String) = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
