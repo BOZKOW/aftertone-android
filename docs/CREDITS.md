@@ -14,7 +14,7 @@ brackets and a song's own lyrics delay, the lyric clock that reads music apps' p
 audio output, the lookup order (the first source alone, then the rest at once, better timing winning), the back-off
 for failing sources, independently bounded source requests, the song-change handling at the end of a track, the cleaning of
 file names, word timing in LRC lyrics and the translations under their lines, the delay per music app, the Canvas
-behind the lyrics, the small window's line at the top, the One UI widget size fix, Apple Music's animated covers, your
+behind the lyrics, the small window's line at the top, the One UI widget size fix, animated-artwork lookup and initial player setup, your
 own background color, Keep syllable pace, the language of the lyrics' own translations, the Unison, LRCMux, lrc.red,
 KuGou, QQ Music and Kuwo sources, the translation services, session stickiness, Spicy Lyrics' Canvas service, Ambient
 mode, the widget, the Now Playing layout, its transport and timeline, reading the Spotify song ID and
