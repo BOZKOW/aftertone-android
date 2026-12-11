@@ -5,11 +5,11 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
-/** Track-level normalization, not a beat follower: learn the initial level, then adapt over seconds.
- * The spectrum remains free to express the music's dynamics. Each frequency range owns an instance.
- * Silence holds the level and quiet recordings have bounded gain; peaks use a soft output ceiling. */
+/** Initial per-band gain estimate while SessionGain collects a useful history.
+ * Silence holds the reference; peaks use a soft output ceiling. */
 class AutoGain {
     var level = .3f; private set
+    internal var inputLevel = 0f; private set
     private var sorted = FloatArray(0)
     private var initialized = false
     private var heardMs = 0.0
@@ -17,9 +17,16 @@ class AutoGain {
 
     fun reset() { level = .3f; initialized = false; heardMs = 0.0; overloadedMs = 0.0 }
 
+    internal fun restoreLevel(reference: Float) {
+        if(reference.isFinite() && reference in SessionGain.MIN..SessionGain.MAX) {
+            level=reference; initialized=true; heardMs=1500.0
+        }
+    }
+
     /** The gain for this frame's bars [raw] (0 and up), [dt] ms after the last. */
     fun gain(raw: FloatArray, n: Int, dt: Double): Float {
         val l = topQuarter(raw, n)
+        inputLevel=l
         if (l > QUIET && dt > 0) {
             if (!initialized) { level = max(l, TARGET / (MAX * MAX)); initialized = true }
             val settling = heardMs < 1500.0

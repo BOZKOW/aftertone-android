@@ -1016,6 +1016,8 @@ object Lyr {
         "screen: " + (E.activity?.display?.let { d -> "${d.refreshRate.toInt()} Hz now · modes " + d.supportedModes.map { it.refreshRate.toInt() }.distinct().sorted().joinToString(", ") } ?: "?") + (if (E.ambient) " · Always-on display" else ""),
         "service timings: " + listOf("spicy", "canvas", "avatar", "lrclib", "netease").mapNotNull { name -> Net.stats[name]?.let { "$name HTTP ${it.status ?: "?"} ${it.ms ?: "?"}ms (${((wall() - it.at) / 1000).coerceAtLeast(0)}s ago)" } }.joinToString("; "),
         "network allowance: " + Net.allowanceInfo(),
+        io.github.bozkow.vibevisualizer.audio.Audio.phone.captureInfo(),
+        io.github.bozkow.vibevisualizer.audio.Audio.calibrationInfo(),
         "last lookup: " + (lookupLog.joinToString("; ") { it.p + " " + it.st + (it.ms?.let { m -> " ${m}ms" } ?: "") }.ifEmpty { "—" }),
         "sources: " + S.str("lprov"),
         "problems: " + E.problems(false).joinToString("; ") { it.t },

@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.bozkow.vibevisualizer.spotify.Spotify
 import io.github.bozkow.vibevisualizer.spotify.SpotifyApp
+import io.github.bozkow.vibevisualizer.audio.isBuiltinSpeakerOutput
 import java.security.MessageDigest
 import java.util.Locale
 
@@ -52,6 +53,21 @@ object Outputs {
         val r = runCatching { current() }.getOrNull() ?: return
         if (r != route) { route = r; offMs = prefs.getInt("delay:" + r.key, 0) }
     }
+
+    /** Read the local speaker's media attenuation without changing system volume.
+     * Bluetooth/USB/unknown routes are excluded: their volume may be applied outside this mixer. */
+    data class CaptureLevel(val deviceType: Int?, val attenuationDb: Float? = null, val muted: Boolean = false)
+    fun captureLevel(): CaptureLevel? = runCatching {
+        // Read the active route, not the last connected-device notification. This does not
+        // change the lyric output profile or its timing offset.
+        val outputs = if (Build.VERSION.SDK_INT >= 33) am.getAudioDevicesForAttributes(media)
+            .filterNot { it.type == AudioDeviceInfo.TYPE_REMOTE_SUBMIX } else emptyList()
+        val type = outputs.singleOrNull()?.type
+        if (!isBuiltinSpeakerOutput(type) || type == null) return@runCatching CaptureLevel(type)
+        val muted = am.isStreamMute(AudioManager.STREAM_MUSIC)
+        val index = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+        CaptureLevel(type,am.getStreamVolumeDb(AudioManager.STREAM_MUSIC,index,type),muted || index == 0)
+    }.getOrNull()
 
     fun set(ms: Int) {
         offMs = ms.coerceIn(-5000, 5000)

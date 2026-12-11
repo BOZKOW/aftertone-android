@@ -10,7 +10,7 @@ Aftertone turns audio into moving bars, color and artwork. Follow Spotify or ano
 
 ## Features
 
-- **Audio visualization.** Independent bass, midrange and treble response, automatic sensitivity, adjustable bar spacing and colors that adapt to the background.
+- **Audio visualization.** Independent bass, midrange and treble response, automatic sensitivity with saved listening-level calibration, adjustable bar spacing and colors that adapt to the background.
 - **Artwork and backgrounds.** Album colors, animated artwork and Spotify Canvas where available, with configurable blur and brightness.
 - **Player controls.** Track information, seeking and playback controls from compatible Android media sessions, plus a built-in local-file player.
 - **Flexible layouts.** Portrait, landscape, picture-in-picture, customizable shortcuts, frosted glass and Liquid Glass styles.
@@ -38,7 +38,7 @@ Updates are available in **Settings → Help & about** and install over the exis
 
 ## Privacy and permissions
 
-Audio analysis runs on the device; audio is not uploaded. Notification access discovers media sessions for track information, timing and controls. Aftertone does not read notification contents. Android also requires microphone permission for audio capture; the optional microphone source analyzes sound around you.
+Audio analysis runs on the device; audio is not uploaded. Learned visualizer levels are stored locally as numeric statistics, not recordings or song information. Notification access discovers media sessions for track information, timing and controls. Aftertone does not read notification contents. Android also requires microphone permission for audio capture; the optional microphone source analyzes sound around you.
 
 Online lookups send track identifiers or metadata to content services. Hosted providers use an HTTPS backend with secret keys kept server-side. Installation verification uses public-key identifiers and Aftertone's own Cloudflare Turnstile enrollment, not the Spicy client SDK. The service and Cloudflare receive IP addresses and browser/connection information during verification. Artwork and video may load directly from provider CDNs.
 

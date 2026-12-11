@@ -13,6 +13,8 @@ import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.TeeAudioProcessor
 import io.github.bozkow.vibevisualizer.core.now
+import io.github.bozkow.vibevisualizer.core.S
+import io.github.bozkow.vibevisualizer.media.Outputs
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
@@ -84,6 +86,28 @@ class PhoneSound : Visualizer.OnDataCaptureListener {
     private val out = FloatArray(1024)
     private var smooth = FloatArray(0)
     private var captureAt = 0.0
+    private var levelAt = Double.NEGATIVE_INFINITY
+    @Volatile private var captureGain = 1f
+    @Volatile private var volumeDb: Float? = null
+    @Volatile private var rawPeak = 0f
+    @Volatile private var outputType: Int? = null
+
+    private fun volumeGain(t: Double): Float {
+        if (!S.b("auto")) {
+            captureGain=1f; volumeDb=null; outputType=null; levelAt=Double.NEGATIVE_INFINITY
+            return 1f
+        }
+        if (t-levelAt >= 250.0) {
+            val level = Outputs.captureLevel()
+            outputType=level?.deviceType; volumeDb=level?.attenuationDb
+            captureGain=speakerCaptureGain(level?.deviceType,level?.attenuationDb,level?.muted ?: false)
+            levelAt=t
+        }
+        return captureGain
+    }
+
+    fun captureInfo(): String = "phone capture: running=$running · output type=${outputType ?: "unknown"} · raw FFT peak=$rawPeak · speaker compensation=$captureGain × · volume curve=${volumeDb ?: "unavailable"} dB"
+
     @Volatile var seq = 0; private set
     @Volatile var heardAt = 0.0; private set     // last time there was any sound
     var error: String? = null; private set
@@ -108,6 +132,7 @@ class PhoneSound : Visualizer.OnDataCaptureListener {
         vis?.let { runCatching { it.enabled = false }; runCatching { it.release() } }
         vis = null
         out.fill(0f); smooth.fill(0f); heardAt = 0.0; captureAt = 0.0
+        levelAt=Double.NEGATIVE_INFINITY; captureGain=1f; volumeDb=null; rawPeak=0f; outputType=null
     }
 
     override fun onWaveFormDataCapture(v: Visualizer?, wave: ByteArray?, rate: Int) {}
@@ -124,19 +149,22 @@ class PhoneSound : Visualizer.OnDataCaptureListener {
             // response time rather than making headphones with slower callbacks feel delayed.
             val keep = if (captureAt == 0.0) 0f else captureSmoothing(captured-captureAt)
             captureAt = captured
+            val gain=volumeGain(captured)
+            var peak=0f
             var any = false
             for (k in 0 until n) {
                 val m = if (k == 0) abs(f[0].toFloat()) else hypot(f[2 * k].toFloat(), f[2 * k + 1].toFloat())
                 smooth[k] = smooth[k] * keep + m * (1f-keep)
+                if (m > peak) peak=m
                 if (m > 1.5f) any = true
             }
             for (i in 0 until 1024) {
                 val x = (i * 24000f / 1024) / half * n; val j = x.toInt()
                 val m = if (j >= n - 1) 0f else smooth[j] + (smooth[j + 1] - smooth[j]) * (x - j)
-                val db = 20f * log10(max(m, 1e-3f) / 128f)
-                out[i] = ((db + 48f) / 48f * 255f).coerceIn(0f, 255f)
+                out[i] = capturedFrequencyLevel(m,gain)
             }
-            if (any) heardAt = now()
+            rawPeak=peak
+            if (any && gain > 0f) heardAt = now()
             seq++
         }
     }

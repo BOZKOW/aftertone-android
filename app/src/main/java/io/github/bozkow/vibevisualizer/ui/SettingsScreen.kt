@@ -269,7 +269,7 @@ private fun pages(): List<Page> = listOf(
         Item.Sub("Where"),
         Item.Txt("The visualizer stays on for local playback. It hides when music plays on another device and temporarily while you browse lyrics."),
         Item.Sub("Movement"),
-        Item.Sw("auto", "Auto sensitivity"),
+        Item.Sw("auto", "Auto sensitivity", "Learns typical quiet and loud levels for bass, mids and treble, keeping quiet passages quieter instead of chasing their volume. Learned levels are remembered when you reopen the app."),
         Item.Sl("boost", "Sensitivity / boost", 30, 300),
         Item.Sl("resp", "Smoothness (low = snappier)", 0, 100),
         Item.Sl("blur", "Motion blur", 0, 90),
@@ -410,9 +410,9 @@ private fun pages(): List<Page> = listOf(
         Item.Custom("Reset app reset all settings defaults") {
             Hint("Restore the current default settings, including Focus, Aftertone fonts and lyrics off. Your files, saved lyrics and installation verification stay.")
             Buttons("Reset app settings" to {
-                E.ask = E.Ask("Reset app settings?", "Applies the current defaults to all app settings, including playback volume. Your imported files, saved lyrics, Android permissions and installation verification are kept.",
+                E.ask = E.Ask("Reset app settings?", "Applies the current defaults to all app settings, including playback volume, and resets learned visualizer levels. Your imported files, saved lyrics, Android permissions and installation verification are kept.",
                     listOf(E.Act("Cancel"), E.Act("Reset settings", pri = true) {
-                        Vibe.settings.resetAll(); E.toast("Default settings restored", "ok")
+                        Vibe.settings.resetAll(); io.github.bozkow.vibevisualizer.audio.Audio.resetCalibration(); E.toast("Default settings restored", "ok")
                     }))
             })
         },
