@@ -113,7 +113,7 @@ object Lyr {
     private fun offS() = (S.loff + songOffMs + Outputs.lyricsOffMs(E.src) + PlayerDelays.ms()) / 1000.0 + lAdj
 
     fun curSong(): SongMeta? = cur?.m
-    fun presentationResult(): LyricsResult? = activeResult?.takeIf { activeToken == E.coverTok && RetentionRuntime.valid(it) }
+    fun presentationResult(): LyricsResult? = activeResult?.takeIf { cooldown.remainingMs() == 0L && activeToken == E.coverTok && RetentionRuntime.valid(it) }
 
     init {
         view.durFn = { E.curDur() }; view.silentFn = { io.github.bozkow.vibevisualizer.audio.Audio.silentMs() }; view.reduceMotion = { E.reduceMotion() }; view.lineAtTop = { if (E.inPip) S.b("aPipTop") else !E.wide && !E.ambient }; view.softScroll = { E.wide && !E.inPip }; view.pipScroll = { E.inPip }; view.quiet = { E.quiet } }
@@ -126,7 +126,7 @@ object Lyr {
         "spicy" to Prov("Spicy Lyrics", "community word-synced lyrics · shared HTTPS service"),
         "amll" to Prov("AMLL TTML DB", "community word-synced TTML lyrics (CC0), found by the Spotify track"),
         "unison" to Prov("Unison", "community word-synced lyrics from Better Lyrics, credited to who synced them"),
-        "spotify" to Prov("Spotify", "Spotify’s own lyrics · hosted service, when available · unofficial"),
+        "spotify" to Prov("Musixmatch via Spotify", "Spotify-delivered lyrics · hosted access required · unavailable unless enabled by the service · unofficial"),
         "lrclib" to Prov("LRCLIB", "free, open lyrics database"),
         "netease" to Prov("NetEase Cloud Music", "strong for Japanese, Chinese, Korean · unofficial"),
         "lrcmux" to Prov("LRCMux", "word-synced lyrics gathered from other catalogues (KuGou, LRCLIB, …)"),
@@ -137,7 +137,7 @@ object Lyr {
     )
     // off until you turn them on (Settings → Lyrics → Sources), as in Spicy Lyrics Mobile: they're catalogues in China
     private val OFF_BY_DEFAULT = setOf("kugou", "qq", "kuwo")
-    val PROVIDERS = mapOf("amll" to "AMLL TTML DB", "spicy_lyrics" to "Spicy Lyrics", "apple_music" to "Apple Music", "spotify" to "Spotify", "lrclib" to "LRCLIB", "netease" to "NetEase Cloud Music", "unison" to "Unison", "lrcmux" to "LRCMux", "lrcred" to "lrc.red", "kugou" to "KuGou", "qq" to "QQ Music", "kuwo" to "Kuwo")
+    val PROVIDERS = mapOf("musixmatch" to "Musixmatch", "amll" to "AMLL TTML DB", "spicy_lyrics" to "Spicy Lyrics", "apple_music" to "Apple Music", "spotify" to "Spotify", "lrclib" to "LRCLIB", "netease" to "NetEase Cloud Music", "unison" to "Unison", "lrcmux" to "LRCMux", "lrcred" to "lrc.red", "kugou" to "KuGou", "qq" to "QQ Music", "kuwo" to "Kuwo")
     // the sources that can have word-synced lyrics: once line-synced ones are showing, only these are still asked
     private val WORDY = setOf("local", "spicy", "amll", "unison", "lrcmux", "lrcred", "kugou", "qq", "kuwo")
 
@@ -362,15 +362,20 @@ object Lyr {
             val secs = o.optInt("duration")
             if (!hitIs(o.optString("songname"), o.optString("singername"), secs, m)) continue
             val hash = o.optString("hash"); if (hash.isEmpty()) continue
-            val c = Net.fetch("https://krcs.kugou.com/search?ver=1&man=yes&client=mobi&keyword=$kw&duration=${secs * 1000}&hash=" + enc(hash), "kugou").json()
-                ?.optJSONArray("candidates")?.optJSONObject(0) ?: continue
-            val id = c.optString("id"); val key = c.optString("accesskey"); if (id.isEmpty() || key.isEmpty()) continue
-            for (fmt in listOf("krc", "lrc")) {
-                val content = Net.fetch("https://lyrics.kugou.com/download?ver=1&client=pc&id=" + enc(id) + "&accesskey=" + enc(key) + "&fmt=$fmt&charset=utf8", "kugou").json()?.optString("content") ?: continue
-                if (content.isEmpty()) continue
-                val r = if (fmt == "krc") KrcCodec.decode(content)?.let { SourceParse.catalogue(KrcCodec.lines(it), true, "KuGou", "kugou", m.title, m.artist) }
-                    else runCatching { String(java.util.Base64.getDecoder().decode(content), Charsets.UTF_8) }.getOrNull()?.let { SourceParse.catalogue(parseLRC(it), true, "KuGou", "kugou", m.title, m.artist) }
-                if (r != null) return r
+            val response = Net.fetch("https://krcs.kugou.com/search?ver=1&man=yes&client=mobi&keyword=$kw&duration=${secs * 1000}&hash=" + enc(hash), "kugou")
+            if (!response.ok) throw Exception("HTTP ${response.code}")
+            val candidates = response.json()?.optJSONArray("candidates") ?: continue
+            for (candidate in io.github.bozkow.vibevisualizer.lyrics.kugouCandidates(candidates, m)) {
+                val id = candidate.optString("id"); val key = candidate.optString("accesskey")
+                for (fmt in listOf("krc", "lrc")) {
+                    val downloaded = Net.fetch("https://lyrics.kugou.com/download?ver=1&client=pc&id=" + enc(id) + "&accesskey=" + enc(key) + "&fmt=$fmt&charset=utf8", "kugou")
+                    if (downloaded.code == 404) continue
+                    if (!downloaded.ok) throw Exception("HTTP ${downloaded.code}")
+                    val content = downloaded.json()?.optString("content")?.takeIf { it.isNotBlank() } ?: continue
+                    val result = if (fmt == "krc") KrcCodec.decode(content)?.let { SourceParse.catalogue(KrcCodec.lines(it), true, "KuGou", "kugou", m.title, m.artist) }
+                        else runCatching { String(java.util.Base64.getDecoder().decode(content), Charsets.UTF_8) }.getOrNull()?.let { SourceParse.catalogue(parseLRC(it), true, "KuGou", "kugou", m.title, m.artist) }
+                    if (result != null && result.lines.any { !it.dots && it.text.isNotBlank() }) return result
+                }
             }
         }
         return null
@@ -440,14 +445,33 @@ object Lyr {
 
     /** Every source in your order until one has the song. skip: sources not to ask (another source for this song);
      *  fresh: past the saved lyrics. */
+    private val cooldown get() = io.github.bozkow.vibevisualizer.core.LyricsRequests.cooldown
+    private var cooldownJob: Job? = null
+    fun rateLimited() {
+        if (!S.lyrics || cooldown.remainingMs() == 0L) return
+        loadJob?.cancel(); decorateJob?.cancel(); romJob?.cancel(); creditPrefetchJob?.cancel(); trTok++
+        clear("Whoa, slow down!", "Lyrics are paused for a minute. They will retry automatically.", "wait", always = true)
+        if (cooldownJob?.isActive == true) return
+        cooldownJob = Vibe.scope.launch {
+            while (cooldown.remainingMs() > 0) delay(cooldown.remainingMs())
+            cooldownJob = null
+            if (S.lyrics) { val c = cur; if (c != null) load(c.m, E.coverTok, c.skip) else clear("", kind = "none") }
+        }
+    }
     private val lookupGate = io.github.bozkow.vibevisualizer.core.RequestGate(8, 10_000)
     fun load(m: SongMeta, tok: Int, skip: List<String> = emptyList(), fresh: Boolean = false) {
         loadJob?.cancel()
-        if (!S.lyrics) { cur = Cur(m,keyOf(m),skip); disable(); return }
+        cur = Cur(m, keyOf(m), skip)
+        if (S.lyrics && cooldown.remainingMs() > 0) { rateLimited(); return }
+        if (!S.lyrics) { disable(); return }
         loadJob = Vibe.scope.launch { doLoad(m, tok, skip, fresh) }
     }
 
     private suspend fun doLoad(m: SongMeta, tok: Int, skip: List<String>, fresh: Boolean) {
+        if (cooldown.remainingMs() > 0) { rateLimited(); return }
+        if (lookupGate.waitMs(android.os.SystemClock.elapsedRealtime()) > 0) {
+            io.github.bozkow.vibevisualizer.core.LyricsRequests.pause(); return
+        }
         loading()
         val quick = wall() - lyAskAt < 1200; lyAskAt = wall()
         // skipping through songs: only ask for the one you stop on (lyrics got ready ahead show at once)
@@ -472,16 +496,6 @@ object Lyr {
                 saved is LyricsCache.Got.Miss -> { note("—", "saved: no lyrics"); clear("No lyrics for this song", "None of your sources had it lately.", "none", listOf(E.Act("Look again") { clearSong() })); return }
                 else -> {}
             }
-        }
-        if (cached == null && !ready) {
-            while (true) {
-                val wait = lookupGate.waitMs(android.os.SystemClock.elapsedRealtime())
-                if (wait == 0L) break
-                clear("Whoa, slow down!", "You're changing songs too fast. Lyrics will retry shortly.", "wait", always = true)
-                delay(wait)
-                if (tok != E.coverTok) return
-            }
-            loading()
         }
         val errs = ArrayList<String>()
         var cacheMiss = true
@@ -608,6 +622,7 @@ object Lyr {
     /** Bound active source work; waiting for a concurrency slot must not consume its network budget. */
     private val fallbackSlots = kotlinx.coroutines.sync.Semaphore(3)
     private suspend fun timed(p: String, m: SongMeta, primary: Boolean = false): LyricsResult? {
+        cooldown.check()
         var r: LyricsResult? = null
         val trace = io.github.bozkow.vibevisualizer.core.LookupRequestTrace(primary)
         val limit = 60_000L
@@ -616,7 +631,8 @@ object Lyr {
             if (queued) trace.phase = "waiting for fallback slot"
             sourceRequestBudget(if (queued) fallbackSlots else null, limit) {
                 trace.phase = "preparing source"
-                r = fetchFrom(p, m); true
+                cooldown.check()
+                r = fetchFrom(p, m); cooldown.check(); true
             }
         }
         if (completed == null) {
@@ -636,7 +652,7 @@ object Lyr {
      *  the moment it starts. Quietly: nothing on screen changes, no source is rested for failing here, and a failure
      *  isn't remembered. The first source asks alone; unless it has word timing, the rest that could do better together. */
     suspend fun preload(m: SongMeta) {
-        if (!S.lyrics) return
+        if (!S.lyrics || cooldown.remainingMs() > 0) return
         val key = keyOf(m)
         if (lcache.containsKey(key) || soft.containsKey(softKey(m))) return
         if (LyricsCache.get(key) !is LyricsCache.Got.Absent) return
@@ -654,6 +670,7 @@ object Lyr {
             order.drop(1).filter { p -> best.let { b -> b == null || rank(b) == 0 || (rank(b) == 1 && top == 2 && p in WORDY) } }
                 .map { p -> async { p to ask(p) } }.map { it.await() }.forEach { (p, r) -> take(p, r) }
         }
+        cooldown.check()
         val r = best
         if (m.duration <= 0) { if (r != null) { soft[softKey(m)] = r; while (soft.size > 10) soft.remove(soft.keys.first()) }; return }
         if (r != null) { lcache[key] = r; LyricsCache.put(key, r) }
@@ -707,6 +724,7 @@ object Lyr {
     }
 
     fun clear(m: String, sub: String = "", kind: String = "", actions: List<E.Act> = emptyList(), err: Boolean = false, always: Boolean = false) {
+        if (S.lyrics && cooldown.remainingMs() > 0 && kind != "wait") return
         loadT?.cancel(); view.freeEnd()
         activeResult = null; activeToken = -1
         L = emptyList(); lsync = false; credit = null; label = ""; shownProv = null
@@ -742,7 +760,7 @@ object Lyr {
     }
 
     private fun apply(r: LyricsResult) {
-        if (!S.lyrics || !RetentionRuntime.valid(r)) return
+        if (!S.lyrics || cooldown.remainingMs() > 0 || !RetentionRuntime.valid(r)) return
         activeResult = r; activeToken = E.coverTok
         loadT?.cancel(); view.freeEnd(); songOffLoad(); Outputs.refresh()
         lPace = checkPace(r, E.curDur())
@@ -769,6 +787,7 @@ object Lyr {
 
     /** One of your files, opened for the song that's playing. */
     fun applyFile(p: Parsed, name: String) {
+        if (cooldown.remainingMs() > 0) { rateLimited(); return }
         val r = LyricsResult(p.lines, p.sync, name, Credit("file", name = name, writers = p.writers))
         apply(r)
         cur?.let { c -> lcache.remove(c.key); Vibe.scope.launch { LyricsCache.del(c.key) } }
@@ -959,6 +978,7 @@ object Lyr {
     fun refreshCounts() { Vibe.scope.launch { savedCount = LyricsCache.prune(); filesCount = MyLyrics.count() } }
 
     fun clearSong() {
+        if (cooldown.remainingMs() > 0) { rateLimited(); return }
         val c = cur ?: run { E.toast("No song is playing", "warn"); return }
         lcache.remove(c.key); trCache.clear()
         Vibe.scope.launch { LyricsCache.del(c.key); refreshCounts(); E.toast("Cleared · fetching again", "ok"); load(c.m, E.coverTok) }

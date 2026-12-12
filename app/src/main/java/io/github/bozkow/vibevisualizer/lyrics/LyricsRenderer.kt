@@ -504,7 +504,7 @@ class LyricsRenderer {
         if (!viewOn) return
         flingStep(t)
         if (!sync) { if (lyFree && t - lyFreeAt > 4000) freeEnd(t, pos); rest = false; val was = stScroll; staticScroll(t, pos); tops(t); if (stScroll != was) bump() else frameBump(t, pos); return }
-        val r = S.b("aRestCover") && S.xFocus && restAt(pos)   // one of Focus mode's (Settings greys it without)
+        val r = ((S.b("aRestCover") && S.xFocus) || pipScroll()) && restAt(pos)   // one of Focus mode's (Settings greys it without)
         if (r != rest) { rest = r; restAt = t }
         if (rest && covered && !lyFree) return   // the cover's over them (upright): they rest until it goes
         if (lyFree && t - lyFreeAt > 4000) freeEnd(t, pos)

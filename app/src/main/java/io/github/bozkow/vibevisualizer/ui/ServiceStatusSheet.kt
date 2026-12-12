@@ -19,7 +19,7 @@ private val serviceLinks = listOf(
     ServiceLink("avatar", "Creator profile pictures", "https://discordstatus.com/", "Discord status", false),
     ServiceLink("apple", "Apple Music artwork", "https://www.apple.com/support/systemstatus/", "Apple status", false),
     ServiceLink("spicy", "Spicy Lyrics", "https://status.spicylyrics.org/", "Status page"),
-    ServiceLink("spotifylyr", "Spotify Lyrics", "https://community.spotify.com/t5/Ongoing-Issues/idb-p/ongoing_issues", "Spotify issues"),
+    ServiceLink("spotifylyr", "Musixmatch via Spotify", "https://community.spotify.com/t5/Ongoing-Issues/idb-p/ongoing_issues", "Spotify issues"),
     ServiceLink("lrclib", "LRCLIB", "https://lrclib.net/"),
     ServiceLink("amll", "AMLL TTML DB", "https://github.com/amll-dev/amll-ttml-db", "Project page"),
     ServiceLink("unison", "Unison", "https://unison.boidu.dev/"),
@@ -68,9 +68,9 @@ internal fun ServiceStatusSheet() {
     for (service in serviceLinks.filter { S.lyrics || !it.lyrics }) StatusCard {
         Text(service.name, color = Color.White, fontWeight = FontWeight.SemiBold)
         val stat = Net.stats[service.key]
-        val lookup = Lyr.lookupLog.lastOrNull { it.p == service.key }
+        val lookup = Lyr.lookupLog.lastOrNull { it.p == (if (service.key == "spotifylyr") "spotify" else service.key) }
         val detail = when {
-            service.key == "spotifylyr" && !HostedConfig.spotifyLyricsAvailable -> "Not enabled on the hosted service. Spotify playback and detection do not grant access to Spotify’s own lyrics."
+            service.key == "spotifylyr" && !HostedConfig.spotifyLyricsAvailable -> "Not enabled on the hosted service. Spotify playback and detection do not grant access to Musixmatch lyrics."
             lookup != null && lookup.st.startsWith("failed",true) -> lookup.st
             stat == null -> "No request result recorded."
             stat.status == null -> "Last request failed before an HTTP response."

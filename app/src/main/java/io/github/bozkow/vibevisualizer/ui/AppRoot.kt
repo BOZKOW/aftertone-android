@@ -122,17 +122,24 @@ fun VibeRoot() {
 /** Picture-in-picture: the lyrics in a small window over your other apps, with the bars under them. */
 @Composable
 private fun PipScreen() {
+    val bars = !io.github.bozkow.vibevisualizer.audio.Audio.away
+    val showLyrics = Lyr.lines > 0 && !(Lyr.view.rest && !Lyr.view.allsung && !Lyr.view.lyFree)
     Column(Modifier.fillMaxSize()) {
-        if (Lyr.lines > 0) {
-            LyricsPane(Modifier.fillMaxWidth().weight(1f), compact = true, padStart = 12f, padEnd = 12f)
-
-        }
-        else Box(Modifier.fillMaxWidth().weight(1f).padding(12.dp), contentAlignment = Alignment.CenterStart) {
-            Column {
-                Text(E.title, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(E.byLine(), fontSize = 13.sp, color = Color.White.copy(alpha = .8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        androidx.compose.animation.Crossfade(showLyrics, Modifier.fillMaxWidth().weight(1f),
+            animationSpec = tween(if (S.low) 0 else 220), label = "pipBreak") { lyrics ->
+            if (lyrics) LyricsPane(Modifier.fillMaxSize(), compact = true, padStart = 12f, padEnd = 12f)
+            else Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = if (bars) Alignment.Start else Alignment.CenterHorizontally) {
+                    val message = Lyr.msg?.takeIf { it.kind == "wait" }
+                    Text(message?.msg ?: E.title, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold,
+                        color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        textAlign = if (bars) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center)
+                    Text(if (message != null) "Lyrics paused for a minute" else E.byLine(), fontSize = 13.sp,
+                        color = Color.White.copy(alpha = .8f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        textAlign = if (bars) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center)
+                }
             }
         }
-        BarsView(Modifier.fillMaxWidth().fillMaxHeight(.22f).padding(horizontal = 6.dp))
+        if (bars) BarsView(Modifier.fillMaxWidth().fillMaxHeight(.22f).padding(horizontal = 6.dp))
     }
 }

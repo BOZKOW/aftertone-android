@@ -395,10 +395,10 @@ object E {
         if (year.isNotBlank() || !S.b("aYear") || !S.b("online")) return
         releaseYearJob = Vibe.scope.launch {
             try {
-                delay(1800) // Do not compete with artwork/Canvas/lyrics on a track change or while skipping.
+                delay(350) // Do not compete with artwork/Canvas/lyrics on a track change or while skipping.
                 if (tok != coverTok || year.isNotBlank()) return@launch
-                val found = ReleaseYear.find(song) ?: return@launch
-                if (tok == coverTok && year.isBlank()) year = found
+                val found = ReleaseYear.find(song) { early -> if (tok == coverTok && year.isBlank()) year = early } ?: return@launch
+                if (tok == coverTok) year = found
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (_: Exception) { } // Missing optional metadata cannot block playback or artwork.
         }
@@ -859,8 +859,8 @@ object E {
     private fun canRemainAmbient() = S.b("aAmbient") && settingsPage == null && sheet == null && !wizard && !seeking && !inPip && visible
     private fun canAmbient() = playingState && canRemainAmbient()
 
-    /** The controls may hide: music plays, nothing's open over the player, nobody's dragging the seek bar. */
-    private fun canHide() = playingState && S.str("uiHide") != "never" && settingsPage == null && sheet == null && !wizard && (!seeking || quietSeek)
+    /** The controls may hide during playback or pause: nothing's open over the player, nobody's dragging the seek bar. */
+    private fun canHide() = src != "none" && S.str("uiHide") != "never" && settingsPage == null && sheet == null && !wizard && (!seeking || quietSeek)
 
     /** The seek bar is dragged (or let go). Touched while the controls are hidden, it only seeks: they stay away. */
     fun seekDrag(on: Boolean) {

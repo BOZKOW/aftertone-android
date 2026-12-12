@@ -15,7 +15,10 @@ object SourceParse {
             if (x.isEmpty() || x == "♪") Line(t, null, "", dots = true) else Line(t, null, x, apiRom = o.optString("transliteratedWords").trim().ifEmpty { null }) }
         if (!sync) ls = ls.filter { !it.dots }.map { Line(null, null, it.text, apiRom = it.apiRom) }
         if (ls.none { !it.dots }) return null
-        return LyricsResult(ls, sync, "Spotify", Credit("spotify", via = ly.optString("providerDisplayName").ifEmpty { ly.optString("provider").ifEmpty { null } }))
+        val provider = ly.optString("providerDisplayName").ifBlank { ly.optString("provider") }
+        val musixmatch = provider.contains("musixmatch", ignoreCase = true)
+        return LyricsResult(ls, sync, if (musixmatch) "Musixmatch via Spotify" else "Spotify",
+            Credit(if (musixmatch) "musixmatch" else "spotify", via = if (musixmatch) "Spotify" else provider.ifBlank { null }))
     }
 
     /** One LRCLIB record: its synced lyrics, or the plain ones. */

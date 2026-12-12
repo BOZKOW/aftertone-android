@@ -195,8 +195,8 @@ private fun pages(): List<Page> = listOf(
     ), sub = "Font, colours and background", group = 0),
     Page("player", "Player controls", Icons.Rounded.PlayCircle, listOf(
         Item.Sub("Playback"),
-        Item.Ch("uiHide", "Controls while music plays", listOf("idle" to "Hide after a few seconds", "never" to "Always visible"), "While music plays untouched, the controls slide away after a few seconds (the song, the seek bar and the lyrics stay); a tap brings them back."),
-        Item.Ch("aHideSec", "Hide them after", listOf("2" to "2 seconds", "3" to "3 seconds", "5" to "5 seconds", "10" to "10 seconds"), "How long untouched while music plays."),
+        Item.Ch("uiHide", "Playback controls", listOf("idle" to "Hide after a few seconds", "never" to "Always visible"), "The controls slide away after a few seconds without a touch, including while paused. The song, seek bar and lyrics stay; a tap brings the controls back."),
+        Item.Ch("aHideSec", "Hide them after", listOf("2" to "2 seconds", "3" to "3 seconds", "5" to "5 seconds", "10" to "10 seconds"), "How long without a touch before the controls hide, playing or paused."),
         Item.Sw("aLike", "Like button", "The heart beside a Spotify song’s name, to save it to your Liked Songs."),
         Item.Sub("Buttons under the controls"),
         Item.Txt("The round buttons under play and pause. Settings is always the last one. Grouped controls and the timeline layout are experimental, adapted from Spicy Lyrics."),

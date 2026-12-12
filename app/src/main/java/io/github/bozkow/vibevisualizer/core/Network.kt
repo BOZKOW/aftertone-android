@@ -60,6 +60,7 @@ object Net {
     val JSON_TYPE = "application/json".toMediaType()
 
     fun init(ctx: Context) {
+        LyricsRequests.restore(ctx)
         http = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS).readTimeout(35, TimeUnit.SECONDS).callTimeout(40, TimeUnit.SECONDS)
             .cache(Cache(File(ctx.cacheDir, "http"), 30L * 1024 * 1024))
@@ -146,9 +147,12 @@ object Net {
         if (hostedTrace) android.util.Log.d("VV-hosted", "request: pacing")
         val context = kotlin.coroutines.coroutineContext
         val trace = context[LookupRequestTrace]
+        val lyricsRequest = trace != null || name in LyricsRequests.services
         val priority = RequestPriority.select(context[SpeculativeRequest.Key] != null, trace?.primary == true, name)
         trace?.phase = "waiting for request allowance"
+        if (lyricsRequest) LyricsRequests.cooldown.check()
         pace(url, priority) // applies to provider lookups, artwork/tempo discovery and control HTTP calls
+        if (lyricsRequest) LyricsRequests.cooldown.check()
         if (hostedTrace) android.util.Log.d("VV-hosted", "request: signing")
         trace?.phase = "signing request"
         val t0 = SystemClock.elapsedRealtime()
@@ -178,8 +182,14 @@ object Net {
                 val client = when (name) { "avatar" -> avatarHttp; "artwork", "canvas" -> artworkHttp; else -> http }
                 val call = client.newCall(req)
                 call.timeout().timeout(timeoutMs, TimeUnit.MILLISECONDS)
-                call.await().use { r ->
+                if (lyricsRequest) LyricsRequests.register(call)
+                try { call.await().use { r ->
                     if (hostedTrace) android.util.Log.d("VV-hosted", "request: HTTP ${r.code}")
+                    if (r.code == 429 && lyricsRequest) {
+                        if (name != null) mark(name, SystemClock.elapsedRealtime() - t0, r.code)
+                        LyricsRequests.pause(retryAfterMs(r.header("Retry-After"), System.currentTimeMillis()) ?: 0)
+                        throw LyricsRateLimited()
+                    }
                     trace?.phase = "reading HTTP ${r.code} body"
                     val maxBody = 16L * 1024 * 1024 // Also permits existing opt-in dance assets; never read unbounded bodies.
                     require(r.body.contentLength() <= maxBody) { "Response too large" }
@@ -197,7 +207,7 @@ object Net {
                     if (name != null) mark(name, ms, r.code)
                     trace?.phase = "processing HTTP ${r.code} response"
                     Resp(r.code, bytes, r.headers, ms)
-                }
+                } } finally { LyricsRequests.unregister(call) }
             }
         } catch (e: IOException) {
             if (name != null) mark(name, null, null)

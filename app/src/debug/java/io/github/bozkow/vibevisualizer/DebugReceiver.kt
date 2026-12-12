@@ -25,6 +25,7 @@ class DebugReceiver : BroadcastReceiver() {
         val set = i.getStringExtra("set"); val to = i.getStringExtra("to")
         val page = i.getStringExtra("page"); val sheet = i.getStringExtra("sheet")
         Handler(Looper.getMainLooper()).post {
+            i.getStringExtra("lyricsCooldown")?.let(LyricsCooldownProbe::run)
             i.getStringExtra("appRegression")?.let(AppRegressionProbe::run)
             i.getStringExtra("creditsPreview")?.let(CreditsPreview::show)
             if (i.hasExtra("spicyFileProbe")) SpicyFileProbe.run()

@@ -55,6 +55,18 @@ object CatalogueTitles {
     }
 }
 
+/** Validate lyric candidates independently of the song search; candidate durations are milliseconds. */
+internal fun kugouCandidates(hits: org.json.JSONArray, song: SongMeta): List<JSONObject> =
+    (0 until hits.length()).mapNotNull { hits.optJSONObject(it) }.filter { hit ->
+        val title = hit.optString("song")
+        val artist = hit.optString("singer")
+        val seconds = (hit.optLong("duration") / 1000).toInt()
+        CatalogueTitles.sameTitle(title, song.title) &&
+            CatalogueTitles.sameArtist(artist, song.artist, title, song.title, seconds, song.duration.toInt()) &&
+            CatalogueTitles.sameLength(seconds, song.duration.toInt()) &&
+            hit.optString("id").isNotBlank() && hit.optString("accesskey").isNotBlank()
+    }.sortedBy { kotlin.math.abs(it.optLong("duration") / 1000.0 - song.duration) }.take(3)
+
 /** KuGou's KRC (and Kuwo's word timing, rewritten as KRC): `[start,length]<offset,length,0>word…` per line. */
 object KrcCodec {
     private val key = byteArrayOf(0x40, 0x47, 0x61, 0x77, 0x5e, 0x32, 0x74, 0x47, 0x51, 0x36, 0x31, 0x2d, 0xce.toByte(), 0xd2.toByte(), 0x6e, 0x69)

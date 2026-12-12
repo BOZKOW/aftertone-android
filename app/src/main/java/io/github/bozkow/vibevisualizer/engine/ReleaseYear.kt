@@ -4,6 +4,10 @@ import io.github.bozkow.vibevisualizer.core.Net
 import io.github.bozkow.vibevisualizer.lyrics.SongMeta
 import io.github.bozkow.vibevisualizer.lyrics.SpicyRecording
 import io.github.bozkow.vibevisualizer.lyrics.firstArtist
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -30,26 +34,32 @@ internal fun spotifyReleaseYear(song: SongMeta, track: JSONObject): String? {
 internal object ReleaseYear {
     private data class Entry(val at: Long, val value: String?)
     private val cache = LinkedHashMap<String, Entry>()
-    suspend fun find(song: SongMeta): String? {
-        if (song.title.isBlank() || song.artist.isBlank()) return null
+    suspend fun find(song: SongMeta, interim: (String) -> Unit = {}): String? = coroutineScope {
+        if (song.title.isBlank() || song.artist.isBlank()) return@coroutineScope null
         val key = listOf(song.id, song.title, song.artist, song.album, song.duration.toInt()).joinToString("|")
         val now = android.os.SystemClock.elapsedRealtime()
-        cache[key]?.takeIf { now - it.at in 0 until 3600_000L }?.let { return it.value }
-        if (Regex("[A-Za-z0-9]{22}").matches(song.id)) {
-            try {
+        cache[key]?.takeIf { now - it.at in 0 until 3600_000L }?.let { return@coroutineScope it.value }
+        val exact = async {
+            if (!Regex("[A-Za-z0-9]{22}").matches(song.id)) null else try {
                 val response = Net.fetch("https://open.spotify.com/embed/track/${song.id}", "release-year", timeoutMs = 12_000)
-                val value = if (response.ok) SpicyRecording.entity(response.text)?.let { spotifyReleaseYear(song, it) } else null
-                if (value != null) { remember(key, now, value); return value }
+                if (response.ok) SpicyRecording.entity(response.text)?.let { spotifyReleaseYear(song, it) } else null
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (_: Exception) { } // Public metadata can be unavailable; try the independently matched catalog.
+            catch (_: Exception) { null }
         }
-        val q = URLEncoder.encode("${firstArtist(song.artist)} ${song.title}", "UTF-8")
-        val response = Net.fetch("https://itunes.apple.com/search?entity=song&limit=10&term=$q", "release-year", timeoutMs = 15_000)
-        if (!response.ok) return null
-        val hits = response.json()?.optJSONArray("results") ?: return null
-        val value = matchingReleaseYear(song, hits)
-        remember(key, now, value)
-        return value
+        val catalog = async {
+            delay(400)
+            try {
+                val q = URLEncoder.encode("${firstArtist(song.artist)} ${song.title}", "UTF-8")
+                val response = Net.fetch("https://itunes.apple.com/search?entity=song&limit=10&term=$q", "release-year", timeoutMs = 15_000)
+                if (response.ok) response.json()?.optJSONArray("results")?.let { matchingReleaseYear(song, it) } else null
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { null }
+        }
+        val preview = launch { catalog.await()?.let { if (!exact.isCompleted) interim(it) } }
+        val value = exact.await()?.also { preview.cancel(); catalog.cancel() } ?: catalog.await()
+        preview.join()
+        if (value != null) remember(key, android.os.SystemClock.elapsedRealtime(), value)
+        value
     }
     private fun remember(key: String, now: Long, value: String?) {
         cache[key] = Entry(now, value)
