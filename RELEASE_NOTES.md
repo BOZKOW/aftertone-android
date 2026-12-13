@@ -1,9 +1,8 @@
-Aftertone 0.70.2
+Aftertone 0.71.0
 
-- Keep rate-limit warnings visible and pause lyrics, cached results and lyric requests for at least one minute.
-- Show the song title during long lyric breaks in picture-in-picture and center it when no visualizer is available.
-- Overlap release-year searches so a slow metadata source does not hold up the first matching year.
-- Validate KuGou lyric candidates and try another matching candidate when a download is unusable.
-- Identify Musixmatch when supplied by Spotify-delivered lyrics and clarify unavailable hosted access.
-- Allow playback controls to hide while paused.
-- Clarify privacy information for direct lyric-provider requests.
+- Enable hosted Musixmatch lyrics delivered through Spotify.
+- Add an automatic backup Canvas lookup through the shared service.
+- Replace QQ Music's failing desktop search with a hosted Better Lyrics lookup and validate returned recordings.
+- Share simultaneous backend lookups and reuse matching recording results without extending their original cache lifetime.
+- Keep temporary provider outages from blocking other hosted providers.
+- Update online-service privacy information.

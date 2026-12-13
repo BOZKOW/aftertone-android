@@ -16,6 +16,8 @@ object HostedConfig {
     private var metadataRejectionExpiresAt = 0L
     var updateRequired by mutableStateOf(false); private set
     var winterAvailable by mutableStateOf(false); private set
+    var qqLyricsAvailable by mutableStateOf(false); private set
+    var ownCanvasAvailable by mutableStateOf(false); private set
     var spotifyLyricsAvailable by mutableStateOf(false); private set
     private var job: Job? = null
     private val configChanged = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
@@ -35,6 +37,8 @@ object HostedConfig {
             window = next
             updatePolicy = AndroidUpdatePolicy.parse(json.optJSONObject("androidUpdatePolicy"), date(json.getString("expiresAt")), now)
             if (updatePolicy == null) metadataRejectionExpiresAt = 0L
+            qqLyricsAvailable = json.optJSONObject("lyricsProviders")?.optBoolean("qq", false) == true
+            ownCanvasAvailable = json.optJSONObject("canvasProviders")?.optBoolean("spotify", false) == true
             spotifyLyricsAvailable = json.optJSONObject("lyricsProviders")?.optBoolean("spotify", false) == true
             if (persist) prefs.edit().putString("config", text).apply()
         }
@@ -46,7 +50,7 @@ object HostedConfig {
         updateRequired = updatePolicy?.blocks(io.github.bozkow.vibevisualizer.BuildConfig.VERSION_CODE.toLong(), now) == true || now < metadataRejectionExpiresAt
         val before = winterAvailable
         winterAvailable = window?.available(System.currentTimeMillis()) == true
-        if (window?.expiresAt?.let { it <= System.currentTimeMillis() } == true) spotifyLyricsAvailable = false
+        if (window?.expiresAt?.let { it <= System.currentTimeMillis() } == true) { spotifyLyricsAvailable = false; ownCanvasAvailable = false; qqLyricsAvailable = false }
         if (before != winterAvailable && S.lyrics) io.github.bozkow.vibevisualizer.engine.Lyr.relayout()
     }
     /** A verified-installation lyrics request was rejected by the Worker for compatibility. */

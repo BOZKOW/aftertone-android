@@ -132,7 +132,7 @@ object Lyr {
         "lrcmux" to Prov("LRCMux", "word-synced lyrics gathered from other catalogues (KuGou, LRCLIB, …)"),
         "lrcred" to Prov("lrc.red", "Apple Music’s lyrics, often word-synced, found by the song’s recording code · unofficial"),
         "kugou" to Prov("KuGou", "word-synced, strong for Chinese songs · sends the title and artist to servers in China · unofficial"),
-        "qq" to Prov("QQ Music", "word-synced, strong for Chinese songs · sends the title and artist to servers in China · unofficial"),
+        "qq" to Prov("QQ Music", "word-synced · shared HTTPS service via Better Lyrics and QQ Music · unofficial"),
         "kuwo" to Prov("Kuwo", "word-synced, strong for Chinese songs · sends the title and artist to servers in China · unofficial"),
     )
     // off until you turn them on (Settings → Lyrics → Sources), as in Spicy Lyrics Mobile: they're catalogues in China
@@ -381,33 +381,20 @@ object Lyr {
         return null
     }
 
-    // QQ Music: a search, then the song's word-synced QRC (encrypted) or its LRC
+    // QQ Music QRC through the shared service's documented Better Lyrics endpoint.
     private suspend fun fromQq(m: SongMeta): LyricsResult? {
-        if (m.title.isEmpty()) return null
-        val ref = mapOf("Referer" to "https://y.qq.com/")
-        val q = org.json.JSONObject().put("req_1", org.json.JSONObject().put("module", "music.search.SearchCgiService").put("method", "DoSearchForQQMusicDesktop")
-            .put("param", org.json.JSONObject().put("num_per_page", 8).put("page_num", 1).put("query", firstArtist(m.artist) + " " + m.title).put("search_type", 0)))
-        val s = Net.fetch("https://u.y.qq.com/cgi-bin/musicu.fcg", "qq", "POST", ref, q.toString().toByteArray(), "application/json")
-        if (!s.ok) throw Exception("HTTP ${s.code}")
-        val root = s.json() ?: throw Exception("not JSON")
-        val req = root.optJSONObject("req_1")
-        if (root.optInt("code") != 0 || req == null || req.optInt("code") != 0) throw Exception("the search is busy, try again later")   // QQ throttles an address for a while
-        val list = req.optJSONObject("data")?.optJSONObject("body")?.optJSONObject("song")?.optJSONArray("list") ?: return null
-        for (i in 0 until list.length()) {
-            val o = list.optJSONObject(i) ?: continue
-            val singers = o.optJSONArray("singer")?.let { a -> (0 until a.length()).joinToString(" ") { a.optJSONObject(it)?.optString("name") ?: "" } } ?: ""
-            if (!hitIs(o.optString("name"), singers, o.optInt("interval"), m)) continue
-            val mid = o.optString("mid"); if (mid.isEmpty()) continue
-            val pl = org.json.JSONObject().put("comm", org.json.JSONObject().put("ct", "19").put("cv", "1873").put("uin", "0"))
-                .put("req", org.json.JSONObject().put("module", "music.musichallSong.PlayLyricInfo").put("method", "GetPlayLyricInfo")
-                    .put("param", org.json.JSONObject().put("songMID", mid).put("qrc", 1).put("qrc_t", 0).put("trans", 1).put("roma", 1).put("crypt", 1)))
-            val v = Net.fetch("https://u.y.qq.com/cgi-bin/musicu.fcg", "qq", "POST", ref, pl.toString().toByteArray(), "application/json").json()?.optJSONObject("req")?.optJSONObject("data")?.optString("lyric") ?: ""
-            val qrc = when { v.trim().startsWith("[") -> v; v.length > 64 && v.all { it.isWhitespace() || it in "0123456789abcdefABCDEF" } -> QrcCodec.decrypt(v); else -> null }
-            qrc?.let(QrcCodec::toTtml)?.let { fromText(it) }?.let { t -> SourceParse.catalogue(t.lines, true, "QQ Music", "qq", m.title, m.artist)?.let { return it } }
-            val lrc = Net.fetch("https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=" + enc(mid) + "&format=json&nobase64=1", "qq", headers = ref).json()?.optString("lyric") ?: ""
-            if (lrc.isNotBlank()) SourceParse.catalogue(parseLRC(lrc), true, "QQ Music", "qq", m.title, m.artist)?.let { return it }
-        }
-        return null
+        if (m.title.isBlank() || m.artist.isBlank() || m.duration <= 0) return null
+        if (!io.github.bozkow.vibevisualizer.core.HostedConfig.qqLyricsAvailable) throw SkipError("QQ Music is unavailable on the shared service")
+        if (!io.github.bozkow.vibevisualizer.core.HostedBackend.ready()) throw SkipError("Verify this installation in Enable Lyrics")
+        val q = "title=" + enc(m.title) + "&artist=" + enc(firstArtist(m.artist)) + "&album=" + enc(m.album) + "&duration=" + Math.round(m.duration)
+        val response = Net.fetch(server("/api/qq") + "?" + q, "qq")
+        if (response.code == 404) return null
+        if (!response.ok) throw Exception(when (response.json()?.optString("code")) {
+            "qq_access_unavailable" -> "QQ Music access is unavailable through this provider"
+            "qq_response_invalid" -> "QQ Music returned an unrecognized response"
+            else -> "QQ Music is temporarily unavailable (HTTP ${response.code})"
+        })
+        return SourceParse.hostedQq(response.json(), m)
     }
 
     // Kuwo: a search, then the song's lyrics with word timing where it has it

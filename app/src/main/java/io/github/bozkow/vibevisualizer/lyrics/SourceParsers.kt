@@ -6,6 +6,21 @@ import kotlin.math.abs
 /** Each lyrics source's answer, turned into lyrics. Plain functions (no network, no Android), so the unit tests can
  *  feed them real answers. Asking the sources is engine/LyricsLookup's job. */
 object SourceParse {
+    /** The documented QQ response carries QRC; retain its provider and intermediary attribution. */
+    fun hostedQq(json: JSONObject?, song: SongMeta): LyricsResult? {
+        if (json?.optString("provider") != "qq") return null
+        val raw = json.optString("lyrics").takeIf { it.isNotBlank() } ?: return null
+        val title = Regex("""\[ti:([^\]\r\n]+)]""", RegexOption.IGNORE_CASE).find(raw)?.groupValues?.get(1)
+        val artist = Regex("""\[ar:([^\]\r\n]+)]""", RegexOption.IGNORE_CASE).find(raw)?.groupValues?.get(1)
+        if (title != null && (!CatalogueTitles.sameTitle(title, song.title) || !CatalogueTitles.sameTitle(song.title, title))) return null
+        if (artist != null && !CatalogueTitles.sameArtist(artist,song.artist,title ?: song.title,song.title,0,song.duration.toInt())) return null
+        val parsed = QrcCodec.toTtml(raw)?.let(::fromText) ?: return null
+        if (song.duration > 0 && parsed.lines.any { (it.end ?: it.t ?: 0.0) > song.duration + 8 }) return null
+        val result = catalogue(parsed.lines, true, "QQ Music", "qq", song.title, song.artist) ?: return null
+        val writers = json.optJSONArray("songwriters")?.let { array -> (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) } }.orEmpty()
+        return LyricsResult(result.lines, result.sync, result.label, Credit("qq", via = "Better Lyrics", writers = writers.ifEmpty { parsed.writers }))
+    }
+
     /** Spotify's own lyrics (your server's /api/spotify-lyrics): line-synced or not synced, with romanization. */
     fun spotify(j: JSONObject?): LyricsResult? {
         val ly = j?.optJSONObject("lyrics") ?: return null

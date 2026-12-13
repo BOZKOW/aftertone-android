@@ -1,3 +1,4 @@
+import {provenanceHeaders,CONTENT_LIFETIME_MS} from '../src/provenance.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {grant,authenticate,b64,hash,bytes} from '../src/security.mjs';
@@ -65,12 +66,12 @@ test('origin rejects direct requests and excludes the legacy web app',async()=>{
     const base='http://127.0.0.1:'+server.address().port;
     assert.equal((await fetch(base+'/api/lyrics')).status,403);
     assert.equal((await fetch(base+'/',{headers:{'X-VV-Origin-Secret':secret}})).status,404);
-    assert.equal((await fetch(base+'/api/lyrics?id=x',{headers:{'X-VV-Origin-Secret':secret}})).status,200);
+    assert.equal((await fetch(base+'/api/lyrics?id=0123456789012345678901',{headers:{'X-VV-Origin-Secret':secret}})).status,200);
   }finally{await new Promise(resolve=>server.close(resolve));}
 });
 test('edge forwards only origin credentials and never client authorization',async()=>{
   const original=globalThis.fetch;let forwarded;
-  globalThis.fetch=async(url,options)=>{forwarded={url:String(url),headers:options.headers};return Response.json({source:'spicy_lyrics'});};
+  globalThis.fetch=async(url,options)=>{const fetchedAt=Date.now();forwarded={url:String(url),headers:options.headers};return Response.json({source:'spicy_lyrics'},{headers:provenanceHeaders({fetchedAt,expiresAt:fetchedAt+CONTENT_LIFETIME_MS})});};
   const env={PUBLIC_HOST:'vibe.bozkow.cz',ENABLED:'true',INSTALL_SIGNING_SECRET:secret,
     ORIGIN_URL:'https://origin-vibe.bozkow.cz',ORIGIN_SECRET:'origin-only-secret',CF_ACCESS_CLIENT_ID:'access-id',CF_ACCESS_CLIENT_SECRET:'access-secret',
     GUARDS:{idFromName:x=>x,get:()=>({fetch:async()=>Response.json({status:200})})}};
@@ -125,11 +126,11 @@ test('origin reuses successful recordings but keeps authentication and recording
   try {
     const base='http://127.0.0.1:'+server.address().port;
     const headers={'X-VV-Origin-Secret':secret};
-    const first=await (await fetch(base+'/api/lyrics?id=one',{headers})).json();
-    const repeated=await (await fetch(base+'/api/lyrics?id=one',{headers})).json();
+    const first=await (await fetch(base+'/api/lyrics?id=1111111111111111111111',{headers})).json();
+    const repeated=await (await fetch(base+'/api/lyrics?id=1111111111111111111111',{headers})).json();
     assert.deepEqual(repeated,first);assert.equal(calls,1);
-    assert.equal((await fetch(base+'/api/lyrics?id=one')).status,403);
-    assert.equal((await (await fetch(base+'/api/lyrics?id=two',{headers})).json()).id,'two');
+    assert.equal((await fetch(base+'/api/lyrics?id=1111111111111111111111')).status,403);
+    assert.equal((await (await fetch(base+'/api/lyrics?id=2222222222222222222222',{headers})).json()).id,'2222222222222222222222');
     assert.equal(calls,2);
   }finally{await new Promise(resolve=>server.close(resolve));}
 });
@@ -137,8 +138,111 @@ test('origin retries provider failures instead of caching an outage',async()=>{
   let calls=0;const server=createOrigin({ORIGIN_SECRET:secret},async()=>{if(++calls===1)throw new Error('unavailable');return {ok:true};});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   try {
-    const url='http://127.0.0.1:'+server.address().port+'/api/lyrics?id=one';const headers={'X-VV-Origin-Secret':secret};
+    const url='http://127.0.0.1:'+server.address().port+'/api/lyrics?id=1111111111111111111111';const headers={'X-VV-Origin-Secret':secret};
     assert.equal((await fetch(url,{headers})).status,502);
     assert.equal((await fetch(url,{headers})).status,200);assert.equal(calls,2);
   }finally{await new Promise(resolve=>server.close(resolve));}
+});
+test('public app config uses common guard and Spotify unavailable route authenticates',async()=>{
+  const env={PUBLIC_HOST:'vibe.bozkow.cz',ENABLED:'true',INSTALL_SIGNING_SECRET:secret,WINTER_ENABLED:'true',WINTER_STARTS_AT:'2026-11-30T23:00:00Z',GUARDS:{idFromName:n=>n,get:()=>({fetch:async()=>new Response('{}')})}};
+  const publicRequest=new Request('https://vibe.bozkow.cz/v1/app-config',{headers:{'CF-Connecting-IP':'127.0.0.1'}});
+  const config=await worker.fetch(publicRequest,env);
+  assert.equal(config.status,200);
+  assert.equal(config.headers.get('Cache-Control'),'public, max-age=60');
+  assert.ok(config.headers.has('Date'));
+  assert.equal((await config.json()).events.winter.enabled,true);
+  const path='/api/spotify-lyrics?id=0123456789012345678901';
+  const unsigned=new Request('https://vibe.bozkow.cz'+path,{headers:{'CF-Connecting-IP':'127.0.0.1'}});
+  assert.equal((await worker.fetch(unsigned,env)).status,401);
+  const signed=await request(path);signed.headers.set('CF-Connecting-IP','127.0.0.1');
+  const response=await worker.fetch(signed,env);
+  assert.equal(response.status,503);
+  assert.equal((await response.json()).code,'provider_not_configured');
+});
+test('both public hosts accept existing signatures and share replay and quota namespaces',async()=>{
+  const seen=new Set(),buckets=[];
+  const env={PUBLIC_HOST:'vibe.bozkow.cz',PUBLIC_HOST_ALIASES:'aftertone.bozkow.cz',ENABLED:'true',INSTALL_SIGNING_SECRET:secret,GUARDS:{idFromName:n=>n,get:n=>({fetch:async(_,options)=>{
+    buckets.push(n);const {nonce}=JSON.parse(options.body);const key=n+'/'+nonce;
+    if(nonce&&seen.has(key))return new Response('',{status:409});
+    if(nonce)seen.add(key);return new Response('{}');
+  }})}};
+  const old=await request('/v1/renew');old.headers.set('CF-Connecting-IP','127.0.0.1');
+  assert.equal((await worker.fetch(old.clone(),env)).status,200);
+  const moved=new Request('https://aftertone.bozkow.cz/v1/renew',{headers:old.headers});
+  assert.equal((await worker.fetch(moved,env)).status,409);
+  const fresh=await request('/v1/renew');fresh.headers.set('CF-Connecting-IP','127.0.0.1');
+  const response=await worker.fetch(new Request('https://aftertone.bozkow.cz/v1/renew',{headers:fresh.headers}),env);
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('Cache-Control'),'no-store');
+  assert.equal(new Set(buckets.filter(n=>n.startsWith('installation/'))).size,1);
+  const bad=new Request('https://aftertone.bozkow.cz/v1/renew?changed=1',{headers:fresh.headers});
+  assert.equal((await worker.fetch(bad,env)).status,401);
+  assert.equal((await worker.fetch(new Request('https://unapproved.example/health'),env)).status,400);
+});
+test('declared Android versions do not authenticate, enforce API policy or reach providers',async()=>{
+  const original=globalThis.fetch;let forwards=0;
+  globalThis.fetch=async(_,options)=>{
+    const fetchedAt=Date.now();
+    forwards++;
+    for(const name of ['X-Aftertone-App-Id','X-Aftertone-App-Version','X-Aftertone-App-Version-Code'])assert.equal(options.headers[name],undefined);
+    return Response.json({Status:200,Body:{source:'apple_music'}},{headers:provenanceHeaders({fetchedAt,expiresAt:fetchedAt+CONTENT_LIFETIME_MS})});
+  };
+  const env={PUBLIC_HOST:'vibe.bozkow.cz',PUBLIC_HOST_ALIASES:'aftertone.bozkow.cz',ENABLED:'true',INSTALL_SIGNING_SECRET:secret,ORIGIN_URL:'https://origin.example',ORIGIN_SECRET:secret,
+    ANDROID_UPDATE_POLICY:JSON.stringify({enabled:true,minimumVersionCode:169001,blockedVersionCodes:[169000]}),
+    GUARDS:{idFromName:n=>n,get:()=>({fetch:async()=>new Response('{}')})}};
+  const declared={'CF-Connecting-IP':'127.0.0.1','X-Aftertone-App-Id':'android','X-Aftertone-App-Version':'0.69.0','X-Aftertone-App-Version-Code':'169000'};
+  try{
+    for(const host of ['vibe.bozkow.cz','aftertone.bozkow.cz']){
+      const config=await worker.fetch(new Request('https://'+host+'/v1/app-config',{headers:declared}),env);
+      assert.equal(config.status,200);assert.equal((await config.json()).androidUpdatePolicy.enabled,true);
+      assert.equal((await worker.fetch(new Request('https://'+host+'/api/lyrics?id=0123456789012345678901',{headers:declared}),env)).status,401);
+      const signed=await request();const headers=new Headers(signed.headers);
+      for(const [name,value]of Object.entries(declared))headers.set(name,value);
+      assert.equal((await worker.fetch(new Request('https://'+host+'/api/lyrics?id=0123456789012345678901',{headers}),env)).status,200);
+    }
+    assert.equal(forwards,2);
+  }finally{globalThis.fetch=original;}
+});
+test('disabled Android API gate, boundaries, headerless builds and recovery remain compatible',async()=>{
+  const seen=new Set(),env={PUBLIC_HOST:'vibe.bozkow.cz',PUBLIC_HOST_ALIASES:'aftertone.bozkow.cz',ENABLED:'true',INSTALL_SIGNING_SECRET:secret,
+    WINTER_STARTS_AT:'2026-11-30T23:00:00Z',TURNSTILE_SITE_KEY:'test-site',CHECKER_ENABLED:'true',CHECKER_TERMS_REVIEW:'personal-metadata-only-2026-12-04',
+    ANDROID_UPDATE_POLICY:JSON.stringify({enabled:true,minimumVersionCode:169000,blockedVersionCodes:[169001]}),
+    ANDROID_API_UPDATE_ENFORCEMENT:'true',
+    GUARDS:{idFromName:n=>n,get:n=>({fetch:async(_,options)=>{
+      const {nonce}=JSON.parse(options.body),key=n+'/'+nonce;
+      if(nonce&&seen.has(key))return new Response('',{status:409});
+      if(nonce)seen.add(key);return new Response('{}');
+    }})}};
+  const path='/api/spotify-lyrics?id=0123456789012345678901';
+  async function req(host,code,extra={},target=path){
+    const signed=await request(target),headers=new Headers(signed.headers);
+    headers.set('CF-Connecting-IP','127.0.0.1');
+    if(code!==undefined){headers.set('X-Aftertone-App-Id','android');headers.set('X-Aftertone-App-Version-Code',String(code));}
+    for(const [name,value]of Object.entries(extra))headers.set(name,value);
+    return new Request('https://'+host+target,{headers});
+  }
+  for(const host of ['vibe.bozkow.cz','aftertone.bozkow.cz']){
+    const legacy=await req(host);
+    const blocked=await worker.fetch(legacy.clone(),env);
+    assert.equal(blocked.status,426);assert.equal(blocked.headers.get('Cache-Control'),'no-store');
+    const body=await blocked.json();
+    assert.equal(body.code,'app_update_required');assert.equal(body.reason,'version_metadata_required');
+    assert.equal(body.androidUpdatePolicy.minimumVersionCode,169000);
+    assert.ok(Date.parse(body.expiresAt)>Date.now());
+    assert.ok(Date.parse(body.expiresAt)<=Date.now()+6*3600000);
+    assert.equal((await worker.fetch(legacy,env)).status,409);
+    for(const code of [168999,169001,-1,'bad','169000.5',2147483648])assert.equal((await worker.fetch(await req(host,code),env)).status,426);
+    for(const code of [169000,169002])assert.equal((await worker.fetch(await req(host,code),env)).status,503);
+    assert.equal((await worker.fetch(await req(host,169000,{'X-Aftertone-App-Id':'windows-checker'}),env)).status,426);
+    assert.equal((await worker.fetch(await req(host,undefined,{'X-VV-App':'windows-checker'}),env)).status,426);
+    assert.equal((await worker.fetch(await req(host),{...env,ANDROID_API_UPDATE_ENFORCEMENT:'false'})).status,503);
+    assert.equal((await worker.fetch(await req(host),{...env,ANDROID_UPDATE_POLICY:JSON.stringify({enabled:false,minimumVersionCode:169000})})).status,503);
+    assert.equal((await worker.fetch(await req(host),{...env,ANDROID_UPDATE_POLICY:'malformed'})).status,503);
+    assert.equal((await worker.fetch(await req(host,169000),{...env,ANDROID_UPDATE_POLICY:JSON.stringify({enabled:true,minimumVersionCode:169001})})).status,426);
+    assert.equal((await worker.fetch(await req(host,undefined,{},'/v1/renew'),env)).status,200);
+    for(const target of ['/health','/v1/app-config','/activate','/activate?app=windows-checker']){
+      assert.equal((await worker.fetch(new Request('https://'+host+target,{headers:{'CF-Connecting-IP':'127.0.0.1'}}),env)).status,200);
+    }
+    assert.equal((await worker.fetch(new Request('https://'+host+path,{headers:{'CF-Connecting-IP':'127.0.0.1','X-Aftertone-App-Id':'android','X-Aftertone-App-Version-Code':'169000'}}),env)).status,401);
+  }
 });

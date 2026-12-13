@@ -7,3 +7,7 @@ internal fun retryAfterMs(value: String?, now: Long): Long? {
         ?: runCatching { java.time.ZonedDateTime.parse(text,java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli()-now }.getOrNull()
     return delay?.coerceIn(1000,86_400_000)
 }
+
+/** A provider outage must not stall unrelated providers or the public configuration on the same host. */
+internal fun providerScopedCooldown(status: Int, path: String): Boolean =
+    status == 503 && path in setOf("/api/lyrics", "/api/spotify-lyrics", "/api/canvas", "/api/qq")

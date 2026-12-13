@@ -178,10 +178,14 @@ object CanvasVideo {
             if (!r.isNullOrEmpty()) return r to false
             failed = r == null
         }
-        if (!S.b("cvSpicy") || m.id.isEmpty() || m.ep) return if (failed) null else "" to false
-        val v = SpicyCanvas.find(m.id)
+        if (m.id.isEmpty() || m.ep) return if (failed) null else "" to false
+        val hosted = io.github.bozkow.vibevisualizer.core.HostedBackend
+        val backup: (suspend () -> String?)? = if (io.github.bozkow.vibevisualizer.core.HostedConfig.ownCanvasAvailable && hosted.ready()) ({
+            askServer(m, hosted.BASE + "/api/canvas?id={id}")
+        }) else null
+        val result = canvasWithBackup({ if (S.b("cvSpicy")) SpicyCanvas.find(m.id) else null }, backup)
         if (gone()) return null
-        return if (v != null) v to true else if (failed) null else "" to false
+        return result ?: if (failed) null else "" to false
     }
 
     /** Your server's Canvas for the song: the video, "" when it has none, null when the lookup failed. */

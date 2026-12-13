@@ -10,3 +10,8 @@ captures/
 
 # local notes for Claude Code
 CLAUDE.md
+
+# Private deployment handoff and Python build output
+backend/WINDOWS_CHECKER_HANDOFF.md
+__pycache__/
+*.pyc

@@ -39,3 +39,17 @@ Container example: build `Dockerfile` from this directory, then run with host ne
 The old app/server must remain available until verified cutover. Back up its container configuration and routes privately on the dedicated PC. After cutover, stop only the old Vibe web/helper containers, remove their hostname mappings, and retain a short rollback window before deleting files. Do not remove unrelated hosted services.
 
 Successful origin lyric responses are cached in memory for one hour, bounded to 128 entries and 16 MiB of serialized data. Failed responses are not cached; authentication and quotas still apply to cache hits.
+
+## Personal Windows checker
+
+A separate, disabled-by-default availability endpoint is implemented for a personal Windows client. It has its own application identity, approved-installation allowlist, credentials, explicit provider-key configuration and quotas; it returns metadata only and bypasses the Android response cache. Private deployment handoffs are not published. Android retains its existing enrollment and lookup routes.
+
+## Lookup services
+
+Simultaneous requests for the same normalized recording share upstream work. Successful metadata lookups also populate an exact recording-ID cache alias. Every alias retains the original upstream provenance; reuse never starts a new content-retention period. Failed responses are not cached. Request authentication, replay checks and quotas still apply before cache access.
+
+`QQ_PROVIDER_ENABLED=true` enables the signed `/api/qq` metadata route. The origin calls Better Lyrics' documented, key-free QQ endpoint, caches successful QRC responses for one hour and shares simultaneous requests. It respects upstream rate limits and returns distinct access, response-format and availability errors. Android validates available recording tags and timings before displaying a result.
+
+`SPOTIFY_SESSION_ENABLED=true` and `OWN_CANVAS_ENABLED=true` independently enable signed `/api/spotify-lyrics` and `/api/canvas` routes. Their capabilities are advertised in `/v1/app-config`. See [the session adapter](spotify-session/README.md). These routes use the same Android installation verification and version policy; no session secret is sent to Android.
+
+Tests: `node --test backend/test/*.mjs` and `python3 -m unittest discover -s backend/spotify-session -p 'test_*.py'`.

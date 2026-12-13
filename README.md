@@ -23,7 +23,7 @@ The visualizer needs audio on this phone. When playback moves to another device,
 
 Lyrics are off by default. Enable them to use online providers or import `.lrc` and `.ttml` files. Aftertone supports static, line-synchronized and word-synchronized lyrics, duets, background vocals, romanization and translation.
 
-Focus, Bloom and Spring provide different lyric presentations. Provider priority, timing and appearance are configurable. Provider and contributor credits accompany the lyrics. Online features depend on provider availability and access; Spicy Lyrics approval is pending.
+Focus, Bloom and Spring provide different lyric presentations. Provider priority, timing and appearance are configurable. Provider and contributor credits accompany the lyrics. Supported sources include Spicy Lyrics, Musixmatch via Spotify, LRCLIB, NetEase and QQ Music via Better Lyrics. Online features depend on provider availability and access; Spicy Lyrics approval is pending.
 
 ## Getting started
 

@@ -85,9 +85,9 @@ object HostedBackend {
     }
     fun headers(url: String, method: String): Map<String,String> {
         val u = url.toHttpUrl()
-        if (u.host != "vibe.bozkow.cz") return emptyMap()
+        if (u.host !in setOf("vibe.bozkow.cz", "aftertone.bozkow.cz")) return emptyMap()
         require(u.scheme == "https")
-        if (!ready() || method != "GET" || u.encodedPath !in setOf("/api/lyrics", "/api/spotify-lyrics", "/v1/renew")) return emptyMap()
+        if (!ready() || method != "GET" || u.encodedPath !in setOf("/api/lyrics", "/api/spotify-lyrics", "/api/canvas", "/api/qq", "/v1/renew")) return emptyMap()
         val timestamp = (System.currentTimeMillis()/1000).toString()
         val nonce = b64(SecureRandom().generateSeed(24))
         val emptyHash = b64(java.security.MessageDigest.getInstance("SHA-256").digest(ByteArray(0)))

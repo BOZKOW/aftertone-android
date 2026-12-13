@@ -121,16 +121,18 @@ object Net {
     /** A request, timed for the ping meter under [name] (when given). Throws [NetError] when nothing came back. */
     private val gateLock = Any()
     private val requestGate = RequestGate(120, 60_000)
+    private val routeCooldowns = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val hostCooldowns = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val hostGates = java.util.concurrent.ConcurrentHashMap<String, RequestGate>()
     fun allowanceInfo(): String = "${requestGate.count(SystemClock.elapsedRealtime())}/120 requests in last minute; 40 protected from fallback searches; avatars leave 20 for preferred lyrics and Canvas"
     private suspend fun pace(url: String, priority: RequestPriority) {
         val host = java.net.URI(url).host ?: throw NetError("Invalid request address")
+        val route = host + java.net.URI(url).rawPath
         val gate = hostGates.getOrPut(host) { RequestGate(30, 10_000) }
         while (true) {
             val wait = synchronized(gateLock) {
                 val now = SystemClock.elapsedRealtime()
-                val remaining = maxOf(requestGate.waitMs(now, false, priority.globalReserve), gate.waitMs(now, false, priority.hostReserve), ((hostCooldowns[host] ?: 0L) - now).coerceAtLeast(0L))
+                val remaining = maxOf(requestGate.waitMs(now, false, priority.globalReserve), gate.waitMs(now, false, priority.hostReserve), ((hostCooldowns[host] ?: 0L) - now).coerceAtLeast(0L), ((routeCooldowns[route] ?: 0L) - now).coerceAtLeast(0L))
                 if (remaining == 0L) { requestGate.waitMs(now); gate.waitMs(now) }
                 remaining
             }
@@ -196,12 +198,14 @@ object Net {
                     val bytes = r.body.byteStream().readBounded(maxBody.toInt())
                     if (bytes.size > maxBody) throw NetError("Response too large")
                     if (r.code == 426 && req.url.host in setOf("vibe.bozkow.cz", "aftertone.bozkow.cz") &&
-                        req.url.encodedPath in setOf("/api/lyrics", "/api/spotify-lyrics")) {
+                        req.url.encodedPath in setOf("/api/lyrics", "/api/spotify-lyrics", "/api/canvas", "/api/qq")) {
                         HostedConfig.rejectedForUpdate(r.code, bytes.toString(Charsets.UTF_8))
                     }
                     if (r.code == 429 || r.code == 503) retryAfterMs(r.header("Retry-After"),System.currentTimeMillis())?.let {
                         val host=req.url.host; val until=SystemClock.elapsedRealtime()+it
-                        hostCooldowns.compute(host) { _, old -> maxOf(old ?: 0L,until) }
+                        if (providerScopedCooldown(r.code, req.url.encodedPath))
+                            routeCooldowns.compute(host + req.url.encodedPath) { _, old -> maxOf(old ?: 0L, until) }
+                        else hostCooldowns.compute(host) { _, old -> maxOf(old ?: 0L,until) }
                     }
                     val ms = SystemClock.elapsedRealtime() - t0
                     if (name != null) mark(name, ms, r.code)

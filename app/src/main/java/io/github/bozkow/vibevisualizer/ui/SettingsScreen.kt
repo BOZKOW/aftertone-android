@@ -1016,6 +1016,12 @@ private fun SessionStatus() {
 private fun CanvasSection() {
     var u by remember { mutableStateOf(Vibe.cfg.canvasUrl) }
     Column {
+        if (io.github.bozkow.vibevisualizer.core.HostedConfig.ownCanvasAvailable) {
+            Hint("Backup Canvas (experimental) uses Aftertone’s shared service automatically when needed. No Spotify login or custom server is needed on this phone.")
+            if (!io.github.bozkow.vibevisualizer.core.HostedBackend.ready()) VOutlinedButton(onClick = {
+                E.activity?.let { io.github.bozkow.vibevisualizer.core.HostedBackend.verify(it) }
+            }) { Text("Verify this installation for backup Canvas") }
+        }
         OutlinedTextField(u, { u = it; Vibe.cfg.saveCanvasUrl(it) }, Modifier.fillMaxWidth(), label = { Text("Canvas endpoint") }, placeholder = { Text("/api/canvas?id={id}") }, singleLine = true)
         Hint("Optional advanced override: an HTTPS URL returning a video, or JSON with a url field. Leave the default unchanged to use the built-in Canvas service. Placeholders: {id} {uri} {title} {artist}.")
     }
