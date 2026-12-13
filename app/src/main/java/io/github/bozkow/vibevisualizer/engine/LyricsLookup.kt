@@ -126,7 +126,7 @@ object Lyr {
         "spicy" to Prov("Spicy Lyrics", "community word-synced lyrics · shared HTTPS service"),
         "amll" to Prov("AMLL TTML DB", "community word-synced TTML lyrics (CC0), found by the Spotify track"),
         "unison" to Prov("Unison", "community word-synced lyrics from Better Lyrics, credited to who synced them"),
-        "spotify" to Prov("Musixmatch via Spotify", "Spotify-delivered lyrics · hosted access required · unavailable unless enabled by the service · unofficial"),
+        "spotify" to Prov("Musixmatch via Spotify", "Spotify-delivered lyrics · hosted access required · unofficial integration; may stop working if Spotify changes or restricts access"),
         "lrclib" to Prov("LRCLIB", "free, open lyrics database"),
         "netease" to Prov("NetEase Cloud Music", "strong for Japanese, Chinese, Korean · unofficial"),
         "lrcmux" to Prov("LRCMux", "word-synced lyrics gathered from other catalogues (KuGou, LRCLIB, …)"),

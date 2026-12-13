@@ -299,7 +299,7 @@ object E {
                 if (b != null) { val n = picNews(b); if (n > 0) { keepPic(b); mediaArt = setCoverBitmap(b, "From " + MediaApps.appName(), coverTok, quiet = n == 1) } }
                 updPlay(); return
             }
-            newTok(); dj = true; CanvasVideo.clear(false); Audio.dropBars()
+            newTok(); dj = true; CanvasVideo.clear(false)
             title = t0; artist = MediaApps.artist; year = ""; album = ""; status = ""; trackVer++
             val djArt = MediaApps.cover(); keepPic(djArt)
             mediaArt = setCoverBitmap(djArt, "From " + MediaApps.appName(), coverTok)
@@ -308,7 +308,7 @@ object E {
         }
         dj = false
         val tok = newTok()
-        CanvasVideo.clear(false); Audio.dropBars()
+        CanvasVideo.clear(false)
         title = nt; artist = na; year = MediaApps.year; album = MediaApps.album; status = ""; trackVer++
         // the player's Spotify song ID, when it gives one: the Canvas and the lyrics sources that need it (0.57.0, all local)
         val sid = MediaApps.spotifyId
@@ -525,7 +525,7 @@ object E {
         // here they went on "loading" until it did, as onSpDj has nothing more to do once in the DJ
         if (dj) { title = t; artist = a; album = SpotifyApp.album; trackVer++; appShown = t; appArt = art != null && setCoverBitmap(art, "From the Spotify app", coverTok); return }
         val tok = newTok()
-        Audio.dropBars(); CanvasVideo.clear(true); Lyr.loading()
+        CanvasVideo.clear(true); Lyr.loading()
         title = t; artist = a; year = SpotifyApp.year; album = SpotifyApp.album; status = "Spotify"; trackVer++
         resolveReleaseYear(SongMeta(id = SpotifyApp.spotifyId, title = t, artist = a, album = album, duration = SpotifyApp.durMs / 1000.0), tok)
         appShown = t; earlyId = ""
@@ -541,7 +541,7 @@ object E {
     private fun showAhead(m: SongMeta) {
         if (m.id.isEmpty() || m.title.isEmpty()) return
         val tok = newTok()
-        Audio.dropBars(); CanvasVideo.clear(true)
+        CanvasVideo.clear(true)
         title = m.title; artist = m.artist; year = m.year; album = m.album; status = "Spotify"; trackVer++
         aheadId = m.id; appShown = ""; appArt = false; earlyId = ""
         Spotify.skippedTo(m)
@@ -594,7 +594,7 @@ object E {
     fun onSpDj() {
         if (dj) { updPlay(); return }
         dj = true; newTok(); aheadId = ""; appShown = ""; earlyId = ""
-        Audio.dropBars(); CanvasVideo.clear(false)
+        CanvasVideo.clear(false)
         val named = SpotifyApp.title.isNotEmpty() && SpotifyApp.title != title   // the Spotify app's name for it, when it has moved on
         title = if (named) SpotifyApp.title else "DJ"; artist = if (named) SpotifyApp.artist else "Spotify"; year = ""; album = ""; status = "Spotify"; trackVer++
         if (named) appShown = title
@@ -622,7 +622,6 @@ object E {
         val quiet = ahead || (same && appArt)
         val early = ahead || (same && earlyId == m.id)   // its lyrics and Canvas are already on their way: they carry on
         appShown = ""; appArt = false; earlyId = ""; aheadId = ""
-        if (!same) Audio.dropBars()   // the bars drop and grow back with the new song
         val tok = if (early) coverTok else newTok()
         if (!early) CanvasVideo.clear(true)
         title = m.title; artist = m.artist; year = m.year; album = m.album; status = "Spotify"; if (!same) trackVer++
@@ -662,7 +661,7 @@ object E {
     fun onFileItem(uri: Uri, name: String) {
         curArtistId = ""
         val tok = newTok()
-        CanvasVideo.clear(false); Audio.dropBars()   // (the last cover stays until this song's is read: at the end, the default colours if it has none)
+        CanvasVideo.clear(false)   // (the last cover stays until this song's is read: at the end, the default colours if it has none)
         val fn = fileSong(name, null)
         title = fn.title; artist = fn.artist; year = ""; album = ""; status = ""; trackVer++
         Lyr.loading()

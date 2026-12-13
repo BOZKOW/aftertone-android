@@ -214,7 +214,7 @@ private fun pages(): List<Page> = listOf(
         Item.Sw("aLyrCover", "Cover at the top", "On the Lyrics screen with the phone upright, a big cover beside the song’s name at the top, in a layout adapted from Spicy Lyrics Mobile. With the Focus style’s Cover in long breaks it grows into the lyrics’ place in a break and goes back as the next line comes. Off: the name and artist alone up there."),
         Item.Sub("Cover"),
         Item.Sl("aCoverR", "Cover corners", 0, 40, 2, "How round the cover’s corners are (0: square).", fmt = { if (it == 0) "Square" else "$it" }),
-        Item.Sw("aMotionCover", "Animated covers", "Where an album has one on Apple Music, its looping video plays over the still cover, including beside the song and in long breaks. A Canvas can play in the background at the same time. On its side, Canvas keeps its own layout without a cover. No account or key is needed: the artist and album go to Apple to find it, and a loop is a few MB, kept on the phone. Artwork lookup adapted from Spicy Lyrics Mobile."),
+        Item.Sw("aMotionCover", "Animated covers", "Where an album has one on Apple Music, its looping video plays over the still cover, including beside the song and in long breaks. A Canvas can play in the background at the same time. On its side, Canvas keeps its own layout without a cover. No account or key is needed: the artist and album go to Apple to find it, and a loop is a few MB, kept on the phone. Unofficial integration — may stop working if Apple changes or restricts access. Artwork lookup adapted from Spicy Lyrics Mobile."),
         Item.Sw("online", "Search cover online for your own files"),
         Item.Custom("Choose cover image", onTap = { FilePicker.image?.invoke() }) { Buttons("Choose cover image…" to { FilePicker.image?.invoke() }) },
         Item.Sw("aCoverLine", "Cover outline", "A thin light line around the cover, so it stands out from the background."),
@@ -380,11 +380,6 @@ private fun pages(): List<Page> = listOf(
         Item.Sw("xScrub", "Scrub preview", "While you drag the seek bar, a bubble above your finger shows the time it would jump to (and the volume slider, the level). Off, the times show where the song is until you let go. Adapted from Spicy Lyrics 6.4.50."),
         Item.Sw("xSkeleton", "Lyrics loading skeleton (experimental)", "While lyrics load, faint placeholder lines and a small “Loading lyrics” label instead of the big message. Adapted from Spicy Lyrics 6.4.0."),
         Item.Sub("Dancing visualizer"),
-        Item.Sw("xDance", "Dancing visualizer", "Shigure Ui stays in the bottom-right landscape corner, including with lyrics. Looks up this recording’s BPM from ReccoBeats, without setup or audio capture. Slides out when BPM is unavailable and returns when a match arrives. Animation by ががめ; web version by Guyutongxue. Downloads and prepares the full animations on first use. Pauses with playback and under Settings."),
-        Item.Custom("Dance animation parts sequence", shown = { S.b("xDance") }) { DancePartSettings() },
-        Item.Sw("xDanceBeat", "Follow audio beats", "A small movement on detected audio hits. Uses the visualizer’s audio input."),
-        Item.Custom("Dance speed for this song half normal double") { DanceSpeedSettings() },
-        Item.Custom("Dance animation credits") { Buttons("Animation credits" to { openUrl("https://github.com/guyutongxue/shigure-ui-dance-css") }, "BPM: ReccoBeats" to { openUrl("https://reccobeats.com/docs/documentation/introduction") }) },
         Item.Sub("Glass material"),
         Item.Sw("xLiquid", "Liquid glass", "A clear, slightly darkened material for controls, Settings cards, switches and sheets. Their edges gently bend the view behind them, with soft highlights. Experimental; needs Android 13 or newer."),
     ), sub = "Ideas being tried out", group = 3),
@@ -644,8 +639,6 @@ private fun needs(k: String): String? = when (k) {
         S.low -> "Off in Low performance mode"
         else -> null
     }
-    "xDanceBeat" -> if (!S.b("xDance")) "Turn on Dancing visualizer first" else null
-    "xDance" -> if (S.low) "Off in Low performance mode" else if (E.reduceMotion()) "Off with reduced motion" else null
     "xLiquid" -> if (android.os.Build.VERSION.SDK_INT < 33) "Needs Android 13 or newer" else if (S.low) "Off in Low performance mode" else if (S.calm) "Off with Motion sickness" else null
     "aPipSize", "aPipTop" -> if (!S.b("aPip")) "Turn on picture-in-picture first" else null
     "cvCameraSoft" -> if (!S.canvasOn) "Turn on Canvas first" else if (S.low) "Off in Low performance mode" else if (S.str("cvPlayerBlur") in setOf("cover", "both")) "Included in the cover/header blur; choose Controls only or Off to change this separately" else null
@@ -1017,7 +1010,7 @@ private fun CanvasSection() {
     var u by remember { mutableStateOf(Vibe.cfg.canvasUrl) }
     Column {
         if (io.github.bozkow.vibevisualizer.core.HostedConfig.ownCanvasAvailable) {
-            Hint("Backup Canvas (experimental) uses Aftertone’s shared service automatically when needed. No Spotify login or custom server is needed on this phone.")
+            Hint("Backup Canvas (experimental) uses Aftertone’s shared service automatically when needed. No Spotify login or custom server is needed on this phone. Unofficial integration — may stop working if Spotify changes or restricts access.")
             if (!io.github.bozkow.vibevisualizer.core.HostedBackend.ready()) VOutlinedButton(onClick = {
                 E.activity?.let { io.github.bozkow.vibevisualizer.core.HostedBackend.verify(it) }
             }) { Text("Verify this installation for backup Canvas") }

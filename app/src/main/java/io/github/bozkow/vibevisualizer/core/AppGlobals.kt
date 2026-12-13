@@ -26,6 +26,7 @@ object Vibe {
         cfg = Config(app)
         SystemMotion.init()
         Net.init(app)
+        removeRetiredFeatureData(app)
         io.github.bozkow.vibevisualizer.media.Outputs.init(app)
     }
 }

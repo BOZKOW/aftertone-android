@@ -47,7 +47,7 @@ object Defaults {
         "winterFrost" to true, "winterAlways" to false, "winterLyrics" to true,
         "canvasOn" to true, "cvCameraSoft" to true, "cvPlayerBlur" to "both", "low" to false, "anim" to "system", "lDesync" to "ask", "design" to "glass",
         "uiHide" to "idle", "xRefCred" to true, "xScrub" to true, "xSkeleton" to true, "xKeep" to true, "xBgPop" to true,
-        "xDance" to false, "xDancePart" to "all", "xDanceBeat" to true, "xRefSimple" to true, "ljoin" to false, "lbgBr" to false,   // (xRefSimple: Bloom is always refreshed since 0.52.0; ljoin: ljoinMode != "off", for backups)
+        "xRefSimple" to true, "ljoin" to false, "lbgBr" to false,   // (xRefSimple: Bloom is always refreshed since 0.52.0; ljoin: ljoinMode != "off", for backups)
         // Android only
         "aCap" to "phone",      // what the bars hear: phone (everything the phone plays), mic
         "aKeepOn" to true,      // keep the screen on while music plays
@@ -141,6 +141,10 @@ class Settings(ctx: Context) {
         // Migration 4 once changed the control-region blur. That mode is retired; retain the migration marker.
         if (sp.getInt("mig", 0) < 4) {
             sp.edit().putString("S", toJson().toString()).putInt("mig", 4).apply()
+        }
+        if (sp.getInt("mig", 0) < 5) {
+            // Defaults no longer contain the retired dancer keys; persist the filtered settings.
+            sp.edit().putString("S", toJson().toString()).putInt("mig", 5).apply()
         }
         if (s("winterMode") == "always") v.getValue("winterMode").value = "december"
         if (s("aDesign") != "glass") v.getValue("aDesign").value = "glass"   // Glass only since 0.50.0 (saved settings or a backup may say "android")

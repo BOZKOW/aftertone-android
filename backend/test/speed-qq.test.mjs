@@ -36,7 +36,7 @@ test('origin deduplicates cold queries and keeps provenance unchanged on aliases
  };
  const old=globalThis.fetch;
  globalThis.fetch=async(url,opts)=>String(url).startsWith('https://api.spicylyrics.org')?Response.json({}, {headers:{Date:new Date(now-1000).toUTCString()}}):old(url,opts);
- const server=createOrigin({ORIGIN_SECRET:secret},provider,null,()=>now);
+ const server=createOrigin({ORIGIN_SECRET:secret},provider,()=>now);
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const base='http://127.0.0.1:'+server.address().port;
  const get=path=>old(base+path,{headers:{'X-VV-Origin-Secret':secret}});
  try{

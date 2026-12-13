@@ -205,7 +205,7 @@ test('declared Android versions do not authenticate, enforce API policy or reach
 });
 test('disabled Android API gate, boundaries, headerless builds and recovery remain compatible',async()=>{
   const seen=new Set(),env={PUBLIC_HOST:'vibe.bozkow.cz',PUBLIC_HOST_ALIASES:'aftertone.bozkow.cz',ENABLED:'true',INSTALL_SIGNING_SECRET:secret,
-    WINTER_STARTS_AT:'2026-11-30T23:00:00Z',TURNSTILE_SITE_KEY:'test-site',CHECKER_ENABLED:'true',CHECKER_TERMS_REVIEW:'personal-metadata-only-2026-12-04',
+    WINTER_STARTS_AT:'2026-11-30T23:00:00Z',TURNSTILE_SITE_KEY:'test-site',
     ANDROID_UPDATE_POLICY:JSON.stringify({enabled:true,minimumVersionCode:169000,blockedVersionCodes:[169001]}),
     ANDROID_API_UPDATE_ENFORCEMENT:'true',
     GUARDS:{idFromName:n=>n,get:n=>({fetch:async(_,options)=>{
@@ -240,7 +240,7 @@ test('disabled Android API gate, boundaries, headerless builds and recovery rema
     assert.equal((await worker.fetch(await req(host),{...env,ANDROID_UPDATE_POLICY:'malformed'})).status,503);
     assert.equal((await worker.fetch(await req(host,169000),{...env,ANDROID_UPDATE_POLICY:JSON.stringify({enabled:true,minimumVersionCode:169001})})).status,426);
     assert.equal((await worker.fetch(await req(host,undefined,{},'/v1/renew'),env)).status,200);
-    for(const target of ['/health','/v1/app-config','/activate','/activate?app=windows-checker']){
+    for(const target of ['/health','/v1/app-config','/activate']){
       assert.equal((await worker.fetch(new Request('https://'+host+target,{headers:{'CF-Connecting-IP':'127.0.0.1'}}),env)).status,200);
     }
     assert.equal((await worker.fetch(new Request('https://'+host+path,{headers:{'CF-Connecting-IP':'127.0.0.1','X-Aftertone-App-Id':'android','X-Aftertone-App-Version-Code':'169000'}}),env)).status,401);

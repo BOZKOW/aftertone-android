@@ -13,7 +13,7 @@ test('new capabilities are opt-in and independent',()=>{
 });
 test('origin keeps authentication, exact IDs and fixed loopback destination',async()=>{
  let seen;
- const server=createOrigin({ORIGIN_SECRET:secret,OWN_CANVAS_ENABLED:'true'},undefined,null,Date.now,async(url,options)=>{
+ const server=createOrigin({ORIGIN_SECRET:secret,OWN_CANVAS_ENABLED:'true'},undefined,Date.now,async(url,options)=>{
   seen={url,headers:options.headers};return Response.json({url:'https://canvaz.scdn.co/fixture.mp4'});
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));

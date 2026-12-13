@@ -28,6 +28,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 
+@Composable
+fun BarsView(modifier: Modifier = Modifier) { SpectrumBars(modifier) }
+
 /** The bar visualizer, drawn as the web app draws it: a soft dark edge so the bars never melt into the background, an
  *  optional glow, rounded bars that rest as small dots, the colors of the cover, and optional motion blur. */
 @Composable

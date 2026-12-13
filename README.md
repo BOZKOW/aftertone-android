@@ -11,7 +11,7 @@ Aftertone turns audio into moving bars, color and artwork. Follow Spotify or ano
 ## Features
 
 - **Audio visualization.** Independent bass, midrange and treble response, automatic sensitivity with saved listening-level calibration, adjustable bar spacing and colors that adapt to the background.
-- **Artwork and backgrounds.** Album colors, animated artwork and Spotify Canvas where available, with configurable blur and brightness.
+- **Artwork and backgrounds.** Album colors, animated artwork and Spotify Canvas where available, with configurable blur and brightness. Spotify and Apple integrations are unofficial and may stop working if their providers change or restrict access.
 - **Player controls.** Track information, seeking and playback controls from compatible Android media sessions, plus a built-in local-file player.
 - **Flexible layouts.** Portrait, landscape, picture-in-picture, customizable shortcuts, frosted glass and Liquid Glass styles.
 - **Always-on mode.** An optional dimmed screen with a clock, still artwork, lyrics and visualizer. This runs inside Aftertone; it does not replace Android's system AOD.
@@ -23,11 +23,15 @@ The visualizer needs audio on this phone. When playback moves to another device,
 
 Lyrics are off by default. Enable them to use online providers or import `.lrc` and `.ttml` files. Aftertone supports static, line-synchronized and word-synchronized lyrics, duets, background vocals, romanization and translation.
 
-Focus, Bloom and Spring provide different lyric presentations. Provider priority, timing and appearance are configurable. Provider and contributor credits accompany the lyrics. Supported sources include Spicy Lyrics, Musixmatch via Spotify, LRCLIB, NetEase and QQ Music via Better Lyrics. Online features depend on provider availability and access; Spicy Lyrics approval is pending.
+Focus, Bloom and Spring provide different lyric presentations. Provider priority, timing and appearance are configurable. Provider and contributor credits accompany the lyrics. Supported sources include Spicy Lyrics, Musixmatch via Spotify, LRCLIB, NetEase and QQ Music via Better Lyrics. Online features depend on provider availability and access; Spicy Lyrics approval is pending. Spotify-delivered lyrics are an unofficial integration and may stop working if Spotify changes or restricts access.
+
+Hosted lookups use Aftertone's shared service for the Android app. Provider secrets stay on the server; users do not supply a Spicy API key. The backend is not offered as a general-purpose lyrics API for other projects.
 
 ## Getting started
 
 **Android 12 or newer. Aftertone is in beta.**
+
+More features and functions are planned, alongside continued improvements to visualization, performance and playback reliability.
 
 1. Download `aftertone-android.apk` from [Releases](https://github.com/BOZKOW/aftertone-android/releases) and install it. Android may ask you to allow installation from your browser.
 2. Follow the setup guide. Grant notification access for music-player integration and select an audio source.
@@ -66,6 +70,6 @@ Made by [BOZKOW](https://github.com/BOZKOW), [Claude Code](https://claude.com/cl
 
 **Aftertone is unofficial and is not made by, endorsed by, or affiliated with Spicy Lyrics.** Its lyrics animation and selected player features are adapted from [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics) and [Spicy Lyrics Mobile](https://github.com/spicylyrics/mobile).
 
-Aftertone's own work centers on its music visualizer, audio calibration and listening-level memory, native glass materials, custom Focus artwork behavior, Android playback integration and shared-service security and retention. BOZKOW leads its product direction and design with the collaborators credited above. [The credits distinguish upstream adaptations from Aftertone-specific work](docs/CREDITS.md#aftertone-specific-work).
+Aftertone-specific design and implementation by [BOZKOW](https://github.com/BOZKOW) and the Aftertone contributors: the music-visualizer-first design, independent frequency response, output calibration, automatic sensitivity and listening-level memory, visualizer contrast and colors, native frosted and Liquid Glass materials, custom Focus artwork behavior, Android playback and layout refinements, signed installation verification, compatibility-update controls, cache provenance and troubleshooting. See [the detailed Aftertone credits](docs/CREDITS.md#aftertone-specific-work).
 
 Licensed under [AGPL-3.0](LICENSE). See [Credits and acknowledgements](docs/CREDITS.md) for third-party code, fonts, libraries and artwork.

@@ -22,7 +22,7 @@ test('origin preserves original fetch provenance on hits and refetches at cache 
   let now=Date.now(),calls=0;
   const secret='origin-provenance-test-secret-00000000';
   const data={Status:200,Body:{source:'spicy_lyrics',Content:[],UploadAttribution:{Uploader:{username:'unchanged',url:'https://example.com/User'}}}};
-  const server=createOrigin({ORIGIN_SECRET:secret},async()=>{calls++;return data;},null,()=>now);
+  const server=createOrigin({ORIGIN_SECRET:secret},async()=>{calls++;return data;},()=>now);
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const get=()=>fetch('http://127.0.0.1:'+server.address().port+'/api/lyrics?id=0123456789012345678901',{headers:{'X-VV-Origin-Secret':secret}});
   try {
@@ -66,7 +66,7 @@ test('origin uses upstream response date and rejects expired provenance without 
   const server=createOrigin({ORIGIN_SECRET:secret},async(params,key,fetcher)=>{
     const response=await fetcher('https://api.spicylyrics.org/v1/lyrics/0123456789012345678901',{});
     return response.json();
-  },null,()=>now);
+  },()=>now);
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const get=()=>nativeFetch('http://127.0.0.1:'+server.address().port+'/api/lyrics?id=0123456789012345678901',{headers:{'X-VV-Origin-Secret':secret}});
   try {

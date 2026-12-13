@@ -30,16 +30,19 @@ Aftertone's frosted and Liquid Glass materials use its native Android renderer.
 
 ## Aftertone-specific work
 
-Aftertone's own product direction, design choices and development are led by BOZKOW with the collaborators credited above. It is built around audio visualization, with lyrics as an optional feature. Alongside the upstream adaptations, work developed for Aftertone includes:
+Aftertone-specific design and implementation by [BOZKOW](https://github.com/BOZKOW) and the Aftertone contributors:
+the music-visualizer-first product design and defaults, optional lyrics, independent bass/midrange/treble response,
+output-aware audio calibration, automatic sensitivity tuning, saved listening-level references across app sessions,
+visualizer contrast adjustment and background-aware bar colors.
 
-- The visualizer's independent bass, midrange and treble response, output calibration, saved listening-level references, automatic sensitivity tuning and background-aware bar colors.
-- Aftertone's frosted and Liquid Glass materials, tinting, refraction and rendering optimizations.
-- Custom Focus behavior for instrumental breaks and artwork transitions, plus the integration of lyrics, artwork and visualization across Aftertone's layouts.
-- Local-file playback and Android music-player integration, artwork recovery and device-specific audio/rendering fixes.
-- The shared-service installation verification, signed requests, compatibility-update screen and source-aware cache-retention implementation.
-- Troubleshooting reports, privacy information and the integration of remotely scheduled seasonal effects into the native interface.
+Aftertone's native frosted and Liquid Glass materials, their tint, refraction and rendering optimizations; custom
+Focus instrumental-break artwork behavior and cover transitions; portrait, landscape, picture-in-picture and
+Always-on layout refinements; local-file playback integration, artwork recovery and device-specific audio and
+rendering fixes.
 
-These are areas of Aftertone-specific implementation and refinement, not a claim that every underlying technique or dependency is original. The adaptations listed above remain credited to their authors; open-source software licences and content/API permissions are separate requirements.
+Aftertone's shared-service installation verification and signed requests, remotely configured compatibility-update
+screen, original-fetch provenance and source-aware cache retention, troubleshooting reports, privacy information,
+and the integration of remotely scheduled winter effects into the native interface.
 
 ## Fonts, libraries and artwork
 
@@ -49,6 +52,5 @@ The lyrics font option "Spicy Lyrics" uses [Inter](https://rsms.me/inter/) by Ra
 License 1.1). Japanese romanization uses [kuromoji](https://github.com/atilika/kuromoji) (Apache 2.0); Chinese uses
 the dictionaries of [pinyin](https://github.com/hotoo/pinyin) 4.0.0 by 闲耘 (MIT).
 
-The optional dance artwork is fetched from [Guyutongxue’s project](https://github.com/guyutongxue/shigure-ui-dance-css), which credits [ががめ](https://x.com/utsugame) for the original animation and illustration. The artwork and its CSS are not bundled in the APK.
 
 Aftertone is licensed under the [GNU AGPL-3.0](../LICENSE). Existing copyright and licence notices remain in the source files.

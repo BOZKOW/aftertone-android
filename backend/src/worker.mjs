@@ -1,6 +1,5 @@
 import {readProvenance,provenanceHeaders} from './provenance.mjs';
 import {appConfig,androidUpdatePolicy} from './app-config.mjs';
-import {CHECKER_APP,checkerEnabled,allowedInstallation,installationId,checkerInput} from './checker.mjs';
 import {activationPage} from './activation.mjs';
 import {authenticate,grant,hash} from './security.mjs';
 import {boundedJson} from './providers.mjs';
@@ -24,7 +23,8 @@ export default {async fetch(request,env) {
       const remaining=Math.max(0,Math.floor((Date.parse(config.expiresAt)-now)/1000));
       return json(200,config,{'Cache-Control':'public, max-age='+Math.min(60,remaining),'Date':new Date(now).toUTCString()});
     }
-    if(url.pathname==='/activate'&&request.method==='GET'){const app=url.searchParams.get('app')||'android';if(app===CHECKER_APP&&!checkerEnabled(env))return json(503,{code:'checker_disabled'});return activationPage(env.TURNSTILE_SITE_KEY,app);}
+    if(url.pathname.startsWith('/v1/checker/'))return json(410,{code:'application_retired'});
+    if(url.pathname==='/activate'&&request.method==='GET')return activationPage(env.TURNSTILE_SITE_KEY,url.searchParams.get('app')||'android');
     if(url.pathname==='/v1/install'&&request.method==='POST') {
       await guard(env,'register/'+await hash(ip),5,3600000);
       await guard(env,'global-register',1000,3600000);
@@ -32,38 +32,15 @@ export default {async fetch(request,env) {
       const body=await boundedJson(request,8192);
       if(typeof body.turnstileToken!=='string'||body.turnstileToken.length>2048||!body.publicKey||body.publicKey.d)return json(400,{error:'Invalid registration'});
       const app=body.app||'android';
-      if(!['android',CHECKER_APP].includes(app))return json(400,{error:'Unknown application'});
-      if(app===CHECKER_APP&&(!checkerEnabled(env)||!allowedInstallation(env,await installationId(body.publicKey))))return json(403,{code:'installation_not_allowed'});
-      const signingSecret=app===CHECKER_APP?env.CHECKER_INSTALL_SIGNING_SECRET:env.INSTALL_SIGNING_SECRET;
+      if(app!=='android')return json(410,{code:'application_retired'});
+      const signingSecret=env.INSTALL_SIGNING_SECRET;
       if(!signingSecret)return json(503,{code:'registration_unavailable'});
       // Atomic local replay protection supplements Turnstile's eventually consistent token reuse checks.
       await guard(env,'turnstile/'+await hash(body.turnstileToken),1,300000,'redeemed');
       const check=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({secret:env.TURNSTILE_SECRET,response:body.turnstileToken,remoteip:ip}),signal:AbortSignal.timeout(10000)});
       const verified=await boundedJson(check,16384);
       if(!verified.success||verified.hostname!==url.hostname||verified.action!=='install')return json(403,{code:'installation_verification_failed',error:'Installation verification failed'});
-      if(app===CHECKER_APP&&verified.cdata!==await hash(app+'\n'+await installationId(body.publicKey)))return json(403,{code:'activation_binding_failed'});
       return json(200,{credential:await grant(signingSecret,body.publicKey,Date.now(),app),expiresIn:86400});
-    }
-    if(['/v1/checker/check','/v1/checker/renew'].includes(url.pathname)) {
-      if(!checkerEnabled(env))return json(503,{code:'checker_disabled'});
-      const checking=url.pathname==='/v1/checker/check';
-      if(url.search||request.method!==(checking?'POST':'GET'))return json(400,{code:'invalid_request'});
-      if(request.headers.get('X-VV-App')!==CHECKER_APP)return json(401,{code:'credential_required'});
-      let body;
-      if(checking){try {body=await boundedJson(request.clone(),1024);checkerInput(body);}catch{return json(400,{code:'invalid_request'});}}
-      let identity;
-      try {identity=await authenticate(request,env.CHECKER_INSTALL_SIGNING_SECRET,Date.now(),CHECKER_APP);}catch(e){return json(401,{code:e.code==='request_time_out_of_range'?'request_time_out_of_range':'credential_required'});}
-      if(!allowedInstallation(env,await installationId(identity.key)))return json(403,{code:'installation_not_allowed'});
-      await guard(env,'checker-installation/'+identity.sub,12,60000,identity.nonce);
-      if(!checking)return json(200,{credential:await grant(env.CHECKER_INSTALL_SIGNING_SECRET,identity.key,Date.now(),CHECKER_APP),expiresIn:86400});
-      await guard(env,'checker-ip/'+await hash(ip),30,60000);
-      await guard(env,'checker-global',60,60000);
-      const origin=new URL(env.ORIGIN_URL);
-      if(origin.protocol!=='https:'||publicHosts.includes(origin.host)||origin.username||origin.password||!env.ORIGIN_SECRET)throw new Error('Invalid origin');
-      origin.pathname='/v1/checker/check';origin.search='';
-      const response=await fetch(origin,{method:'POST',headers:{'Content-Type':'application/json','X-VV-Origin-Secret':env.ORIGIN_SECRET,...(env.CF_ACCESS_CLIENT_ID&&env.CF_ACCESS_CLIENT_SECRET?{'CF-Access-Client-Id':env.CF_ACCESS_CLIENT_ID,'CF-Access-Client-Secret':env.CF_ACCESS_CLIENT_SECRET}:{})},body:JSON.stringify(body),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000),cf:{cacheTtl:0,cacheEverything:false}});
-      if(response.status===403)return json(502,{code:'origin_access_denied',error:'The backend origin rejected the request'});
-      return json([200,400,429,502,503].includes(response.status)?response.status:502,await boundedJson(response,16384),{'CDN-Cache-Control':'no-store',...(response.headers.has('Retry-After')?{'Retry-After':response.headers.get('Retry-After')}:{})});
     }
     if(!['/api/lyrics','/api/spotify-lyrics','/api/canvas','/api/qq','/v1/renew'].includes(url.pathname)||request.method!=='GET')return json(404,{error:'Not found'});
     let identity;try {identity=await authenticate(request,env.INSTALL_SIGNING_SECRET);}catch{return json(401,{code:'credential_required',error:'Installation credential required'});}

@@ -1,20 +1,18 @@
 import {CoalescedLookups} from './coalesced-lookups.mjs';
 import {createQqProvider} from './qq-provider.mjs';
 import {CONTENT_LIFETIME_MS,validProvenance,provenanceHeaders} from './provenance.mjs';
-import {checkerEnabled,checkerInput,createChecker} from './checker.mjs';
 import {createServer} from 'node:http';
 import {timingSafeEqual} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {readFileSync} from 'node:fs';
 import {spicy,ServiceError,boundedJson,trackQuery} from './providers.mjs';
 
-export function createOrigin(env=process.env,provider=spicy,checker=null,clock=Date.now,sessionFetch=fetch) {
+export function createOrigin(env=process.env,provider=spicy,clock=Date.now,sessionFetch=fetch) {
   const secretFile=name=>env[name+'_FILE']?readFileSync(env[name+'_FILE'],'utf8').trim():'';
   const key=env.ORIGIN_SECRET||secretFile('ORIGIN_SECRET');
   const spicyKey=env.SPICY_API_KEY||secretFile('SPICY_API_KEY');
   if(!key||key.length<32)throw new Error('ORIGIN_SECRET must be at least 32 characters');
-  const checkerKey=env.CHECKER_SPICY_API_KEY||secretFile('CHECKER_SPICY_API_KEY')||(env.CHECKER_USE_SHARED_SPICY_KEY==='true'?spicyKey:'');
-  // One upstream key means one budget and one Retry-After cooldown for both clients.
+  // One Aftertone upstream budget and Retry-After cooldown.
   let upstreamTokens=120,upstreamAt=Date.now(),upstreamUntil=0;
   async function sharedFetch(url,options) {
     const now=Date.now();upstreamTokens=Math.min(120,upstreamTokens+(now-upstreamAt)/500);upstreamAt=now;
@@ -28,8 +26,6 @@ export function createOrigin(env=process.env,provider=spicy,checker=null,clock=D
     }
     return response;
   }
-  checker ||= createChecker(sharedFetch);
-  let checkerTokens=12,checkerAt=Date.now(),checkerInflight=0;
   let tokens=120,at=Date.now(),inflight=0;
   const flights=new CoalescedLookups(16),qq=createQqProvider(sessionFetch,clock);
   // Private, bounded origin cache. Never cache failures or bypass request authentication/quotas.
@@ -46,20 +42,7 @@ export function createOrigin(env=process.env,provider=spicy,checker=null,clock=D
     const reply=(status,data,retryAfter=10,extra={})=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-VV-Response-Layer':'origin',...extra,...([429,503].includes(status)?{'Retry-After':String(retryAfter)}:{})});res.end(JSON.stringify(data));};
     const supplied=Buffer.from(req.headers['x-vv-origin-secret']||'');const expected=Buffer.from(key);
     if(supplied.length!==expected.length||!timingSafeEqual(supplied,expected))return reply(403,{code:'origin_authorization_failed',error:'Forbidden'});
-    if(req.url?.split('?')[0]==='/v1/checker/check') {
-      if(!checkerEnabled(env))return reply(503,{code:'checker_disabled'});
-      if(req.method!=='POST'||req.url.includes('?'))return reply(400,{code:'invalid_request'});
-      const now=Date.now();checkerTokens=Math.min(12,checkerTokens+(now-checkerAt)/5000);checkerAt=now;
-      if(checkerTokens<1||checkerInflight>=2)return reply(429,{code:'rate_limited'});checkerTokens--;checkerInflight++;
-      const controller=new AbortController();res.on('close',()=>{if(!res.writableEnded)controller.abort();});
-      try {
-        let size=0;const chunks=[];
-        for await(const chunk of req){size+=chunk.length;if(size>1024)throw new ServiceError(400,'invalid_request','Request too large');chunks.push(chunk);}
-        let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{throw new ServiceError(400,'invalid_request','Invalid request');}
-        const result=await checker(checkerInput(body),checkerKey,controller.signal);return reply(200,result);
-      }catch(e){return reply(e instanceof ServiceError?e.status:502,{code:e instanceof ServiceError?e.code:'upstream_failure',error:'Availability check could not be completed'},e.retryAfter||60);}
-      finally{checkerInflight--;}
-    }
+    if(req.url?.split('?')[0].startsWith('/v1/checker/'))return reply(410,{code:'application_retired'});
     const now=Date.now();tokens=Math.min(120,tokens+(now-at)/500);at=now;
     if(tokens<1)return reply(429,{code:'rate_limited',error:'Whoa, slow down! Please try again shortly.'});tokens--;
     if(req.method!=='GET')return reply(405,{error:'Method not allowed'});

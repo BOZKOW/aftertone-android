@@ -11,6 +11,7 @@ async function hmac(secret) {
   return crypto.subtle.importKey('raw', bytes(secret), { name:'HMAC', hash:'SHA-256' }, false, ['sign','verify']);
 }
 export async function grant(secret, publicKey, now = Date.now(), app = 'android') {
+  if(app !== 'android')throw new Error('Unsupported application');
   const key = await crypto.subtle.importKey('jwk', publicKey, {name:'ECDSA',namedCurve:'P-256'}, true, ['verify']);
   const clean = await crypto.subtle.exportKey('jwk', key);
   delete clean.key_ops; delete clean.ext;
@@ -19,6 +20,7 @@ export async function grant(secret, publicKey, now = Date.now(), app = 'android'
   return payload+'.'+b64(await crypto.subtle.sign('HMAC',await hmac(secret),bytes(payload)));
 }
 export async function authenticate(request, secret, now = Date.now(), app = 'android') {
+  if(app !== 'android')throw new Error('Unsupported application');
   const token = request.headers.get('Authorization')?.match(/^Bearer ([\w.-]+)$/)?.[1];
   if (!token || token.length > 5000) throw new Error('Installation credential required');
   const parts = token.split('.');
@@ -32,7 +34,7 @@ export async function authenticate(request, secret, now = Date.now(), app = 'and
   const signature = request.headers.get('X-VV-Signature');
   if (!signature) throw new Error('Missing signature');
   const url = new URL(request.url);
-  const canonical = [request.method, url.pathname+url.search, await hash(app === 'android' ? '' : await request.clone().arrayBuffer()), time, nonce].join('\n');
+  const canonical = [request.method, url.pathname+url.search, await hash(''), time, nonce].join('\n');
   const key = await crypto.subtle.importKey('jwk',payload.key,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
   if (!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,unb64(signature),bytes(canonical))) throw new Error('Invalid signature');
   return {sub:payload.sub, nonce, key:payload.key};

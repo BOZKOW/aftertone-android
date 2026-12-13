@@ -40,9 +40,7 @@ The old app/server must remain available until verified cutover. Back up its con
 
 Successful origin lyric responses are cached in memory for one hour, bounded to 128 entries and 16 MiB of serialized data. Failed responses are not cached; authentication and quotas still apply to cache hits.
 
-## Personal Windows checker
-
-A separate, disabled-by-default availability endpoint is implemented for a personal Windows client. It has its own application identity, approved-installation allowlist, credentials, explicit provider-key configuration and quotas; it returns metadata only and bypasses the Android response cache. Private deployment handoffs are not published. Android retains its existing enrollment and lookup routes.
+Only the Android application identity is supported. The retired Windows checker activation, enrollment and routes are unavailable; previously issued checker credentials cannot authorize Android requests.
 
 ## Lookup services
 

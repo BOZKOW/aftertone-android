@@ -193,7 +193,7 @@ object Net {
                         throw LyricsRateLimited()
                     }
                     trace?.phase = "reading HTTP ${r.code} body"
-                    val maxBody = 16L * 1024 * 1024 // Also permits existing opt-in dance assets; never read unbounded bodies.
+                    val maxBody = 16L * 1024 * 1024 // Never read unbounded bodies.
                     require(r.body.contentLength() <= maxBody) { "Response too large" }
                     val bytes = r.body.byteStream().readBounded(maxBody.toInt())
                     if (bytes.size > maxBody) throw NetError("Response too large")

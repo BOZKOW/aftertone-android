@@ -230,11 +230,7 @@ private fun PlayerScreenContent() {
                 androidx.compose.runtime.CompositionLocalProvider(LocalFrost provides !S.low) { Box(Modifier.widthIn(max = 600.dp).fillMaxSize()) { LyricsScreen() } }
             }
         }
-        if (danceEnabled() && E.src != "none") {
-            DanceCorner(Modifier.align(Alignment.BottomEnd)
-                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Right))
-                .padding(end = 3.dp, bottom = 3.dp).size(width = 126.dp, height = 106.dp))
-        }
+
     }
 }
 
@@ -545,13 +541,13 @@ private fun SideColumn(modifier: Modifier, endGap: Dp = 20.dp, startRoom: Dp = 4
         if (bars && E.screen != "viz") NoLyricsNote(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility.only(WindowInsetsSides.Top)).padding(end = endGap))
         var areaH by remember { mutableFloatStateOf(0f) }
         Box(Modifier.weight(1f).fillMaxWidth().zIndex(-1f).onSizeChanged { areaH = it.height.toFloat() }) {
-            if (bars) { BarsView(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 8.dp, end = if (danceEnabled()) endGap * (1f-danceProgress()) else endGap)); AwayNote(Modifier.align(Alignment.Center)) }
+            if (bars) { BarsView(Modifier.fillMaxSize().padding(top = 8.dp, bottom = 8.dp, end = endGap)); AwayNote(Modifier.align(Alignment.Center)) }
             // the lyrics nearer the side than the bars ([lyricsEnd]): the other singer's lines, set at the right, end close to
             // the screen's edge (28 dp in, they sat towards the middle: "move the duet vocals more to the right")
             else LyricsPane(Modifier.fillMaxSize().padding(end = lyricsEnd), areaHeightPx = areaH, padStart = 4f, padEnd = 6f, problems = false, behind = true, startRoom = startRoom)
         }
-        if (!bars && S.view == "both") ExtraBars(Modifier.fillMaxWidth().padding(end = if (danceEnabled()) endGap * (1f-danceProgress()) else endGap).height(60.dp))
-        Box(Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility.only(WindowInsetsSides.Bottom)).padding(end = if (danceEnabled()) endGap + (138.dp-endGap) * danceProgress() else endGap)) { SongInfo(big = false, lyrics = !bars, name = false, seek = false) }
+        if (!bars && S.view == "both") ExtraBars(Modifier.fillMaxWidth().padding(end = endGap).height(60.dp))
+        Box(Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility.only(WindowInsetsSides.Bottom)).padding(end = endGap)) { SongInfo(big = false, lyrics = !bars, name = false, seek = false) }
     }
 }
 
