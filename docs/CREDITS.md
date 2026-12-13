@@ -28,6 +28,21 @@ Japanese, Korean and Chinese romanization by line, Join split words, Up next and
 Winter decorations are inspired by Spicy Lyrics' winter mode and implemented with Aftertone's native Android renderer.
 Aftertone's frosted and Liquid Glass materials use its native Android renderer.
 
+## Aftertone-specific work
+
+Aftertone's own product direction, design choices and development are led by BOZKOW with the collaborators credited above. It is built around audio visualization, with lyrics as an optional feature. Alongside the upstream adaptations, work developed for Aftertone includes:
+
+- The visualizer's independent bass, midrange and treble response, output calibration, saved listening-level references, automatic sensitivity tuning and background-aware bar colors.
+- Aftertone's frosted and Liquid Glass materials, tinting, refraction and rendering optimizations.
+- Custom Focus behavior for instrumental breaks and artwork transitions, plus the integration of lyrics, artwork and visualization across Aftertone's layouts.
+- Local-file playback and Android music-player integration, artwork recovery and device-specific audio/rendering fixes.
+- The shared-service installation verification, signed requests, compatibility-update screen and source-aware cache-retention implementation.
+- Troubleshooting reports, privacy information and the integration of remotely scheduled seasonal effects into the native interface.
+
+These are areas of Aftertone-specific implementation and refinement, not a claim that every underlying technique or dependency is original. The adaptations listed above remain credited to their authors; open-source software licences and content/API permissions are separate requirements.
+
+## Fonts, libraries and artwork
+
 Aftertone’s default app and lyrics font is [Outfit](https://github.com/Outfitio/Outfit-Fonts), bundled with its SIL Open Font License 1.1.
 
 The lyrics font option "Spicy Lyrics" uses [Inter](https://rsms.me/inter/) by Rasmus Andersson (SIL Open Font

@@ -66,4 +66,6 @@ Made by [BOZKOW](https://github.com/BOZKOW), [Claude Code](https://claude.com/cl
 
 **Aftertone is unofficial and is not made by, endorsed by, or affiliated with Spicy Lyrics.** Its lyrics animation and selected player features are adapted from [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics) and [Spicy Lyrics Mobile](https://github.com/spicylyrics/mobile).
 
+Aftertone's own work centers on its music visualizer, audio calibration and listening-level memory, native glass materials, custom Focus artwork behavior, Android playback integration and shared-service security and retention. BOZKOW leads its product direction and design with the collaborators credited above. [The credits distinguish upstream adaptations from Aftertone-specific work](docs/CREDITS.md#aftertone-specific-work).
+
 Licensed under [AGPL-3.0](LICENSE). See [Credits and acknowledgements](docs/CREDITS.md) for third-party code, fonts, libraries and artwork.
